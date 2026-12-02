@@ -1,0 +1,43 @@
+name: tests
+
+# The suite that needs no browser, plus the one claim only CI can make: a fresh clone that
+# runs `tools/vendor.py fetch` gets the newest renderer release, and every test that reads
+# `versions.json` passes on exactly those bytes.
+#
+# There is no pin and nothing to publish here (2026-11-25): the renderer is a build product
+# of another repository (fluxen), its releases are published under that repository's own
+# `v*` tags, and `fetch` follows the newest one. So this workflow builds nothing, publishes
+# nothing, and needs no Rust toolchain — `fetch` downloads the artifact fluxen already made.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the two runtime dependencies
+        # pyproject's own list: the generated type layer is pydantic models, the transport is
+        # aiohttp. `pip install -e .` would run the wheel hook and fetch a bundle it does not
+        # need, so the two names are installed directly.
+        run: python3 -m pip install --quiet "pydantic>=2" "aiohttp>=3.9"
+
+      - name: Install the newest renderer release
+        env:
+          # Rate limit, not access: the release assets are public. Unauthenticated that is 60 calls
+          # an hour per IP, and a runner shares its IP — `fetch` spends three.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/vendor.py fetch
+
+      - name: Tests
+        run: python3 -m unittest discover -s tests -t .
+
+      - name: The SDK matches the schema and the profile
+        run: python3 tools/gen_sdk.py --check

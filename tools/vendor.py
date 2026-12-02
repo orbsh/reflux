@@ -38,6 +38,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -197,11 +198,25 @@ def unpack(blob: bytes, rev: str) -> dict:
     return manifest
 
 
+def _auth() -> dict[str, str]:
+    """A token if the environment has one — it buys the API's rate limit, nothing else.
+
+    Unauthenticated, `api.github.com` allows 60 requests an hour per IP, and a shared CI runner
+    shares that IP with everything else on it; `fetch` spends three calls (`releases/latest` plus
+    two tag hops). `GITHUB_TOKEN` (Actions) and `GH_TOKEN` (a developer shell) both count.
+    """
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def _api(path: str) -> dict:
-    """One GitHub API call. Unauthenticated, so the rate limit is a caller's problem, not ours."""
+    """One GitHub API call, authenticated when a token is around."""
     url = f"https://api.github.com/{path}"
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/vnd.github+json", **_auth()}
+    )
     try:
-        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 — https, api.github.com
+        with urllib.request.urlopen(request, timeout=60) as r:  # noqa: S310 — https, api.github.com
             return json.loads(r.read())
     except Exception as e:  # urllib raises a zoo; the message is what matters
         die(f"GitHub API failed for {path} ({e})")
@@ -237,7 +252,8 @@ def fetch(repo: str, tag: str | None = None) -> dict:
         tag, rev, url = newest(repo)
     print(f"GET {tag} ({rev}): {url}")
     try:
-        with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 — https, the release itself
+        request = urllib.request.Request(url, headers=_auth())
+        with urllib.request.urlopen(request, timeout=120) as r:  # noqa: S310 — https, the release itself
             blob = r.read()
     except Exception as e:  # urllib raises a zoo; the message is what matters
         die(f"download failed ({e}) — build locally with `build --fluxen <path>` if offline")
