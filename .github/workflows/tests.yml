@@ -39,5 +39,13 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s tests -t .
 
+      - name: uv, for the codegen the SDK check runs
+        # `gen_sdk.py --check` regenerates the type layer through `uvx datamodel-code-generator==0.85.0`
+        # and compares it with the disk copy; without uv the step dies before it can say anything
+        # about drift.
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
       - name: The SDK matches the schema and the profile
         run: python3 tools/gen_sdk.py --check
