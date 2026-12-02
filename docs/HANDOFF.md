@@ -13,7 +13,7 @@
   `node` 随壳删除，**没有翻译层**。
 - fluxen：`main` @ 42f28d4（下行叫 `slot`、上行叫 `dest`；信封归宿主；字段在 wire 上没有 `sink`、类型在 `kind` 里；`color` 字段与折起的 `picker` 都在这一版）。`crates/ui_core/src/lib.rs` 的入口仍多读 `data-path`／`data-codec`，挂载后发布 `window.fluxen.send`。
 - 渲染器包是 fluxen `42f28d4` 的发布件，落在 `www/static/vendor/fluxen/`——**这份包不入版本控制**（gitignore），仓里只有装它的 `tools/vendor.py`。装法一行：`python3 tools/vendor.py fetch`（取最新 release；离线用 `build --fluxen <path>`）。当前四个文件：`ui_leptos-581f7e2cb6910aa1.js`（100 548 B）、`ui_leptos-fda8196579f626d2_bg.wasm`（12 720 265 B）、`core.css`（53 298 B）、`custom.css`（6 295 B），共 12 880 406 B；本地树与 `versions.json` 逐字节一致（四个文件逐个比过 sha256 与大小）。
-  `versions.json`（rev + 逐文件 sha256/大小）随包生成；trunk／rustc 版本不同字节就不同，所以以 release 那份为准。发布那边是 CI：`.github/workflows/renderer.yml` 每次推 main 都看 pin——该 tag 还没发就用那个 fluxen 修订构建，产出 `dist-release/fluxen-renderer-<rev>.tar.gz` + `SHA256SUMS` 挂到本仓的 release；已发则只装下来跑一遍测试。
+  `versions.json`（rev + 逐文件 sha256/大小）随包生成；trunk／rustc 版本不同字节就不同，所以以 release 那份为准。发布归 fluxen（它自己的 `v*` release），本仓不再建包、也不再记 pin：`.github/workflows/tests.yml` 每次推 main 都先 `fetch` 最新发布件再跑全量测试与 `gen_sdk --check`。
 - 第二个语言已落地（T10）：`sdks/rust/` 是从**同一份 schema 与 profile** 生成的 Rust SDK（`src/types.rs` 生成，`src/wire.rs` 手写），`gate_t10.py` 断言它建的八帧与 Python **逐字节相等**（9 条：八帧对拍 + 八帧互不相同）。词表只有一份模型（`tools/vocabulary.py`），两个 emitter 只做格式化——「规格是产品」这句现在有可跑的证明。
 - 服务端是 asyncio（ADR 0002，2026-11-25）：aiohttp 承载 HTTP 与通道，一条 loop、一连接读/写两个 task；处理器可
   `async def`，页面、`shell`、`Auth.verify`、三种 announce 都能 await。并发模型写在 DESIGN「并发模型」。入口三个：

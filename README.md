@@ -2,7 +2,7 @@
 
 A UI stack where the producer sends **operations**, not HTML.
 
-The browser runs a pinned WebAssembly renderer that knows one vocabulary (accrete: the node and
+The browser runs a WebAssembly renderer that knows one vocabulary (accrete: the node and
 action set the renderer itself implements) and nothing about your application. Your process builds
 nodes from that vocabulary and sends small frames: *create this structure*, *set this slot*, *append
 this row*. The page draws it, and sends back what the user did.
@@ -16,7 +16,7 @@ interface does.
 |---|---|---|
 | producer | your code, Python or Rust | builds nodes + frames with a generated SDK |
 | host | `reflux/app.py` | serves the page, owns devices, routes, the uplink registry |
-| page | `www/` | static shell + `reflux.js` runtime + the pinned renderer loom |
+| page | `www/` | static shell + `reflux.js` runtime + the renderer loom (installed, not committed) |
 
 The wire between them is one dialect: accrete's eight actions, and a frame **is** the array of them —
 no envelope (the renderer decodes nothing else). `reflux/wire.py` is that layer, and it is the only
@@ -64,7 +64,7 @@ What it costs, plainly:
 
 - one round trip per interaction — no optimistic update unless you write one, and no offline
 - the screen freezes while the connection is down: the heartbeat notices, a reconnect redraws
-- the renderer is a pinned wasm with a fixed vocabulary, and the interface is built from what it draws
+- the renderer is one wasm with a fixed vocabulary, and the interface is built from what it draws
 - each interaction is a Python call — `async` (ADR 0002) and cheap, but a slow query is still slow
 
 The trade is one state, one language, and one place where an interaction is answered. The decision
@@ -74,15 +74,16 @@ is recorded in `docs/adr/0006-the-page-is-the-backend.md`.
 
     pip install reflux            # or: uv add reflux
 
-The wheel is self-contained: it carries the page (`reflux/www/`) with the pinned renderer loom
+The wheel is self-contained: it carries the page (`reflux/www/`) with the renderer loom
 inside it, so a server started from an installed reflux serves pages without a network request and
 without any build step on your side.
 
     python3 -c "from examples.zh.demo_app import app; app.serve_forever(8000)"
 
-The loom is put in **while the wheel is built** (`hatch_build.py`): it downloads the release
-`vendor/pin.json` names, verifies that the manifest on disk is that revision, and copies `www/` in as
-`reflux/www/`. Building a wheel therefore needs network the first time; running one never does.
+The loom is put in **while the wheel is built** (`hatch_build.py`): a bundle already installed under
+`www/static/vendor/fluxen/` is kept, otherwise the newest renderer release is fetched, and then `www/` is
+copied in as `reflux/www/`. A wheel built on a machine with no bundle needs the network once; running one
+never does.
 
 From a checkout, the same thing is one command and no build: `python3 tools/vendor.py fetch` puts the
 loom at `www/static/vendor/fluxen/`, and the server serves the repository's `www/` directly.
@@ -98,16 +99,15 @@ Everything except the SDK's type layer is standard library.
 
 The page runs a WebAssembly renderer that belongs to another repository (fluxen), so it is **not
 committed here** — a 3 MB wasm with a content-hashed name is not something a diff can review. What is
-committed is the pin and the means to install it:
+committed is the tool that installs it, and the file it writes on the way:
 
 ```
-vendor/pin.json          the release to install: fluxen rev, tag, asset, URL
 tools/vendor.py          fetch | build | install — one output layout
 www/static/vendor/fluxen/versions.json   written on install; every gate reads it
 ```
 
 ```bash
-python3 tools/vendor.py fetch                          # from the pinned release (no Rust needed)
+python3 tools/vendor.py fetch                          # the newest release (no Rust needed)
 python3 tools/vendor.py build --fluxen ../fluxen       # trunk build a fluxen checkout, then install
 python3 tools/vendor.py install --dist ../fluxen/examples/renderer/dist   # adopt an existing build
 ```
@@ -117,15 +117,14 @@ writes `versions.json` with the rev plus a sha256 and size per file. The gates c
 file over HTTP (`gate_t0`), so a stale or hand-edited loom fails as a red gate rather than a page
 that half-loads.
 
-Publishing is automatic (`.github/workflows/renderer.yml`), because the tag is the revision and so
-the two cannot disagree: every push to main publishes the pin's revision *if that tag does not
-exist yet*, by building it with `trunk build --release` and attaching
-`dist-release/fluxen-renderer-<rev>.tar.gz` plus `SHA256SUMS` to a release of this repository. A push
-whose tag is already published builds nothing — it installs the release and runs the tests against
-it. So bumping the renderer is: `build --fluxen ../fluxen` locally to run the browser gates against
-the new loom, then commit `rev`/`tag`/`asset` in `vendor/pin.json`. CI publishes on that push;
-`fetch` works everywhere afterwards. The module media (monaco, mermaid, 3d-force-graph, …) is not in
-the loom — frames that name those fetch them, so it stays ~3 MB.
+There is nothing to publish here: the releases belong to fluxen (`orbsh/fluxen`, tags `v*`), and
+`fetch` resolves the newest one when it runs. Bumping the renderer is therefore two steps —
+`build --fluxen ../fluxen` locally to run the browser gates against the new loom, then a `fetch` (CI
+does it on the next push) installs the release fluxen cut for that revision. Nothing in this
+repository records a revision to agree with: `versions.json` says which one landed. CI
+(`.github/workflows/tests.yml`) does exactly that on every push — install the newest release, run the
+suite, check the SDK against the schema. The module media (monaco, mermaid, 3d-force-graph, …) is not
+in the loom — frames that name those fetch them, so it stays ~3 MB.
 
 ## Try the reference app
 
@@ -512,7 +511,6 @@ sdks/rust/         the second SDK, generated from the same two files
 tools/             generators, gates, the CDP fixture, the measurement script, vendor.py
 examples/          the reference app, twice: examples/zh (Chinese) and examples/en (English)
                    page (demo/), the model seam (chat_model.py)
-vendor/pin.json    which renderer release to install
 tests/             everything that needs no browser
 docs/              design and decision record (in Chinese)
 ```
