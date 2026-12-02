@@ -118,3 +118,7 @@
 
 - [x] `renderer.yml` 换成 `tests.yml`：pin 于 2026-11-25 退役（`tools/vendor.py` 的头注释、`hatch_build.py:88` 的「装了就用」、`tests/test_packaging.py:77` 断言 pin 必须不存在，三处都写在它上面），但旧工作流每次推 main 仍读 `vendor/pin.json`——第 4 步 `FileNotFoundError`，从 2026-11-27T03:10 到 2026-12-02T01:44 连续 8 次红（含 12-02 的两次提交），其后八步全 skipped。它的 publish 半边也早已过时：本仓不再按 `renderer-<rev>` 发布渲染器，fluxen 自己发 `v*`。新工作流只做三件——`fetch` 最新发布件、跑全量测试、`gen_sdk.py --check`；不建包、不需要 Rust、不需要 cross-repo token
 - [x] README 九处「pinned／`vendor/pin.json`」改成「没有 pin，装最新发布件」（开篇、页面表、正文两处、wheel hook、`fetch` 命令注释、发布说明一段、目录树一行），`docs/HANDOFF.md` 的同一句同步
+
+## 运行时的下限：3.12（2026-12-02）
+
+- [x] `requires-python` 从 `>=3.11` 抬到 `>=3.12`：`fjall` extra 装的是 `pyfjall`，它自己的下限就是 3.12（0.1.0 的元数据 `requires_python: >=3.12`），旧下限让这组 extras 解析不可能成立——`uv lock` 报 `No solution found … pyfjall==0.1.0 cannot be used … unsatisfiable`，并直接建议抬到 `>=3.12`；抬完 `uv lock` 17 个包全解、含 `pyfjall 0.1.0`。README 的 Requirements 同步成 ≥ 3.12；CI 本来就用 3.12，其余不动；443 例测试与 `gen_sdk.py --check` 仍是绿的

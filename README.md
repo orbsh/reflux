@@ -90,7 +90,7 @@ loom at `www/static/vendor/fluxen/`, and the server serves the repository's `www
 
 ## Requirements
 
-- Python ≥ 3.11 and `pydantic` 2 — the generated type layer is pydantic models
+- Python ≥ 3.12 and `pydantic` 2 — the generated type layer is pydantic models
 - `cargo` only if you want to build the Rust SDK
 
 Everything except the SDK's type layer is standard library.

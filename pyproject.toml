@@ -2,7 +2,9 @@
 name = "reflux"
 version = "0.0.0"
 description = "A spec plus a static shell: write frontend UI in any language"
-requires-python = ">=3.11"
+# 3.12, not 3.11: the `fjall` extra is `pyfjall`, which declares 3.12 as its own floor, and one floor
+# that covers every extra beats a floor plus a footnote the extra's users have to find.
+requires-python = ">=3.12"
 readme = "README.md"
 dependencies = [
     # The generated SDK's type layer (reflux/sdk/types.py) is pydantic models: the type layer is an
