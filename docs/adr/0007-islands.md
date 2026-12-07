@@ -1,6 +1,6 @@
 # 0007 — island：可以放在任何位置的视图模型
 
-Status: **Proposed**（2026-12-07）。reSKILL 的 `docs/adr/0002` 依赖本决定，先做最小实现验证再改为 Accepted。
+Status: **Accepted**（2026-12-07），**最小实现已落地**：`reflux/islands.py`、`App.island`、`h.island`、`IslandScope` 与 `tests/test_islands.py`（9 例）就是本决定的机制面；页面仍然是组合根，旧页面不需要迁移。完整应用侧（reSKILL 的聊天表单）在 `~/world/reSKILL` 的 P1 之后验证。
 
 ## 1. 背景
 
