@@ -50,6 +50,7 @@ __all__ = [
     "frame",
     "image",
     "input",
+    "island",
     "node",
     "panel",
     "path",
@@ -58,3 +59,15 @@ __all__ = [
     "text",
     "tiles",
 ]
+
+
+def island(component, *, key: str, props: dict | None = None):
+    """Place an island in the page being drawn: `h.island(skill_form, key=f"turn:{id}")`.
+
+    The component is expanded on the server into ordinary accrete nodes; `key` is the instance
+    identity, and `props` is the dict the component receives. A call outside a page draw is a mistake
+    and raises — an island with no connection would share one scope across every device.
+    """
+    from ..islands import render
+
+    return render(component, key=key, props=props)

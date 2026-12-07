@@ -640,6 +640,9 @@ class App:
         # declared once (next to the page that owns the slot) so that writing values — `s.count.set(3)`
         # — is enough, and the node's id and variant are not repeated at every write.
         self.views: dict[str, Callable[[Any], Any]] = {}
+        # The island declarations: a page places one by function, and the registry is what can name a
+        # declaration later without making the function the only reference (tests, tooling, inspection).
+        self.islands: dict[str, Callable] = {}
         # Where a signal's `.store(key)` keeps a value past its connection: one row per (user, key). A
         # deployment swaps it (SQL, KV, Redis) without touching a page — the interface is `load`/`save`.
         self.store: Any = MemoryStore()
@@ -925,6 +928,35 @@ class App:
             return only
         declared: Callable[[Callable], Callable] = self.routes.add(path, layout=layout, **meta)
         return declared
+
+    def island(
+        self, name: "str | Callable | None" = None
+    ) -> Any:
+        """Declare a view model that a page can place anywhere: `@app.island()`.
+
+        The function is called with `(ctx, scope, props)` while the page is drawn. `scope` is an
+        `IslandScope`; `scope / "field"` is a slot whose name includes this instance's key. The
+        decorator only records the function and marks it as an island — there is no route and no
+        separate lifecycle owner. `h.island(fn, key=...)` expands it.
+
+        Three spellings, one table: `@app.island`, `@app.island()`, and
+        `@app.island("name")`. The bare form is the common one; the string form names the declaration
+        for inspection and for a later placement that is not the function itself.
+        """
+        def register(component: Callable) -> Callable:
+            declared = name if isinstance(name, str) else getattr(component, "__name__", "island")
+            if not isinstance(declared, str) or not declared:
+                raise ValueError("an island needs a non-empty name")
+            previous = self.islands.get(declared)
+            if previous is not None and previous is not component:
+                raise ValueError(f"island {declared!r} is already declared")
+            self.islands[declared] = component
+            component.__reflux_island__ = declared  # type: ignore[attr-defined]
+            return component
+
+        if callable(name):  # @app.island above the function
+            return register(name)
+        return register
 
     def on(
         self, name: "str | Slot", handler: Callable | None = None, *, auth: bool = False

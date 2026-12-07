@@ -34,7 +34,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Callable, Generic, Iterator, TypeVar
 
-__all__ = ["Computed", "Effect", "Signal", "batch", "drawing", "effect", "keyed"]
+__all__ = ["Computed", "Effect", "Signal", "batch", "current", "drawing", "effect", "keyed"]
 
 T = TypeVar("T")
 _UNSET = object()
@@ -432,6 +432,21 @@ def drawing(ctx: Any) -> Iterator[None]:
         _delivery.reset(token_delivery)
         for run in queued:
             run()
+
+
+def current() -> Any:
+    """The delivery being drawn right now — what an island needs to build its scope.
+
+    Islands are expanded while the page is being drawn, so the delivery is already in context. A call
+    outside a draw is a mistake with no sensible fallback: the scope would belong to no connection and
+    the signals would be shared by every device.
+    """
+    ctx = _delivery.get()
+    if ctx is None:
+        raise RuntimeError(
+            "island(...) needs a page draw: call it while the page handler is building its tree"
+        )
+    return ctx
 
 
 def _defer(run: Callable[[], None]) -> None:
