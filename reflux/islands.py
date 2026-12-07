@@ -54,6 +54,8 @@ class IslandScope:
     ) -> None:
         self.ctx = ctx
         self.path = path
+        if not isinstance(key, str) or not key:
+            raise ValueError(f"an island needs a non-empty string key, got {key!r}")
         self.key = key
         self.name = f"{parent.name}.{key}" if parent is not None else _namespace(path, key)
 
