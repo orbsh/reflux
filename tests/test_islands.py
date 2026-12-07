@@ -114,6 +114,23 @@ class TestIslands(unittest.TestCase):
             cells["__islands__.nested.b.leaf.value"],
         )
 
+    def test_a_handler_can_emit_an_island_through_ctx(self) -> None:
+        app = create_app()
+
+        @app.island()
+        def card(ctx, scope, props):
+            return h.text(props["label"])
+
+        @app.page("/")
+        def home(ctx, match):
+            return h.text("home")
+
+        device = FakeDevice(path="/")
+        _hello(app, device, "/")
+        node = app.context(device).island(card, key="late", props={"label": "later"})
+        self.assertEqual(node.type, "text")
+        self.assertEqual(node.source.default, "later")
+
     def test_island_outside_a_draw_is_refused(self) -> None:
         _app, form = self.build()
         with self.assertRaises(RuntimeError):

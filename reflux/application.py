@@ -545,6 +545,19 @@ class Context:
         """The title the route declared, or "" when there is no route to ask."""
         return str(self.match.route.meta.get("title", "")) if self.match else ""
 
+    def island(self, component: Any, *, key: str, props: dict[str, Any] | None = None) -> Any:
+        """Expand an island for this delivery, outside the page draw.
+
+        A page places islands with `h.island(...)` while it is being built. A handler that emits a
+        view later — appending a form after a tool result, pushing a card into a chat row — calls
+        `ctx.island(...)` instead: the scope still belongs to this connection, and the returned node
+        can go into any slot. The component is synchronous for the same reason a page is: it is the
+        tree's construction, not an async operation.
+        """
+        from .islands import render
+
+        return render(component, key=key, props=props, ctx=self)
+
     def take_page(self) -> Any:
         """The node this delivery drew, once: the framework composes frames out of it."""
         node, self._page = self._page, None

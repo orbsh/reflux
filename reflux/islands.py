@@ -87,12 +87,18 @@ class IslandScope:
         return f"IslandScope({self.name!r})"
 
 
-def render(component: Any, *, key: str, props: dict[str, Any] | None = None) -> Any:
-    """Expand one island inside the page being drawn.
+def render(
+    component: Any,
+    *,
+    key: str,
+    props: dict[str, Any] | None = None,
+    ctx: Any = None,
+) -> Any:
+    """Expand one island inside the page being drawn, or into a delivery given explicitly.
 
-    `component` must be declared with `@app.island`; the check keeps a plain helper from turning into
-    a state holder by accident. The function is synchronous, because it runs while the tree is being
-    built; asynchronous work belongs in the handler or a preloaded prop.
+    `ctx` defaults to the delivery currently being drawn. Pass it from an uplink handler
+    (`ctx.island(...)`) when the view is emitted after the draw — the scope still belongs to that
+    connection, and the node can go into any slot.
     """
     if not callable(component) or not getattr(component, "__reflux_island__", None):
         raise TypeError(
@@ -101,7 +107,8 @@ def render(component: Any, *, key: str, props: dict[str, Any] | None = None) -> 
         )
     if props is not None and not isinstance(props, dict):
         raise TypeError(f"island props must be a dict, got {type(props).__name__}")
-    ctx = current()
+    if ctx is None:
+        ctx = current()
     scope = IslandScope(
         ctx, getattr(ctx, "path", "/"), key, parent=_current_scope.get()
     )
