@@ -26,7 +26,7 @@ from .slots import Slot
 
 __all__ = ["IslandScope", "render"]
 
-_current_scope: ContextVar["IslandScope | None"] = ContextVar(
+_current_scope: ContextVar[IslandScope | None] = ContextVar(
     "reflux_islands_scope", default=None
 )
 
@@ -50,7 +50,7 @@ class IslandScope:
     __slots__ = ("ctx", "key", "name", "path")
 
     def __init__(
-        self, ctx: Any, path: str, key: str, *, parent: "IslandScope | None" = None
+        self, ctx: Any, path: str, key: str, *, parent: IslandScope | None = None
     ) -> None:
         self.ctx = ctx
         self.path = path

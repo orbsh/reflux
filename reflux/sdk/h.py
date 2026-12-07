@@ -22,15 +22,15 @@ writing pages through strings would buy a string and cost a signature — hence 
 from __future__ import annotations
 
 from .builders import (
-    loom,
     button,
     canvas,
+    color,
     entry,
     forcegraph,
-    color,
     frame,
     image,
     input,
+    loom,
     panel,
     path,
     picker,
@@ -41,7 +41,6 @@ from .builders import (
 from .node import node
 
 __all__ = [
-    "loom",
     "button",
     "canvas",
     "color",
@@ -51,6 +50,7 @@ __all__ = [
     "image",
     "input",
     "island",
+    "loom",
     "node",
     "panel",
     "path",
