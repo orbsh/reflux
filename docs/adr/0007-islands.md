@@ -1,6 +1,6 @@
 # 0007 — island：可以放在任何位置的视图模型
 
-Status: **Accepted**（2026-12-07），**最小实现已落地**：`reflux/islands.py`、`App.island`、`h.island`、`IslandScope` 与 `tests/test_islands.py`（9 例）就是本决定的机制面；页面仍然是组合根，旧页面不需要迁移。完整应用侧（reSKILL 的聊天表单）在 `~/world/reSKILL` 的 P1 之后验证。
+Status: **Accepted**（2026-12-07），**最小实现已落地**：`reflux/islands.py`、`App.island`、`h.island`、`ctx.island`、`IslandScope` 与 `tests/test_islands.py`（10 例）就是本决定的机制面；页面仍然是组合根，旧页面不需要迁移。完整应用侧（reSKILL 的聊天表单）在 `~/world/reSKILL` 的 P1 之后验证。
 
 ## 1. 背景
 
@@ -47,6 +47,8 @@ h.island(skill_form, key=f"turn:{turn_id}", props={"turn_id": turn_id})
 - `key` 必填；相同 key 复用作用域与信号，不同 key 完全隔离。
 - 可以嵌在 `frame` / `tiles` / `panel` / 列表行 / 消息内部。
 - island 不是路由；不改变 URL，不参与页面匹配。
+
+页面绘制结束后才产生的视图（工具结果、异步卡片）用 `ctx.island(...)`。它拿当前 delivery 构造作用域，返回的节点可以写进任意槽；`h.island` 仍然只用于绘制期，两者共用同一套 scope 与组件。
 
 ### 2.4 不增加 `@bind`
 
