@@ -9,19 +9,24 @@ from __future__ import annotations
 
 import asyncio
 import json
-
-import aiohttp
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import aiohttp
+
 from examples.zh import demo_app
 from examples.zh import demo_chat as chat
-from tests.fakes import run_sync
-from examples.zh.chat_model import CHUNK, OpenAI, Turn, parse_sse, parse_sse_async, scripted_reply
-from reflux.application import create_app, App
-from reflux.routes import page_of
-from tests.fakes import FakeDevice
+from examples.zh.chat_model import (
+    CHUNK,
+    OpenAI,
+    Turn,
+    parse_sse,
+    parse_sse_async,
+    scripted_reply,
+)
+from reflux.application import create_app
+from tests.fakes import FakeDevice, run_sync
 
 
 def context(device: FakeDevice, frame: dict | None = None):
@@ -243,16 +248,30 @@ class OneExchange(unittest.TestCase):
 
 class Frames(unittest.TestCase):
     def test_the_page_draws_and_seeds_its_slot_once(self):
-        device = FakeDevice()
-        match = demo_app.app.routes.match("/chat")
-        ctx = context(device)
-        page = page_of(ctx, chat.page(ctx, match), "/chat")  # a page handler hands its structure back
-        self.assertEqual(page.type, "frame")
-        self.assertEqual(len(device.frames), 1)  # the seed left as a send, once
-        self.assertEqual(device.frames[0][0]["action"], "set")
-        self.assertEqual(device.frames[0][0]["slot"], "status")
-        chat.page(ctx, match)  # a second look seeds nothing new
-        self.assertEqual(len(device.frames), 1)
+        device = FakeDevice(path="/chat", app=demo_app.app)
+        run_sync(demo_app.app._draw(device))
+        page = next(
+            op["data"]
+            for frame in device.frames
+            for op in frame
+            if op.get("action") == "set" and op.get("slot") == "routes"
+        )
+        self.assertEqual(page["type"], "frame")
+        status_sets = [
+            op
+            for frame in device.frames
+            for op in frame
+            if op.get("action") == "set" and op.get("slot") == "status"
+        ]
+        self.assertEqual(len(status_sets), 1)  # the seed left as a send, once
+        run_sync(demo_app.app._draw(device))  # a second look seeds nothing new
+        status_sets = [
+            op
+            for frame in device.frames
+            for op in frame
+            if op.get("action") == "set" and op.get("slot") == "status"
+        ]
+        self.assertEqual(len(status_sets), 1)
 
     def test_the_page_is_one_route_of_the_application(self):
         """A second address is the table's business now, not this page's: `/chat` or nothing."""

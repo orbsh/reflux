@@ -36,7 +36,7 @@ from reflux.slots import Slot
 from .chat_model import Model, OpenAI, Scripted, Turn
 from .demo_slots import DemoSlots, slots_of
 
-__all__ = ["Chat", "MAX_CHARS", "OpenAI", "Scripted", "Turn", "WINDOW", "on_disconnect", "page", "prompt_of", "register", "send", "share_http", "settings", "stream"]
+__all__ = ["MAX_CHARS", "WINDOW", "Chat", "OpenAI", "Scripted", "Turn", "composer", "on_disconnect", "page", "prompt_of", "register", "send", "settings", "share_http", "stream"]
 
 TEXT_VALUE = "/source/default"  # 指向槽里那个文本节点的指针
 MAX_CHARS = 4096  # 应用的限制，不是 wire 的限制
@@ -102,6 +102,33 @@ def row(*children: Accrete, id: str) -> Accrete:
     return h.frame(*children, id=id)
 
 
+def composer(ctx: Context, scope, props) -> Accrete:
+    """输入区是一个 island：它在页面里的位置由页面决定，身份由 `key` 决定。
+
+    现在它没有自己的信号；把它做成 island 是为了让后面的 skill 表单沿用同一套作用域，
+    而不是在页面级手写前缀。
+    """
+    slots = slots_of(ctx)
+    return h.frame(
+        h.loom(
+            h.input(tag="text", id="composer"),
+            h.button("发送"),
+            sink=slots / "chat" / "send",
+            submit=["enter", "button"],
+            reset="clear",
+            id="send",
+        ),
+        h.loom(
+            h.button("停止"),
+            sink=slots / "chat" / "stop",
+            submit="button",
+            id="stop",
+        ),
+        grid={"grid-template-columns": "1fr auto", "gap": "8px"},
+        id="composer-row",
+    )
+
+
 def page(ctx: Context, match) -> None:
     """页面 —— 以及这条连接第一次要它时、它读的那行状态。
     
@@ -124,24 +151,7 @@ def page(ctx: Context, match) -> None:
             h.text("对话", variant="heading-1"),
             h.text(source=slots / "status", variant="muted", id="status"),
             h.tiles(source=slots / "messages", id="messages"),
-            h.frame(
-                h.loom(
-                    h.input(tag="text", id="composer"),
-                    h.button("发送"),
-                    sink=slots / "chat" / "send",
-                    submit=["enter", "button"],
-                    reset="clear",
-                    id="send",
-                ),
-                h.loom(
-                    h.button("停止"),
-                    sink=slots / "chat" / "stop",
-                    submit="button",
-                    id="stop",
-                ),
-                grid={"grid-template-columns": "1fr auto", "gap": "8px"},
-                id="composer-row",
-            ),
+            h.island(composer, key="composer"),
             h.text("回答逐块流出，可停止，可拒绝；模型出错变一条气泡，不是一段堆栈。", variant="muted"),
             id="chat-page",
             grid={"grid-template-rows": "auto auto 1fr auto auto", "height": "100%", "gap": "8px"},
@@ -287,6 +297,7 @@ def register(app, slots: DemoSlots) -> None:
         会造出第二份。
     """
     app.page("/chat", title="对话")(page)
+    app.island()(composer)
     app.on(slots / "chat" / "send", on_send)
     app.on(slots / "chat" / "stop", on_stop)
     app.on("disconnect", on_disconnect)

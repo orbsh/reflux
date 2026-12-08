@@ -42,7 +42,7 @@ from reflux.slots import Slot
 from .chat_model import Model, OpenAI, Scripted, Turn
 from .demo_slots import DemoSlots, slots_of
 
-__all__ = ["Chat", "MAX_CHARS", "OpenAI", "Scripted", "Turn", "WINDOW", "on_disconnect", "page", "prompt_of", "register", "send", "share_http", "settings", "stream"]
+__all__ = ["MAX_CHARS", "WINDOW", "Chat", "OpenAI", "Scripted", "Turn", "composer", "on_disconnect", "page", "prompt_of", "register", "send", "settings", "share_http", "stream"]
 
 TEXT_VALUE = "/source/default"  # pointer into a text node stored in a slot
 MAX_CHARS = 4096  # an application limit, not a wire limit
@@ -105,6 +105,33 @@ def row(*children: Accrete, id: str) -> Accrete:
     return h.frame(*children, id=id)
 
 
+def composer(ctx: Context, scope, props) -> Accrete:
+    """The composer is an island: the page decides where it sits, `key` decides its identity.
+
+    It has no signals yet; making it an island now gives later skill forms the same scope
+    instead of a hand-written page-level prefix.
+    """
+    slots = slots_of(ctx)
+    return h.frame(
+        h.loom(
+            h.input(tag="text", id="composer"),
+            h.button("Send"),
+            sink=slots / "chat" / "send",
+            submit=["enter", "button"],
+            reset="clear",
+            id="send",
+        ),
+        h.loom(
+            h.button("Stop"),
+            sink=slots / "chat" / "stop",
+            submit="button",
+            id="stop",
+        ),
+        grid={"grid-template-columns": "1fr auto", "gap": "8px"},
+        id="composer-row",
+    )
+
+
 def page(ctx: Context, match) -> None:
     """The page — and, the first time this connection asks for it, the status line it reads.
 
@@ -131,24 +158,7 @@ def page(ctx: Context, match) -> None:
             h.text("Chat", variant="heading-1"),
             h.text(source=slots / "status", variant="muted", id="status"),
             h.tiles(source=slots / "messages", id="messages"),
-            h.frame(
-                h.loom(
-                    h.input(tag="text", id="composer"),
-                    h.button("Send"),
-                    sink=slots / "chat" / "send",
-                    submit=["enter", "button"],
-                    reset="clear",
-                    id="send",
-                ),
-                h.loom(
-                    h.button("Stop"),
-                    sink=slots / "chat" / "stop",
-                    submit="button",
-                    id="stop",
-                ),
-                grid={"grid-template-columns": "1fr auto", "gap": "8px"},
-                id="composer-row",
-            ),
+            h.island(composer, key="composer"),
             h.text("The reply streams in chunks and can be stopped or refused; a failing model becomes a bubble, not a stack trace.", variant="muted"),
             id="chat-page",
             grid={"grid-template-rows": "auto auto 1fr auto auto", "height": "100%", "gap": "8px"},
@@ -298,6 +308,7 @@ def register(app, slots: DemoSlots) -> None:
     `__main__`, and `from .demo_app import app` would build a second copy of it.
     """
     app.page("/chat", title="Chat")(page)
+    app.island()(composer)
     app.on(slots / "chat" / "send", on_send)
     app.on(slots / "chat" / "stop", on_stop)
     app.on("disconnect", on_disconnect)

@@ -415,9 +415,10 @@ its page as a call — `app.page("/chat", title="对话")(page)` — in the same
 its handlers:
 
 ```python
-# examples/zh/demo_chat.py — the page, its route and its two uplinks, together
+# examples/zh/demo_chat.py — the page, its route, its composer island and its uplinks
 def register(app, slots):
     app.page("/chat", title="对话")(page)
+    app.island()(composer)
     app.on(slots / "chat" / "send", on_send)
     app.on(slots / "chat" / "stop", on_stop)
 ```
