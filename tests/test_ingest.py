@@ -75,15 +75,15 @@ class TestTheFrame(unittest.TestCase):
                 f"the cap is {MAX_OPS_PER_FRAME}",
             ),
             ("not an op", ["create"], "frame[0]: an operation is an object"),
-            ("an unknown action", [{"action": "jiggle"}], "frame[0]: 'jiggle' is not one of the eight actions"),
+            ("an unknown action", [{"action": "jiggle"}], "frame[0]: 'jiggle' is not one of the actions the wire carries"),
         ]
         for label, bad, expects in cases:
             with self.subTest(label):
                 refused(self, bad, expects)
 
     def test_an_unknown_action(self) -> None:
-        refused(self, frame({"action": "jiggle"}), "'jiggle' is not one of the eight actions")
-        refused(self, frame({"op": "create", "root": {}}), "is not one of the eight actions")
+        refused(self, frame({"action": "jiggle"}), "'jiggle' is not one of the actions the wire carries")
+        refused(self, frame({"op": "create", "root": {}}), "is not one of the actions the wire carries")
 
     def test_each_actions_field_set(self) -> None:
         node = dump(h.text("x"))
@@ -92,6 +92,12 @@ class TestTheFrame(unittest.TestCase):
             ("set needs its slot", {"action": "set", "data": node}, "'slot' is required"),
             ("append's position is an int", {"action": "append", "slot": "rows", "data": node, "position": "0"}, "position is '0'"),
             ("remove needs an id", {"action": "remove", "slot": "rows"}, "'id' is required"),
+            ("drop names its table", {"action": "drop", "slot": "rows"}, "'kind' is required"),
+            (
+                "drop's kind is one of three",
+                {"action": "drop", "slot": "rows", "kind": "pile"},
+                "kind is 'pile'",
+            ),
             ("move needs its place", {"action": "move", "slot": "rows", "id": "r"}, "'position' is required"),
             ("move's position is an int", {"action": "move", "slot": "rows", "id": "r", "position": "0"}, "position is '0'"),
             ("patch's pointer", {"action": "patch", "slot": "", "path": "a/b", "op": "replace", "value": 1}, "not a JSON Pointer"),
@@ -323,7 +329,7 @@ class TestTheOutboundDoor(unittest.TestCase):
         self.assertEqual(device.outbox, [])
         self.assertEqual(device.sent, 0)
         self.assertEqual(self.stats["refused"], 1)
-        self.assertTrue(any("s-1" in line and "eight actions" in line for line in self.log), self.log)
+        self.assertTrue(any("s-1" in line and "not one of the actions the wire carries" in line for line in self.log), self.log)
 
     def test_a_good_frame_queues(self) -> None:
         device = self.make()

@@ -111,7 +111,7 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 - **上行帧是 `{dest, id, data}`**：`id` 取认领该上行落点的那个节点自己的 id（不是祖先）——行的身份要上行，就把行的 id 给行里那个交互节点；`data` 是组件随事件送上来的那份本地态（送什么由组件定，`payload` 那张声明表已退场）。
 - **不需要 id 也能更新**：数据的地址是槽名，不是节点名。id 只为身份存在（行身份、跨结构变动的存活）。
 
-### 操作：accrete 的八个，逐字
+### 操作：accrete 的九个，逐字
 
 | action | 形状 | 落点与语义 |
 |--------|------|------|
@@ -120,6 +120,7 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 | `append` | `AppendOp{slot, position, data}` | 往列表槽 `slot` 加一行；`position` 见下 |
 | `move` | `MoveOp{slot, id, position}` | 把已在列表槽 `slot` 里的 `id` 那一行挪到 `position`（`append` 的记法，但数的是拎出来之后的列表，域小一格）；行节点复用，焦点与光标由渲染器接住 |
 | `remove` | `RemoveOp{slot, id}` | 从列表槽 `slot` 删掉 `id` 那一行 |
+| `drop` | `DropOp{slot, kind}` | 把一个槽的**名字**从渲染器表里去掉（fluxen ADR 0058）：`remove` 结束的是一**行**，`drop` 结束的是**槽**；`kind` 说哪个表（`list`／`data`／`value`），一个名字可以同时存在于多个表，猜会删错 |
 | `patch` | `PatchOp{slot, id?, path, op, value}` | 按 JSON Pointer 改值；`op` 是 `replace` 或 `append`（字符串续写／数组追加） |
 | `tmpl` | `InfluxTmpl{name, params, data}` | 注册一张模板：带 `$name` 洞的树（或它的 JSON 文本）加上它取的参数名。**注册即校验**（ADR 0037）：`data` 里每个 `$name` 必须对上 `params`、每个参数必须被用 |
 | `empty` | — | 什么都不做 |

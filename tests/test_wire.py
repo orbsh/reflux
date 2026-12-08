@@ -48,6 +48,18 @@ class TestShapes(unittest.TestCase):
             {"action": "remove", "slot": "rows", "id": "row-2"},
         )
 
+    def test_drop_names_the_table_it_means(self) -> None:
+        # A slot's life is the drawing that asked for it (fluxen ADR 0058): `remove` ends a ROW,
+        # `drop` ends the SLOT, and `kind` says which of the three tables holds it — one name can
+        # be in more than one.
+        self.assertEqual(wire.drop("rows"), {"action": "drop", "slot": "rows", "kind": "list"})
+        self.assertEqual(wire.drop("rows", kind="data")["kind"], "data")
+
+    def test_an_unknown_drop_kind(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            wire.drop("rows", kind="pile")
+        self.assertIn('"list", "data" or "value"', str(caught.exception))
+
     def test_patch_defaults_to_replace(self) -> None:
         op = wire.patch("echo", "/source/default", "x")
         self.assertEqual(op["action"], "patch")

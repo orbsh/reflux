@@ -35,6 +35,7 @@ __all__ = [
     "append",
     "create",
     "draw",
+    "drop",
     "empty",
     "move",
     "patch",
@@ -43,7 +44,9 @@ __all__ = [
     "tmpl",
 ]
 
-ACTIONS = frozenset({"create", "set", "append", "move", "remove", "patch", "tmpl", "empty"})
+ACTIONS = frozenset(
+    {"create", "set", "append", "move", "remove", "drop", "patch", "tmpl", "empty"}
+)
 
 
 def _node(node: Any, what: str) -> dict:
@@ -164,6 +167,19 @@ def move(slot: str, id: str, position: int) -> dict:
         "id": id,
         "position": _position(position, "move"),
     }
+
+
+def drop(slot: str, *, kind: str = "list") -> dict:
+    """Take a slot's NAME out of the renderer's table (fluxen ADR 0058).
+
+    A slot's life is the drawing that asked for it. `remove` ends a ROW; this ends the SLOT — the
+    entry would otherwise stay in the renderer's table for the life of the session, one per
+    drawing. `kind` says which table, because one name can exist in more than one of them (`list`,
+    `data`, `value` are separate maps) and guessing would delete the wrong one.
+    """
+    if kind not in ("list", "data", "value"):
+        raise ValueError(f'drop: kind must be "list", "data" or "value", got {kind!r}')
+    return {"action": "drop", "slot": _slot(slot, "drop"), "kind": kind}
 
 
 def patch(

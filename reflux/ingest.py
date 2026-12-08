@@ -48,6 +48,7 @@ OP_KEYS: dict[str, frozenset[str]] = {
     "append": frozenset({"action", "slot", "position", "data"}),
     "move": frozenset({"action", "slot", "id", "position"}),
     "remove": frozenset({"action", "slot", "id"}),
+    "drop": frozenset({"action", "slot", "kind"}),
     "patch": frozenset({"action", "slot", "id", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "params", "data"}),
     "empty": frozenset({"action"}),
@@ -59,6 +60,9 @@ OP_REQUIRED: dict[str, frozenset[str]] = {
     # `position` has no default here: a move that names no place has said nothing (fluxen ADR 0005).
     "move": frozenset({"action", "slot", "id", "position"}),
     "remove": frozenset({"action", "slot", "id"}),
+    # `kind` has no default either: a name can live in more than one of the three tables, so a
+    # drop that does not say which one would have to guess (fluxen ADR 0058).
+    "drop": frozenset({"action", "slot", "kind"}),
     "patch": frozenset({"action", "slot", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "data"}),
     "empty": frozenset({"action"}),
@@ -117,7 +121,7 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
         _refuse("%s: an operation is an object, got %s", where, type(op).__name__)
     action = op.get("action")
     if not isinstance(action, str) or action not in OP_KEYS:
-        _refuse("%s: %r is not one of the eight actions", where, action)
+        _refuse("%s: %r is not one of the actions the wire carries", where, action)
     where = f"{where} ({action})"
 
     extra = set(op) - OP_KEYS[action]
@@ -134,9 +138,13 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
 
     if action in ("create", "set", "append"):
         _text(op["slot"], f"{where}.slot", allow_empty=action == "create")
-    elif action == "remove":
+    elif action in ("remove", "move"):
         _text(op["slot"], f"{where}.slot")
         _text(op["id"], f"{where}.id")
+    elif action == "drop":
+        _text(op["slot"], f"{where}.slot")
+        if op["kind"] not in ("list", "data", "value"):
+            _refuse('%s: kind is %r — "list", "data" or "value"', where, op["kind"])
     elif action == "patch":
         _text(op["slot"], f"{where}.slot", allow_empty=True)
         if "id" in op:
