@@ -82,11 +82,11 @@ class IslandScope:
             for name in list(views):
                 if name == self.name or name.startswith(f"{self.name}."):
                     views.pop(name, None)
-        queries = getattr(self.ctx, "data", {}).get("__queries__")
-        if isinstance(queries, dict):
-            for name in list(queries):
+        virtual_signals = getattr(self.ctx, "data", {}).get("__virtual_signals__")
+        if isinstance(virtual_signals, dict):
+            for name in list(virtual_signals):
                 if name == self.name or name.startswith(f"{self.name}."):
-                    queries.pop(name, None)
+                    virtual_signals.pop(name, None)
 
     def __repr__(self) -> str:
         return f"IslandScope({self.name!r})"

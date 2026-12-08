@@ -179,20 +179,26 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 - **`.store(key)` 决定活多久**：匿名连接存在这条连接自己的数据里（session：重画还在，换连接就没了）；有用户的连接存在 `app.store` 里、按 user id 取 —— 换标签页、换设备接着来，别的用户看不到。存储是接口：`load(user, key)` / `save(user, key, value)` 两个方法；后端按名字挂上去 —— `app.set_store("sqlite", {"path": …})`、`("fjall", {"path": …})`、`("kv", {"client": …})`，默认 `memory`；`("redis", …)` 也收，但它是容忍不是推荐：值本来就在内存里、跟着连接走，绕一跳网络去取它没有道理（详见 wiki 的 redis 批判）。值是 JSON —— 节点是页面的事，不是用户的账。
 - **不上线的状态也是信号**：计数器页的 `step`、`refusal` 没有槽，只有 `.store(key)`；它们和槽上的值走同一张登记表，不需要额外的 `State` 对象。
 
-### 只读列表：查询，不是信号值
+### 后端列表：VirtualSignal，不是信号值
 
-`Signal.keyed` 适合“这个列表本身就是一条连接的值”的场景；它的 `value` 会留在 `ctx.data` 里。消息历史、订单列表、搜索结果这类由数据库拥有、可能很长的列表，不应该为了画出来再复制一份到信号里。`reflux.queries.Query` 是这条边：
+`Signal.keyed` 适合“这个列表本身就是一条连接的值”的场景；它的 `value` 会留在 `ctx.data` 里。消息历史、订单列表、搜索结果这类由数据库拥有、可能很长的列表，不应该为了画出来再复制一份到信号里。`reflux.virtual_signals.VirtualSignal` 是这条边：
 
-    rows = Query(
+    rows = VirtualSignal(
         load=lambda: ((row.id, row) for row in store.messages(channel, user, window)),
         render=lambda row, row_id: h.frame(h.text(row.body), id=row_id),
+        insert=store.insert_message,
+        update=store.update_message,
+        delete=store.delete_message,
     ).bind(scope / "messages")
 
 - `load()` 是后端读取接口（可以是数据库、HTTP 或文件），只在 `bind()` 和显式 `refresh()` 时调用。
-- `Query` 只保留当前已经 append 到客户端的行 id，不保留行内容；行内容来自 `load()`，渲染后立即丢弃。
-- 按 id 做 `remove` / `append` / `move`，和 `Signal.keyed` 的行身份规则一致。行内容变化需要换 id（把版本放进 id），因为查询不会原地重写一行。
-- 页面或 island 重建时按槽名拿回同一个 `Query`；需要重新读库时调用 `refresh()`，而不是重新 `bind` 一次把结果再 append 一遍。
-- 这是只读原语。写入仍归业务存储（例如 `ChannelStore.append`）；`Query` 不负责把编辑写回数据库。
+- `VirtualSignal` 只保留当前已经 append 到客户端的行主键，不保留行内容；行内容来自 `load()`，渲染后立即丢弃。
+- 行主键：`load()` 返回 `(primary_key, item)`。有主键的行才能被 `update()` / `delete()` 定位；没有主键的行仍然可以显示，但它的行号只是本次刷新的位置 id，更新删除会被拒绝。重复主键会被拒绝，不能拿位置编号冒充真正的主键。
+- `insert()` / `update(primary_key, item)` / `delete(primary_key)` 只有在构造时声明了对应 writer 才存在；写成功后重新 `refresh()`，以数据库结果为准。
+- 更新/删除必须给真实主键；没有主键的查询结果不允许更新删除。`insert()` 的参数不需要主键，因为主键由后端生成，随后的 `refresh()` 读回来。
+- 按 id 做 `remove` / `append` / `move`，和 `Signal.keyed` 的行身份规则一致。行内容变化需要换 id（把版本放进 id），因为虚拟信号不会原地重写一行。
+- 页面或 island 重建时按槽名拿回同一个 `VirtualSignal`；需要重新读库时调用 `refresh()`，而不是重新 `bind` 一次把结果再 append 一遍。
+- 这是 UI 侧的虚拟信号，不替代业务存储；写入仍走 `ChannelStore` 之类的业务接口。
 
 ### 上行落点就是寻址契约
 
