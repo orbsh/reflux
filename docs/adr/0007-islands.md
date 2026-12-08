@@ -58,6 +58,37 @@ h.island(skill_form, key=f"turn:{turn_id}", props={"turn_id": turn_id})
 
 纯展示函数不需要注册，普通函数返回节点即可。需要状态、副作用或生命周期时才用 island。两个名字会让“什么时候用哪个”变成审美问题。
 
+### 2.6 `@app.island` 是声明标记，`Signal` 不是它的替代品
+
+`@app.island` 只做两件事：把组件登记到 `app.islands`，并打上 `__reflux_island__` 标记。它不创建状态，不创建作用域，也不管理生命周期。
+
+真正的实例语义发生在放置时：
+
+```text
+h.island(component, key=...)
+  -> 检查 __reflux_island__
+  -> 构造 IslandScope(ctx, path, key, parent=当前作用域)
+  -> 设置当前 scope，调用 component(ctx, scope, props)
+  -> 返回普通 reflux 节点
+```
+
+`Signal` 负责“值”，`IslandScope` 负责“这个值属于哪个实例”。`Signal(...).bind(scope / "field")` 只是把一个普通 slot 绑定到信号；scope 才是 key、页面命名空间、嵌套父作用域和 `dispose()` 的持有者。
+
+因此：
+
+- 单个固定表单可以用裸 `Signal` 加手写唯一槽名实现；
+- 重复实例、嵌套实例、动态删除的表单不能只靠 `Signal` 获得隔离和释放；
+- 去掉 `@app.island` 并不等于去掉 island 机制；仍然需要一个 keyed scope 原语；
+- 保留这个装饰器是为了让 `h.island` / `ctx.island` 能拒绝未声明组件，并给注册表、测试和按名引用一个入口。
+
+被否方案：
+
+- **用裸 `Signal` 替代 island**：每个调用点手写前缀，页面、key、嵌套和 dispose 都没有统一归属，重复实例会串状态或泄漏。
+- **让装饰器托管状态**：状态仍是 `Signal`，装饰器只负责声明；把两者合并会制造第二套生命周期。
+- **删除装饰器并允许任意 callable 进入 `h.island`**：少一层校验，但不会消除 scope；只是把错误从声明期推到绘制期。
+
+页面级只出现一次的状态继续用页面 `Signal` 即可；island 只用于需要独立实例身份的活区。这个边界是 §2.2 的补充，不改变本 ADR 的其他决定。
+
 ## 3. 名字为什么是 island
 
 - `@view`：与 `Signal.view()`（节点形状）和 `app.views`（槽的视图注册）冲突。
