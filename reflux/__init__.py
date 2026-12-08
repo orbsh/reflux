@@ -39,6 +39,7 @@ from . import sdk, signals, wire
 from .application import App, Context, Device, Landing, create_app, gated
 from .auth import Auth, Tokens
 from .islands import IslandScope
+from .queries import Query
 from .slots import Slot, Slots
 from .dests import Registry, RegistryError
 from .protocol import (
@@ -72,6 +73,7 @@ __all__ = [
     "Slot",
     "Slots",
     "IslandScope",
+    "Query",
     "Request",
     "Response",
     "Registry",
