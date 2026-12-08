@@ -242,10 +242,16 @@ class Stamp(BaseModel):
 
 
 class Step1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
     timer: conint(ge=0)
 
 
 class Step2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
     slot: str
 
 

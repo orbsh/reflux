@@ -472,7 +472,6 @@
           "description": "Edge direction: `straight` connects directly; `axes` takes the nearest of the six coordinate orientations;\n`tetra` takes the nearest of the regular tetrahedron's four vertex directions."
         },
         "link_strength": {
-          "default": null,
           "format": "float",
           "type": [
             "number",
@@ -1487,6 +1486,7 @@
     "Step": {
       "anyOf": [
         {
+          "additionalProperties": false,
           "description": "`{timer: 4000}` — ms between turns. One clock per node, stopped when the node goes away:\nrotation, dwell and \"newest on top\" are all this.",
           "properties": {
             "timer": {
@@ -1501,6 +1501,7 @@
           "type": "object"
         },
         {
+          "additionalProperties": false,
           "description": "`{slot: \"page\"}` — the value of that slot says which item is on stage. What a `pages` node\nwas: a selection driven from outside (a nav click, a route, another component).",
           "properties": {
             "slot": {
