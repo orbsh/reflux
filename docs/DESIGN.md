@@ -179,22 +179,27 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 - **`.store(key)` 决定活多久**：匿名连接存在这条连接自己的数据里（session：重画还在，换连接就没了）；有用户的连接存在 `app.store` 里、按 user id 取 —— 换标签页、换设备接着来，别的用户看不到。存储是接口：`load(user, key)` / `save(user, key, value)` 两个方法；后端按名字挂上去 —— `app.set_store("sqlite", {"path": …})`、`("fjall", {"path": …})`、`("kv", {"client": …})`，默认 `memory`；`("redis", …)` 也收，但它是容忍不是推荐：值本来就在内存里、跟着连接走，绕一跳网络去取它没有道理（详见 wiki 的 redis 批判）。值是 JSON —— 节点是页面的事，不是用户的账。
 - **不上线的状态也是信号**：计数器页的 `step`、`refusal` 没有槽，只有 `.store(key)`；它们和槽上的值走同一张登记表，不需要额外的 `State` 对象。
 
-### 后端列表：VirtualSignal，不是信号值
+### 后端值：VirtualSignal，不是信号值
 
-`Signal.keyed` 适合“这个列表本身就是一条连接的值”的场景；它的 `value` 会留在 `ctx.data` 里。消息历史、订单列表、搜索结果这类由数据库拥有、可能很长的列表，不应该为了画出来再复制一份到信号里。`reflux.virtual_signals.VirtualSignal` 是这条边：
+`Signal.keyed` 适合“这个列表本身就是一条连接的值”的场景；它的 `value` 会留在 `ctx.data` 里。消息历史、订单列表、搜索结果这类由数据库拥有、可能很长的列表，不应该为了画出来再复制一份到信号里。`reflux.virtual_signals.VirtualSignal` 同时支持 `Signal` 的两种形态：标量用 `.view(render)`，列表用 `.keyed(render)`。
+
+    count = VirtualSignal(load=lambda: store.count()).bind(slots / "count")
+    count.view(lambda value: h.text(str(value)))
 
     rows = VirtualSignal(
         load=lambda: ((row.id, row) for row in store.messages(channel, user, window)),
-        render=lambda row, row_id: h.frame(h.text(row.body), id=row_id),
         insert=store.insert_message,
         update=store.update_message,
         delete=store.delete_message,
-    ).bind(scope / "messages")
+    ).bind(slots / "messages")
+    rows.keyed(lambda row, row_id: h.frame(h.text(row.body), id=row_id))
 
-- `load()` 是后端读取接口（可以是数据库、HTTP 或文件），只在 `bind()` 和显式 `refresh()` 时调用。
-- `VirtualSignal` 只保留当前已经 append 到客户端的行主键，不保留行内容；行内容来自 `load()`，渲染后立即丢弃。
+`VirtualSignal(load, render)` 是列表的简写，等价于在构造时声明 `.keyed(render)`。
+
+- `load()` 是后端读取接口（可以是数据库、HTTP 或文件），只在 `bind()` 已声明形态后和显式 `refresh()` 时调用。
+- 标量只保留上一次读到的值，用来抑制相等的写；节点由 `.view()` 转成值槽的 `set`。列表只保留当前已经 append 到客户端的行主键，不保留行内容；行内容来自 `load()`，渲染后立即丢弃。
 - 行主键：`load()` 返回 `(primary_key, item)`。有主键的行才能被 `update()` / `delete()` 定位；没有主键的行仍然可以显示，但它的行号只是本次刷新的位置 id，更新删除会被拒绝。重复主键会被拒绝，不能拿位置编号冒充真正的主键。
-- `insert()` / `update(primary_key, item)` / `delete(primary_key)` 只有在构造时声明了对应 writer 才存在；写成功后重新 `refresh()`，以数据库结果为准。
+- 标量的写入用 `set(value)`，必须声明 `save=`；列表的 `insert()` / `update(primary_key, item)` / `delete(primary_key)` 必须声明对应 writer。写成功后重新 `refresh()`，以数据库结果为准。
 - 更新/删除必须给真实主键；没有主键的查询结果不允许更新删除。`insert()` 的参数不需要主键，因为主键由后端生成，随后的 `refresh()` 读回来。
 - 按 id 做 `remove` / `append` / `move`，和 `Signal.keyed` 的行身份规则一致。行内容变化需要换 id（把版本放进 id），因为虚拟信号不会原地重写一行。
 - 页面或 island 重建时按槽名拿回同一个 `VirtualSignal`；需要重新读库时调用 `refresh()`，而不是重新 `bind` 一次把结果再 append 一遍。

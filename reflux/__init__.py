@@ -38,10 +38,8 @@ whatever else the app mounts.
 from . import sdk, signals, wire
 from .application import App, Context, Device, Landing, create_app, gated
 from .auth import Auth, Tokens
-from .islands import IslandScope
-from .virtual_signals import VirtualSignal
-from .slots import Slot, Slots
 from .dests import Registry, RegistryError
+from .islands import IslandScope
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
@@ -56,8 +54,10 @@ from .protocol import (
 from .routes import Match, Route, Routes, RoutesError, discover
 from .sdk import builders
 from .sdk._parse import dump, parse
-from .sdk.builders import *  # noqa: F401,F403  (one constructor per type, generated)
+from .sdk.builders import *
 from .server import CHANNEL, Request, Response
+from .slots import Slot, Slots
+from .virtual_signals import VirtualSignal
 
 __version__ = "0.0.0"
 
@@ -81,10 +81,12 @@ __all__ = [
     "create_app",
     "Route",
     "Match",
+    "Routes",
     "RoutesError",
     "discover",
     "wire",
     "sdk",
+    "signals",
     "parse",
     "dump",
     "MAX_OPS_PER_FRAME",

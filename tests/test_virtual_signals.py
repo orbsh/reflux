@@ -65,6 +65,52 @@ class TestVirtualSignal(unittest.TestCase):
         self.assertEqual(signal.shown, ("a",))
         self.assertFalse(hasattr(signal, "value"), "a virtual signal is not a Signal")
 
+    def test_a_scalar_view_reads_and_writes_through_the_backend(self) -> None:
+        state = {"value": 1}
+        writes: list[int] = []
+
+        def load() -> int:
+            return state["value"]
+
+        def save(value: int) -> None:
+            writes.append(value)
+            state["value"] = value
+
+        signal = (
+            VirtualSignal(load, save=save)
+            .bind(self.ctx.slot / "count")
+            .view(lambda value: h.text(str(value)))
+        )
+        self.assertEqual(writes, [])
+        self.assertEqual(signal.shown, ())
+
+        signal.set(2)
+        self.assertEqual(state["value"], 2)
+        self.assertEqual(writes, [2])
+        signal.refresh()
+        self.assertEqual(writes, [2], "an equal scalar read does not write again")
+        with self.assertRaises(RuntimeError):
+            signal.insert("x")
+        with self.assertRaises(RuntimeError):
+            signal.update("id", "x")
+
+    def test_a_scalar_without_a_save_writer_refuses_set(self) -> None:
+        signal = (
+            VirtualSignal(lambda: 1)
+            .bind(self.ctx.slot / "count")
+            .view(lambda value: h.text(str(value)))
+        )
+        with self.assertRaises(RuntimeError):
+            signal.set(2)
+
+    def test_keyed_can_be_declared_after_bind(self) -> None:
+        signal = (
+            VirtualSignal(lambda: [("a", "1")])
+            .bind(self.ctx.slot / "log")
+            .keyed(lambda item, row_id: h.text(item, id=row_id))
+        )
+        self.assertEqual(signal.shown, ("a",))
+
     def test_update_and_delete_require_a_primary_key_and_a_writer(self) -> None:
         rows = {"a": "1"}
         signal = VirtualSignal(
