@@ -561,7 +561,14 @@ class Context:
         """The title the route declared, or "" when there is no route to ask."""
         return str(self.match.route.meta.get("title", "")) if self.match else ""
 
-    def island(self, component: Any, *, key: str, props: dict[str, Any] | None = None) -> Any:
+    def island(
+        self,
+        component: Any,
+        *,
+        key: str,
+        props: dict[str, Any] | None = None,
+        path: str | None = None,
+    ) -> Any:
         """Expand an island for this delivery, outside the page draw.
 
         A page places islands with `h.island(...)` while it is being built. A handler that emits a
@@ -569,20 +576,24 @@ class Context:
         `ctx.island(...)` instead: the scope still belongs to this connection, and the returned node
         can go into any slot. The component is synchronous for the same reason a page is: it is the
         tree's construction, not an async operation.
+
+        `path` names the landing table entry when the caller owns a shell namespace (the layout
+        uses `path="layout"` so a later page turn does not clear the shell's landings).
         """
         from .islands import render
 
         node = render(component, key=key, props=props, ctx=self)
-        return self.name_landings(node)
+        return self.name_landings(node, path=path)
 
-    def name_landings(self, tree: Any) -> Any:
+    def name_landings(self, tree: Any, *, path: str | None = None) -> Any:
         """Give a dynamically emitted tree's closure sinks names, without clearing the page's.
 
         A page draw names its own closures in `App._draw`. A view emitted later (an island appended
         to a slot, a form from a tool) follows the same rule, but must add to the connection's
-        landing table instead of replacing it.
+        landing table instead of replacing it. `path` lets a shell use its own namespace so a later
+        page turn does not overwrite the shell's landings.
         """
-        node, named = self.app._name_landings(self.device, tree, self.path, replace=False)
+        node, named = self.app._name_landings(self.device, tree, path or self.path, replace=False)
         return _wire_tree(node) if named else node
 
     def take_page(self) -> Any:
@@ -1220,7 +1231,13 @@ class App:
                     drawn = await maybe(match.resolve, ctx)
         if drawn is None:  # nothing drew for this address: the app's own 404, not a blank page
             drawn = not_found(device.path)
+        # The shell owns a separate landing namespace; keep its names when this page turn clears
+        # the table for the page's own closures.
+        shell_landings = {
+            name: entry for name, entry in device.landings.items() if name.startswith("layout.")
+        }
         drawn, named = self._name_landings(device, drawn, device.path)
+        device.landings.update(shell_landings)
         if named and isinstance(drawn, dict) and "type" in drawn:
             drawn = parse(drawn)  # named now, so it can be held to the wire's types again
         operations = drawn if isinstance(drawn, list) else [wire.create(drawn)]
