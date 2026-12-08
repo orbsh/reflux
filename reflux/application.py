@@ -1244,7 +1244,17 @@ class App:
         frame: list[dict] = []
         if not device.shell_drawn:
             device.shell_drawn = True
-            frame.append(wire.create(await maybe(self.shell, ctx)))
+            # A shell may place signals (the channel list). Its first writes belong after the shell
+            # node that carries their slots, in the same frame — not before it.
+            previous_buffer = ctx._buffer
+            ctx._buffer = []
+            try:
+                with drawing(ctx):
+                    shell = await maybe(self.shell, ctx)
+            finally:
+                buffered, ctx._buffer = ctx._buffer, previous_buffer
+            frame.append(wire.create(shell))
+            frame.extend(buffered or [])
         frame.extend(into_routes(operations))
         device.emit(*frame)
 

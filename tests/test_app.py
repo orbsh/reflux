@@ -175,23 +175,31 @@ class TestTheDemoApp(unittest.TestCase):
         )
 
     def test_the_demo_page_sends_its_slot_seed_before_the_page(self) -> None:
-        """What a page declares arrives as its own frames (`ctx.emit`), before the page's `create`."""
+        """What a page declares arrives as its own frames (`ctx.emit`); the shell's own seeds ride
+        with the shell create, before the page's `set routes`."""
         app = demo.app
         device = FakeDevice()
         run_sync(app.dests.dispatch(device, {"dest": "reflux:hello", "data": {"path": "/"}}))
         frames = device.frames
         self.assertEqual(device.frames[-1][0]["action"], "create")
         seeds = [frame for frame in frames[:-1]]
-        # Five sends precede the page: the two rows the keyed list appends, then the three values the page
-        # and the shell declare at their tops (echo, secret, the page options) — the counter page's shape.
-        # What matters is that all five are in before the page's `create`.
+        # Four sends precede the shell: the two rows the keyed list appends, then the two values the
+        # page declares at its top (echo, secret). The page options ride the shell create frame.
         self.assertEqual(
             [op["action"] for frame in seeds for op in frame],
-            ["append", "append", "set", "set", "set"],
+            ["append", "append", "set", "set"],
         )
         self.assertEqual(
             [op["slot"] for frame in seeds for op in frame],
-            ["rows", "rows", "echo", "secret", "__CONFIG__"],
+            ["rows", "rows", "echo", "secret"],
+        )
+        self.assertEqual(
+            [op["action"] for op in frames[-1]],
+            ["create", "set", "set"],
+        )
+        self.assertEqual(
+            [op["slot"] for op in frames[-1]],
+            ["", "__CONFIG__", "routes"],
         )
 
     def test_a_second_visit_does_not_seed_the_rows_again(self) -> None:
@@ -270,8 +278,8 @@ class TestTheDemoApp(unittest.TestCase):
         app = demo.app
         device = FakeDevice()
         run_sync(app.dests.dispatch(device, {"dest": "reflux:nav", "data": {"path": "/about"}}))
-        # This page seeds no slots, so the turn is the frame (a first visit draws it too) and the page.
-        self.assertEqual([op["action"] for op in drawn(device)], ["create", "set"])
+        # The page seeds no slots; the shell's create carries its page options and the page's routes.
+        self.assertEqual([op["action"] for op in drawn(device)], ["create", "set", "set"])
 
     def test_a_navigation_submit_answers_with_the_new_page_and_path(self) -> None:
         app = demo.app
