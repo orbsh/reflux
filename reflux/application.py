@@ -86,7 +86,7 @@ from .protocol import (
 from .routes import Match, Routes, page_of
 from .sdk import builders as h
 from .sdk import markers
-from .sdk._parse import parse
+from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
 from .sdk.types import Accrete
 from .slots import Slot, Slots
@@ -174,6 +174,22 @@ def query_of(raw: Any) -> dict[str, list[str]]:
     if isinstance(raw, str):
         return parse_qs(raw[1:] if raw.startswith("?") else raw, keep_blank_values=True)
     return {}
+
+
+def _wire_tree(value: Any) -> Any:
+    """A dynamically emitted tree as wire dicts, including nested SDK models.
+
+    `ctx.island` can be called after a page draw, when the surrounding tree is assembled by hand
+    (a frame dict with model children). The slot writer accepts a wire-shaped tree, so normalize the
+    whole branch here instead of asking every dynamic producer to call `dump` node by node.
+    """
+    if isinstance(value, dict):
+        return {key: _wire_tree(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_wire_tree(item) for item in value]
+    if hasattr(value, "model_dump"):
+        return dump(value)
+    return value
 
 
 def split_location(url: str) -> tuple[str, dict[str, list[str]]]:
@@ -556,7 +572,18 @@ class Context:
         """
         from .islands import render
 
-        return render(component, key=key, props=props, ctx=self)
+        node = render(component, key=key, props=props, ctx=self)
+        return self.name_landings(node)
+
+    def name_landings(self, tree: Any) -> Any:
+        """Give a dynamically emitted tree's closure sinks names, without clearing the page's.
+
+        A page draw names its own closures in `App._draw`. A view emitted later (an island appended
+        to a slot, a form from a tool) follows the same rule, but must add to the connection's
+        landing table instead of replacing it.
+        """
+        node, named = self.app._name_landings(self.device, tree, self.path, replace=False)
+        return _wire_tree(node) if named else node
 
     def take_page(self) -> Any:
         """The node this delivery drew, once: the framework composes frames out of it."""
@@ -1204,17 +1231,22 @@ class App:
         frame.extend(into_routes(operations))
         device.emit(*frame)
 
-    def _name_landings(self, device: Device, tree: Any, path: str) -> tuple[Any, bool]:
+    def _name_landings(self, device: Device, tree: Any, path: str, *, replace: bool = True) -> tuple[Any, bool]:
         """Replace closure sinks with names, registering each on the device being drawn.
 
         A closure cannot be a name until the frame is for someone: two devices run two pages, so the
         same `sink=add_row` is two landings. The name is therefore built here — `<path>.<function>`,
         and `#2`, `#3` for a second and third binding of the same function in one draw — and the
         table is the device's, replaced on every draw.
+
+        A dynamic view (`ctx.island` after the page was drawn) calls with `replace=False`: it adds
+        its landings to the page's table instead of replacing them, and picks the next free suffix
+        when the page already used that function name.
         """
         # A page turn replaces the table whatever the tree looks like: a tree with no closures still
         # ends the previous page's, or a name the client no longer has a button for stays dispatchable.
-        device.landings.clear()
+        if replace:
+            device.landings.clear()
         if not isinstance(tree, (dict, list)):
             return tree, False
         seen: dict[str, int] = {}
@@ -1228,8 +1260,14 @@ class App:
             if id(fn) in by_function:
                 return by_function[id(fn)]
             base = f"{path}.{getattr(fn, '__name__', 'handler')}"
-            seen[base] = seen.get(base, 0) + 1
-            name = base if seen[base] == 1 else f"{base}#{seen[base]}"
+            count = seen.get(base, 0)
+            while True:
+                count += 1
+                name = base if count == 1 else f"{base}#{count}"
+                existing = device.landings.get(name)
+                if existing is None or existing[0] is fn:
+                    break
+            seen[base] = count
             by_function[id(fn)] = name
             return name
 
