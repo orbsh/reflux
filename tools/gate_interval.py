@@ -64,8 +64,11 @@ PROBE = """(() => {
     chip: at(chip),
     head: at(head),
     chipDigit: digit(chip),
-    digits: picks.map(digit),
-    marked: picks.filter(p => p.classList.contains('on')).map(digit)
+    // The rungs carry no number: how much is how many are lit.
+    count: picks.length,
+    written: picks.filter(p => p.querySelector('b')).length,
+    lit: picks.filter(p => p.classList.contains('lit')).length,
+    signs: picks.filter(p => p.querySelector('.sign')).length
   });
 })()"""
 
@@ -154,12 +157,12 @@ def main() -> int:
         )
         checks.append(
             (
-                "every candidate stands, 1 at the top out to 5",
-                seen["digits"] == ["1", "2", "3", "4", "5"],
-                f"{seen['digits']}",
+                "five candidates stand, and not one of them is written on",
+                seen["count"] == 5 and seen["written"] == 0,
+                f"count={seen['count']} written={seen['written']}",
             )
         )
-        checks.append(("nothing is marked yet", seen["marked"] == [], f"marked={seen['marked']}"))
+        checks.append(("nothing is lit yet", seen["lit"] == 0, f"lit={seen['lit']}"))
 
         # 2 — the third candidate is 3, and choosing it changes the chip, not the ladder
         press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[2]")
@@ -167,13 +170,15 @@ def main() -> int:
         after = read(cdp, UNSIGNED)
         checks.append(("the chip reads the choice", after["chipDigit"] == "3", f"chip={after['chipDigit']}"))
         checks.append(
-            (
-                "the ladder keeps its numbers",
-                after["digits"] == ["1", "2", "3", "4", "5"],
-                f"{after['digits']}",
-            )
+            ("the choice lights that many rungs", after["lit"] == 3, f"lit={after['lit']}")
         )
-        checks.append(("the choice is the marked one", after["marked"] == ["3"], f"marked={after['marked']}"))
+
+        # 2b — the pointer lights the run from the chip out to itself, without choosing anything
+        x, y = centre(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[4]")
+        cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
+        time.sleep(0.4)
+        run = read(cdp, UNSIGNED)
+        checks.append(("the pointer lights the run it is on", run["lit"] == 5, f"lit={run['lit']}"))
 
         # 3 — the same number again is the way back to nothing
         press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[2]")
@@ -187,9 +192,9 @@ def main() -> int:
         signed = read(cdp, SIGNED)
         checks.append(
             (
-                "signed: no notch for zero, -1 next to 1",
-                signed["digits"] == ["-2", "-1", "1", "2"],
-                f"{signed['digits']}",
+                "signed: no notch for zero, and only the minus side is signed",
+                signed["count"] == 4 and signed["signs"] == 2,
+                f"count={signed['count']} signs={signed['signs']}",
             )
         )
 
