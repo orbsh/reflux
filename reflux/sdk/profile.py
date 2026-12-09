@@ -18,7 +18,7 @@ __all__ = ["PATH", "load", "types", "exposed", "hidden_attrs", "tokens"]
 
 @lru_cache(maxsize=1)
 def load() -> dict:
-    return json.loads(PATH.read_text())
+    return json.loads(PATH.read_text(encoding="utf-8"))
 
 
 def types() -> dict:
