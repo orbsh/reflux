@@ -102,6 +102,11 @@ DERIVED: dict[str, str] = {
     "gloss": "the absolute white of glass",
     "shadow-color": "var(--ink)",
     "shadow-ink": "10% of shadow-color",
+    "size-sm": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
+    "size-md": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
+    "size-lg": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
+    "size-xl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
+    "size-xxl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
 }
 
 # How the page groups them: layout only, no part of the checks. Three sections follow the options layer's own

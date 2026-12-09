@@ -92,6 +92,11 @@ DERIVED: dict[str, str] = {
     "gloss": "玻璃的绝对白",
     "shadow-color": "var(--ink)",
     "shadow-ink": "shadow-color 的 10% 覆盖",
+    "size-sm": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
+    "size-md": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
+    "size-lg": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
+    "size-xl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
+    "size-xxl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
 }
 
 # 页面上的分组：只是排版，不参与校验。三段跟着 options 层自己的分法——是什么／什么意思，形式，字。
