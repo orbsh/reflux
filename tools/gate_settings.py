@@ -68,13 +68,20 @@ def norm(triple: str) -> str:
     return " ".join(f"{float(term):g}" for term in triple.split())
 
 
+# The options are mirrored onto the drawing's own root (`#main`), not the document: a page may hold
+# several regions and a skin is that region's (ADR 0038 §3 on, ADR 0062 §5). `reflux.js` paints the
+# custom properties on the same element, and they inherit into its subtree — so both the attribute and
+# the computed variable are read there, and `html` deliberately keeps the stylesheet's own value.
+REGION = "document.getElementById('main')"
+
+
 def root_attr(cdp, name: str):
-    return cdp.eval(f"document.documentElement.getAttribute('data-{name}')")
+    return cdp.eval(f"({REGION}).getAttribute('data-{name}')")
 
 
 def custom(cdp, name: str) -> str:
     return cdp.eval(
-        f"(getComputedStyle(document.documentElement).getPropertyValue('--{name}') || '').trim()"
+        f"(getComputedStyle({REGION}).getPropertyValue('--{name}') || '').trim()"
     ) or ""
 
 
@@ -265,10 +272,10 @@ def main() -> int:
 
             # 3b. the table has its own checks: a value it does not understand **drops the property**,
             # which hands the look back to the stylesheet's `:root` default — it does not guess.
-            cdp.eval("document.documentElement.setAttribute('data-round', '99.5')")
+            cdp.eval(f"({REGION}).setAttribute('data-round', '99.5')")
             time.sleep(0.25)
             dropped = custom(cdp, "round")
-            cdp.eval("document.documentElement.setAttribute('data-round', '18')")
+            cdp.eval(f"({REGION}).setAttribute('data-round', '18')")
             checks.append(
                 (
                     "a length out of range is refused and the stylesheet shows through",
@@ -308,12 +315,33 @@ def main() -> int:
             sized = wait_for(lambda: custom(cdp, "font-size") == "24px")
             stacked = set_field(cdp, "font-family", '"Courier New", monospace')
             faced = wait_for(lambda: '"Courier New"' in custom(cdp, "font-family"))
-            reads = cdp.eval("getComputedStyle(document.documentElement).fontSize") or ""
+            # the token reaches the drawing's type: a heading reads `var(--font-size)`, while `html`
+            # keeps the stylesheet's own value — that difference IS the per-region mirror
+            # a probe of the drawing's own type rule: `core.css` sizes `.heading-3` from `var(--font-size)`,
+            # so a heading created inside the region answers with the region's token, not the stylesheet's
+            heading = (
+                cdp.eval(
+                    """(() => {
+                      const m = %s;
+                      const probe = document.createElement('span');
+                      // `.text.heading-3` is the rule that reads `var(--font-size)`; the variant class
+                      // rides with the base one
+                      probe.className = 'text heading-3';
+                      probe.textContent = 'x';
+                      m.appendChild(probe);
+                      const size = getComputedStyle(probe).fontSize;
+                      probe.remove();
+                      return size;
+                    })()""" % REGION
+                )
+                or ""
+            )
+            page = cdp.eval("getComputedStyle(document.documentElement).fontSize") or ""
             checks.append(
                 (
-                    "the type knobs reach :root — size as a length, the stack as one value",
-                    bool(typed and sized and stacked and faced) and reads == "24px",
-                    f"--font-size={custom(cdp, 'font-size')!r} --font-family={custom(cdp, 'font-family')!r} root={reads!r}",
+                    "the type knobs reach the drawing — size as a length, the stack as one value",
+                    bool(typed and sized and stacked and faced) and heading == "24px" and page == "20px",
+                    f"--font-size={custom(cdp, 'font-size')!r} heading={heading!r} html={page!r}",
                 )
             )
 

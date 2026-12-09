@@ -46,6 +46,14 @@ const TOKENS = {
 
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
 
+// 派生令牌里**由成员算出来的**那几个，要在区域根上重写一次：`var()` 是在声明它的那个元素上代入的，
+// core.css 把它们写在 `:root`，于是区域根的 `--secondary` 到不了那里——这里写的值与 core.css 逐字
+// 相同，重的是位置，不是决定（画法仍是样式表的）。
+const DERIVED_FROM_MEMBERS = [
+  ["--border-color", "var(--secondary)"],
+  ["--border", "var(--border-width) var(--border-style) var(--border-color)"],
+];
+
 // 一个成员值 -> 这个成员该写进 `--*` 的东西。null 表示"不设"（空值）或"不合法"，两种都撤掉属性：
 // 前者是用户的意图（回到样式表的缺省），后者是不猜一个近似的。
 function tokenValue(kind, raw) {
@@ -83,6 +91,8 @@ function paint() {
     if (value === null) root.style.removeProperty(variable);
     else root.style.setProperty(variable, value);
   }
+  // 再让派生的两样跟着这一次的成员在**这儿**重算，而不是留在 `:root` 的那次代入里
+  for (const [variable, value] of DERIVED_FROM_MEMBERS) root.style.setProperty(variable, value);
 }
 
 // "/" -> ""：<base> 的前缀本身，不带尾斜杠。

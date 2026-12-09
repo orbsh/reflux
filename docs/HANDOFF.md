@@ -52,7 +52,7 @@ python3 tools/gate_t9.py                         # 17 条：参考应用（回�
 python3 tools/gate_t10.py                        # 9 条：Rust SDK 的八帧与 Python 逐字节相等（要 cargo）
 python3 tools/gate_chat.py                       # 12 条：聊天页的后端（9 条真 socket + 3 条真浏览器）
 python3 tools/gate_demo.py                       # 19 条：走查页（一域一槽、悬浮按钮四态、播放按连接）
-python3 tools/gate_settings.py                   # 14 条：设置页（options 层、颜色字段、折起的词表、字体栈、持久化）
+python3 tools/gate_settings.py                   # 14 条：设置页（options 层、调色板、折起的词表、字体栈、持久化）
 python3 tools/probe_counter.py                   # 计数器页的一次真实点击（按一下 1、步长 3、再按 4）
 curl -s localhost:8000/v1/inspect | jq        # 应用自己声明的表（需要先注册 @app.hooks.inspect）
 python3 tools/serve.py --port 0                  # 手工起页面（不动应用；用来对着 DOM 试帧）
