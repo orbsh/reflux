@@ -24,7 +24,6 @@ from __future__ import annotations
 from .builders import (
     addon,
     button,
-    color,
     entry,
     frame,
     image,
@@ -43,7 +42,6 @@ from .node import node
 __all__ = [
     "addon",
     "button",
-    "color",
     "entry",
     "frame",
     "image",

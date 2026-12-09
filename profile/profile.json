@@ -186,17 +186,6 @@
       "channels": {},
       "why": "the renderer instantiates it by name (a substitution node), not something a producer draws"
     },
-    "color": {
-      "expose": true,
-      "positional": null,
-      "children": false,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
-    },
     "picker": {
       "expose": true,
       "positional": null,

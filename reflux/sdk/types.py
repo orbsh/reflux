@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "ColorAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Color", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
 
 
 
@@ -44,11 +44,6 @@ class ClassAttr(BaseModel):
         None,
         description="The container's own layout direction (same field as FrameAttr; ADR 0010 defect fix:\npreviously only Case knew about horizontal, so the col class of select/rack could not be\noverridden by its own attrs — the parent case's horizontal only governed the parent div).",
     )
-    selector: str | None = None
-
-
-class ColorAttr(BaseModel):
-    class_: list[str] | None = Field(None, alias='class')
     selector: str | None = None
 
 
@@ -184,14 +179,19 @@ class PickerStated1(BaseModel):
     min: float
     step: float | None = None
     type: Literal['number']
+    unit: str | None = None
 
 
 class PickerStated2(BaseModel):
+    type: Literal['color']
+
+
+class PickerStated3(BaseModel):
     candidates: list[str] | None = None
     type: Literal['text']
 
 
-class PickerStated3(BaseModel):
+class PickerStated4(BaseModel):
     labels: list[str] = Field(
         ...,
         description='`[off, on]` — the two words the switch shows, in the order it reads them.',
@@ -201,8 +201,10 @@ class PickerStated3(BaseModel):
     type: Literal['bool']
 
 
-class PickerStated(RootModel[PickerStated1 | PickerStated2 | PickerStated3]):
-    root: PickerStated1 | PickerStated2 | PickerStated3 = Field(
+class PickerStated(
+    RootModel[PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4]
+):
+    root: PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4 = Field(
         ..., description='The picker kinds that declare their domain.'
     )
 
@@ -495,26 +497,6 @@ class TilesAttr(BaseModel):
     )
 
 
-class Color(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    attrs: ColorAttr | None = None
-    emit: Emit | None = Field(
-        None,
-        description="The field's own clock (ADR 0032 §8). A drag is continuous, so one window is one frame rather than one\nframe per pointer event; absent = `{debounce: 250}`, the same as a text field.",
-    )
-    id: str | None = None
-    source: Source | None = Field(
-        None, description='The current value, in the triple spelling above.'
-    )
-    tag: str | None = Field(
-        None,
-        description="The field's name inside an enclosing loom (same rule as `input`).",
-    )
-    type: Literal['color'] = 'color'
-
-
 class Entry(BaseModel):
     attrs: ClassAttr | None = None
     children: list[Accrete] | None = Field(
@@ -566,10 +548,14 @@ class Picker(BaseModel):
     )
     attrs: PickerAttr | None = None
     children: list[Accrete] | None = None
+    emit: Emit | None = Field(
+        None,
+        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
+    )
     id: str | None = None
     kind: PickerKind | None = Field(
         None,
-        description='Which component this picker is (ADR 0050): a menu of rows (absent), a slider that states its\ninterval, or a switch. The kind carries what the component itself needs; the options slot\ncarries the rows a menu shows.',
+        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
     )
     options: Source | None = Field(
         None, description='Second value: the option rows (list plane).'
@@ -600,7 +586,7 @@ class Tiles(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Color | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -608,7 +594,6 @@ Accept.model_rebuild()
 AddonAttrs.model_rebuild()
 ButtonAttr.model_rebuild()
 ClassAttr.model_rebuild()
-ColorAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
 FieldModel.model_rebuild()
@@ -620,6 +605,7 @@ PickerAttr.model_rebuild()
 PickerStated1.model_rebuild()
 PickerStated2.model_rebuild()
 PickerStated3.model_rebuild()
+PickerStated4.model_rebuild()
 Sink.model_rebuild()
 SizeAttr.model_rebuild()
 Source.model_rebuild()
@@ -638,7 +624,6 @@ PanelAttr.model_rebuild()
 Path.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
-Color.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()
 Loom.model_rebuild()

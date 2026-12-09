@@ -44,6 +44,7 @@ python3 tools/gate_t0.py                         # 7 条：请求集 == versions
 python3 tools/gate_t2.py                         # 12 条：八个 action 各一条 DOM 断言 + 拒收 + empty
 python3 tools/gate_t3.py                         # 16 条：整树画词表 + 令牌的 computed style
 python3 tools/gate_t4.py                         # 10 条：输入/loom 上行、落点与 id 认领（真按键、真点击）
+python3 tools/gate_interval.py                   # 12 条：刻度梯（头 0px 不动、编号固定、点同号清零、0 不占格）
 python3 tools/gate_t6.py                         # 8 条：runtime 镜像 / 历史 / 后退 / 深链 / 无标记
 python3 tools/gate_t7.py                         # 4 条：会话（浏览器重载 + 离线判死，两套时钟）
 python3 tools/gate_t8.py                         # 5 条：页面侧的坏帧后果

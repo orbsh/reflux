@@ -176,79 +176,6 @@
       },
       "type": "object"
     },
-    "Color": {
-      "additionalProperties": false,
-      "description": "A colour field: what it packs is the whole `L C H` triple a colour member reads, so the picker and the\nvalue stay one thing, and nothing downstream has to know a colour picker was involved (ADR 0052).",
-      "properties": {
-        "attrs": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ColorAttr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "emit": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Emit"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The field's own clock (ADR 0032 §8). A drag is continuous, so one window is one frame rather than one\nframe per pointer event; absent = `{debounce: 250}`, the same as a text field."
-        },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The current value, in the triple spelling above."
-        },
-        "tag": {
-          "description": "The field's name inside an enclosing loom (same rule as `input`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "ColorAttr": {
-      "description": "The usual attribute surface — and nothing else: there is no pinned term left to configure.",
-      "properties": {
-        "class": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "selector": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
     "Debounce": {
       "additionalProperties": false,
       "description": "`{debounce: ms}` — the change reaches the loom once the field has been quiet that long, carrying the\nlast value. The right shape for a search box: the reader stops, the frame leaves.",
@@ -1031,6 +958,17 @@
             "null"
           ]
         },
+        "emit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Emit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them."
+        },
         "id": {
           "type": [
             "string",
@@ -1046,7 +984,7 @@
               "type": "null"
             }
           ],
-          "description": "Which component this picker is (ADR 0050): a menu of rows (absent), a slider that states its\ninterval, or a switch. The kind carries what the component itself needs; the options slot\ncarries the rows a menu shows."
+          "description": "Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows."
         },
         "options": {
           "anyOf": [
@@ -1157,7 +1095,7 @@
       "description": "The picker kinds that declare their domain.",
       "oneOf": [
         {
-          "description": "An interval — the slider. `min` and `max` are not optional: a slider that does not say which\nnumbers it takes is the control that quietly accepts 99.5 and loses it later.\n\n`step: None` is a continuous choice: a smooth drag, a slider with no detents. HTML refuses a\nstep of zero, so a declared `0` reads back as `None` rather than as a divide-by-nothing.",
+          "description": "An interval — the slider. `min` and `max` are not optional: a slider that does not say which\nnumbers it takes is the control that quietly accepts 99.5 and loses it later.\n\n`step: None` is a continuous choice: a smooth drag, a slider with no detents. HTML refuses a\nstep of zero, so a declared `0` reads back as `None` rather than as a divide-by-nothing.\n\n`unit` is the sign that stands for one step — an SVG definition, or a link to one. Give it and\nthe interval is drawn as its notches, each carrying its number, instead of as a slider: a\nladder of five stars says \"importance, five levels\" where a track says \"somewhere between\".\nAbsent, the component is the slider it always was. A notched ladder has to land on whole\nnumbers (a step of 1 unless declared otherwise) — half a star is not a thing the sign can show.",
           "properties": {
             "max": {
               "format": "double",
@@ -1177,12 +1115,31 @@
             "type": {
               "const": "number",
               "type": "string"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
             "type",
             "min",
             "max"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A colour field — the whole `L C H` triple a colour member reads, packed as one string, so the\npicker and the value stay one thing and nothing downstream has to know a colour picker was\ninvolved (ADR 0052). It is a picker, not a node of its own: what it picks is three numbers,\nand the three rows that pick them are the same number rows every other picker draws.",
+          "properties": {
+            "type": {
+              "const": "color",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         },
@@ -1839,19 +1796,6 @@
       "properties": {
         "type": {
           "const": "picker",
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
-    },
-    {
-      "$ref": "#/$defs/Color",
-      "properties": {
-        "type": {
-          "const": "color",
           "type": "string"
         }
       },

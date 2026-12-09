@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Interval gate — the notched picker (`kind: {type: number, unit}`) behaves as a scale.
+
+An interval with a `unit` is drawn as its notches instead of as a slider: one sign per step, the
+number inside it, the card fused onto the chip. What a scale owes a reader is that the marks do not
+move — icon 2 says 2 whatever the value is — so this gate watches the things that make that true and
+the things that break it:
+
+- the card's head lands on the chip at **0 px** (the chip is the readout, and it does not jump when
+  the card opens);
+- the ladder holds every candidate, each with the number it was born with, and nothing is reordered
+  or filtered by the current value;
+- the current value is the only marked candidate, and clicking it again is the way back to no choice;
+- an interval that crosses zero has **no notch for zero** (zero is the absence of a choice) and its
+  minus side sits against the plus side;
+- the choice reaches the page's frame when the loom is pressed.
+
+    python3 tools/gate_interval.py
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cdp import Cdp, console_errors, open_page, report  # noqa: E402
+from reflux import Slot, wire  # noqa: E402
+from reflux.application import App  # noqa: E402
+from reflux.sdk import h  # noqa: E402
+from reflux.sdk._parse import dump  # noqa: E402
+
+PAGE = "/"
+
+# A filled star: the number is the card showing through the sign, so the sign has to be solid.
+STAR = (
+    '<svg viewBox="0 0 24 24"><path fill="currentColor" '
+    'd="M12 2l3 7h7l-5.6 4.3 2.1 6.7L12 16.6 5.5 20l2.1-6.7L2 9h7z"/></svg>'
+)
+
+# The renderer puts no id on a picker's root, so the two widgets are addressed by order.
+UNSIGNED = "document.querySelectorAll('.picker.interval')[0]"
+SIGNED = "document.querySelectorAll('.picker.interval')[1]"
+
+PROBE = """(() => {
+  const w = %s;
+  const chip = w.querySelector('.picker-chip .notch');
+  const card = w.querySelector('.picker-card');
+  const head = card && card.querySelector('.notch.head');
+  const picks = card ? [...card.querySelectorAll('.notch.pick')] : [];
+  const at = e => e ? [Math.round(e.getBoundingClientRect().left * 10) / 10,
+                       Math.round(e.getBoundingClientRect().top * 10) / 10] : null;
+  // The minus is drawn beside the sign, not inside the number: it has no room there.
+  const digit = e => {
+    if (!e || !e.querySelector('b')) return null;
+    return (e.querySelector('.sign') ? '-' : '') + e.querySelector('b').textContent;
+  };
+  return JSON.stringify({
+    open: !!card,
+    chip: at(chip),
+    head: at(head),
+    chipDigit: digit(chip),
+    digits: picks.map(digit),
+    marked: picks.filter(p => p.classList.contains('on')).map(digit)
+  });
+})()"""
+
+
+def tree() -> Any:
+    """One unsigned interval in a loom (so its choice has an uplink) and one signed interval."""
+    return h.frame(
+        h.loom(
+            h.picker(
+                tag="imp",
+                kind={"type": "number", "min": 1, "max": 5, "unit": STAR},
+            ),
+            h.button("send", id="gate-interval-send"),
+            sink=Slot("gate.interval"),
+            submit=["button"],
+        ),
+        h.picker(
+            tag="signed",
+            kind={"type": "number", "min": -2, "max": 2, "unit": STAR},
+        ),
+    )
+
+
+def centre(cdp: Cdp, expr: str) -> tuple[float, float]:
+    box = json.loads(
+        cdp.eval(
+            "(() => { const r = (%s).getBoundingClientRect();"
+            " return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()" % expr
+        )
+    )
+    return box[0], box[1]
+
+
+def hover(cdp: Cdp, expr: str) -> None:
+    x, y = centre(cdp, expr)
+    cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
+    time.sleep(0.7)
+
+
+def press(cdp: Cdp, expr: str) -> None:
+    """A real press at the element's centre — the same pointer path a person takes."""
+    x, y = centre(cdp, expr)
+    cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
+    time.sleep(0.4)
+    cdp.call("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=1)
+    cdp.call("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y, button="left", clickCount=1)
+    time.sleep(0.9)
+
+
+def read(cdp: Cdp, widget: str) -> dict:
+    return json.loads(cdp.eval(PROBE % widget))
+
+
+def main() -> int:
+    app = App()
+    frames: list[dict] = []
+    app.on("gate.interval", lambda ctx, frame: frames.append(frame))
+    checks: list[tuple[str, bool, str]] = []
+
+    with open_page(path=PAGE, app=app, settle=0.8) as (cdp, base):
+        device = next(iter(app.live()), None)
+        if device is None:
+            print("no device: the page never connected")
+            return 1
+        device.send(wire.draw(wire.create(dump(tree()))))
+        time.sleep(1.2)
+        cdp.drain()
+
+        # 1 — nothing chosen yet: a bare chip, and the whole ladder standing straight
+        hover(cdp, UNSIGNED + ".querySelector('.picker-chip')")
+        seen = read(cdp, UNSIGNED)
+        checks.append(("the card opens on hover", seen["open"], f"open={seen['open']}"))
+        checks.append(
+            (
+                "the head does not move: 0 px from the chip",
+                seen["chip"] == seen["head"],
+                f"chip={seen['chip']} head={seen['head']}",
+            )
+        )
+        checks.append(
+            (
+                "nothing chosen: the chip carries no number",
+                seen["chipDigit"] is None,
+                f"chip={seen['chipDigit']}",
+            )
+        )
+        checks.append(
+            (
+                "every candidate stands, 1 at the top out to 5",
+                seen["digits"] == ["1", "2", "3", "4", "5"],
+                f"{seen['digits']}",
+            )
+        )
+        checks.append(("nothing is marked yet", seen["marked"] == [], f"marked={seen['marked']}"))
+
+        # 2 — the third candidate is 3, and choosing it changes the chip, not the ladder
+        press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[2]")
+        hover(cdp, UNSIGNED + ".querySelector('.picker-chip')")
+        after = read(cdp, UNSIGNED)
+        checks.append(("the chip reads the choice", after["chipDigit"] == "3", f"chip={after['chipDigit']}"))
+        checks.append(
+            (
+                "the ladder keeps its numbers",
+                after["digits"] == ["1", "2", "3", "4", "5"],
+                f"{after['digits']}",
+            )
+        )
+        checks.append(("the choice is the marked one", after["marked"] == ["3"], f"marked={after['marked']}"))
+
+        # 3 — the same number again is the way back to nothing
+        press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[2]")
+        cleared = read(cdp, UNSIGNED)
+        checks.append(
+            ("the same number again clears", cleared["chipDigit"] is None, f"chip={cleared['chipDigit']}")
+        )
+
+        # 4 — signed: zero is not a notch, and the minus side sits against the plus side
+        hover(cdp, SIGNED + ".querySelector('.picker-chip')")
+        signed = read(cdp, SIGNED)
+        checks.append(
+            (
+                "signed: no notch for zero, -1 next to 1",
+                signed["digits"] == ["-2", "-1", "1", "2"],
+                f"{signed['digits']}",
+            )
+        )
+
+        # 5 — the choice is a value the page hears: the loom's press packs the field
+        hover(cdp, UNSIGNED + ".querySelector('.picker-chip')")
+        press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[4]")
+        press(cdp, "document.querySelector('.button')")
+        time.sleep(0.5)
+        packed = [f for f in frames if (f.get("data") or {}).get("imp") is not None]
+        checks.append(
+            (
+                "the choice reaches the frame",
+                bool(packed) and packed[-1]["data"]["imp"] == 5,
+                f"frames={frames}",
+            )
+        )
+
+        errs = console_errors(cdp)
+        checks.append(("no console errors", not errs, "; ".join(errs)[:140] or "none"))
+
+    return report(checks, gate="INTERVAL GATE")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "color", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
+__all__ = ["addon", "button", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
 
 def frame(
     *children: Accrete,
@@ -208,6 +208,7 @@ def picker(
     multiple: bool | None = None,
     selector: str | None = None,
     source: Any = None,
+    emit: Emit | dict[str, Any] | None = None,
     kind: PickerKind | str | dict[str, Any] | None = None,
     options: Any = None,
     tag: str | None = None,
@@ -217,21 +218,7 @@ def picker(
     attrs = drop_none(dir=dir, expand=expand, multiple=multiple, selector=selector)
     source = as_source(source)
     options = as_source(options)
-    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, kind=kind, tag=tag), Picker)
-
-
-def color(
-    *,
-    selector: str | None = None,
-    source: Any = None,
-    emit: Emit | dict[str, Any] | None = None,
-    tag: str | None = None,
-    id: str | None = None,
-) -> Color:
-    """Build a `color` node (the wire type `color`)."""
-    attrs = drop_none(selector=selector)
-    source = as_source(source)
-    return parse(drop_none(type='color', attrs=attrs, source=source, id=id, emit=emit, tag=tag), Color)
+    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, tag=tag), Picker)
 
 
 def text(

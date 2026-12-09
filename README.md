@@ -486,6 +486,7 @@ python3 tools/gate_t0.py                       # the page's request set and asse
 python3 tools/gate_t2.py                       # every action, asserted in a real browser
 python3 tools/gate_t3.py                       # the whole vocabulary, drawn and styled
 python3 tools/gate_t4.py                       # typing, clicking, loom submits
+python3 tools/gate_interval.py                  # the notched picker: fixed notches, fused card
 python3 tools/gate_t6.py                       # address bar, history, deep links
 python3 tools/gate_t7.py                       # devices: reload and death
 python3 tools/gate_t8.py                       # what a bad frame does (and does not) do

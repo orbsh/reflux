@@ -384,8 +384,11 @@ def field(name: str, kind: str, value: Any) -> Accrete:
     window.
     """
     if kind == "color":
-        control: Accrete = h.color(
+        control: Accrete = h.picker(
             tag=name,
+            # A colour is one kind of picker: what it picks is numbers too — three of them (L, C, H) —
+            # so it is one kind of the same node, not a type of its own (fluxen ADR 0052).
+            kind={"type": "color"},
             source=Source(default=value),
             id=f"cfg-{name}",
         )

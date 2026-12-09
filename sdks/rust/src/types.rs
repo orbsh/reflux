@@ -572,7 +572,7 @@ pub fn input(horizontal: Option<bool>, selector: Option<&str>, source: Option<So
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, selector: Option<&str>, source: Option<Source>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
@@ -592,6 +592,9 @@ pub fn picker(dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, 
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
+    if let Some(v) = emit {
+        put(&mut node, "emit", v.clone());
+    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
@@ -608,33 +611,6 @@ pub fn picker(dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, 
         put(&mut node, "tag", s(v));
     }
     put(&mut node, "type", s("picker"));
-    Value::Object(node)
-}
-
-/// Build a `color` node (the wire type `color`).
-pub fn color(selector: Option<&str>, source: Option<Source>, emit: Option<Value>, tag: Option<&str>, id: Option<&str>) -> Value {
-    let mut attrs = Map::new();
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
-    }
-    let source = emit_read(source);
-    let mut node = Map::new();
-    if !attrs.is_empty() {
-        put(&mut node, "attrs", Value::Object(attrs));
-    }
-    if let Some(v) = emit {
-        put(&mut node, "emit", v.clone());
-    }
-    if let Some(v) = id {
-        put(&mut node, "id", s(v));
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
-    }
-    if let Some(v) = tag {
-        put(&mut node, "tag", s(v));
-    }
-    put(&mut node, "type", s("color"));
     Value::Object(node)
 }
 

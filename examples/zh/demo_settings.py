@@ -365,8 +365,11 @@ def field(name: str, kind: str, value: Any) -> Accrete:
     （拖动按字段自己的窗口合并）。
     """
     if kind == "color":
-        control: Accrete = h.color(
+        control: Accrete = h.picker(
             tag=name,
+            # 颜色是 picker 的一种：它选的也是数字，三个（L、C、H），所以它是同一个节点的一种 kind，
+            # 不是一个自己的类型（fluxen ADR 0052）。
+            kind={"type": "color"},
             source=Source(default=value),
             id=f"cfg-{name}",
         )
