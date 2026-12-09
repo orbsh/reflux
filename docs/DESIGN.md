@@ -106,7 +106,7 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 - **`attrs` 是每类型的白名单**（accrete 那份的形状），取值是枚举或受限值域；reflux 的 profile 在它上面选与设默认。生产端见不到自由 class 字符串——变体的闭集合由 profile 落成 class 令牌；accrete 的线上是允许 class 的，收窄落在 profile 与 SDK 上（见「组件词表」）。
 - **`source` 与 `sink` 是组件与事件流之间的两个方向**：线上是两个形状——`source` 是值进来的地方（`Source{slot, default, scope, path}`，`slot` 指向一个数据槽，`path` 从槽内节点里取子值），`sink` 是值出去的地方（`Sink{dest, scope, path}`，`dest` 是上行的落点）；`scope` 说这份值在哪一边作主（`remote` 在会话那一侧、`local` 在页面的值平面、`both` 本地赋值再镜像上去，缺省 `remote`）；没有 `slot` 的 `source` 是字面量，`default` 就是值。字段自己的类型不在这两个形状上：它在字段的 `kind` 里（`InputKind`，`picker` 另有 `PickerKind`）。I4 的落点就在这一行：**要什么状态，组件随事件自己带上来**——`payload` 那张「这次上行带哪几件本地态」的声明表随旧规格退场，送什么由组件的实现定。
   - `source` 怎么用由组件语义定：叶把它当自己的值画出来（`text` 的文字、`image` 的 src……），输入从 js-kind 的默认值起手（槽值它不读，见「组件词表」），容器把槽值当子节点挂（一轮数组＝列表槽，单个节点＝片段）。槽还没写过时回退到默认值，所以「先出结构、再补数据」和「一帧里都发」都成立。
-  - **上行由 `loom` 的 `attrs.submit` 点名**：`button`／`enter`／`change` 三种时机，一次带上它打包的全部字段——字段自己没有出口（ADR 0039 §2）。`picker` 的一次选项点击就是一次 `change`；`canvas` 模块从 `host.send` 发，`forcegraph` 走 `node-click`。生产端能声明的部分在字段上：`input.emit`（`{debounce: ms}`／`{throttle: ms}`，缺省 250ms 静默）说的是**一次击键多快被 loom 听见**，因此 `submit: [change]` 一秒钟能发几帧由它定；缺省值让"打字即发"变成"停顿即发"，`{debounce: 0}` 是回到每键一帧的写法。Enter 与按钮不等窗口：一次发送先取消挂起的窗口，再打包屏幕上的值。
+  - **上行由 `loom` 的 `attrs.submit` 点名**：`button`／`enter`／`change` 三种时机，一次带上它打包的全部字段——字段自己没有出口（ADR 0039 §2）。`picker` 的一次选项点击就是一次 `change`；`addon` 模块从 `host.send` 发，`forcegraph` 走 `node-click`。生产端能声明的部分在字段上：`input.emit`（`{debounce: ms}`／`{throttle: ms}`，缺省 250ms 静默）说的是**一次击键多快被 loom 听见**，因此 `submit: [change]` 一秒钟能发几帧由它定；缺省值让"打字即发"变成"停顿即发"，`{debounce: 0}` 是回到每键一帧的写法。Enter 与按钮不等窗口：一次发送先取消挂起的窗口，再打包屏幕上的值。
 - **链路的死活有两个心跳，分工写在 ADR 0044**：服务端的 `watch()` 用协议级 ping（10s 一次、30s 静默判死换算）证明"客户端还在"，浏览器替页面回 pong，所以页面主线程卡住也不影响；页面的 `LiveWs` 用应用级 `__ping__`/`__pong__`（5s 静默问一次、10s 静默自己关掉重连）证明"服务端还在"。`dispatch` 在分派前回 `__pong__`——它不进 handler、不计 refused、不写日志，因为探针不是应用说的话。顺序上客户端先放手、服务端窗口是它的三倍，避免"服务端先判死一个正要重连的页面"或"重连后同一页面留两个设备"。
 - **上行帧是 `{dest, id, data}`**：`id` 取认领该上行落点的那个节点自己的 id（不是祖先）——行的身份要上行，就把行的 id 给行里那个交互节点；`data` 是组件随事件送上来的那份本地态（送什么由组件定，`payload` 那张声明表已退场）。
 - **不需要 id 也能更新**：数据的地址是槽名，不是节点名。id 只为身份存在（行身份、跨结构变动的存活）。
@@ -243,12 +243,12 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 | badge | `text` + class 令牌（`tone` 五个值是令牌） |
 | code | `text` + `attrs.format = "md"`：GFM 出围栏代码块，样式在 `core.css` 的 `pre`/`code` |
 | empty | 表达得出来，但落点要核：`frame` 的空槽分支是现成的相反规则（槽非空渲染那个节点、空渲染 `children`），不过它看的是 data 平面，列表空不空它看不见 |
-| progress | 不进词表：纯展示、无交互，自绘部件走 `canvas` 的模块通道 |
+| progress | 不进词表：纯展示、无交互，自绘部件走 `addon` 的模块通道 |
 | link | **退场，不补替代**（2026-10-17 裁决）：accrete 没有锚点类型，渲染器也从不导航；词表里能上行事件的只有 `input`／`picker` 与 `loom` 的 `submit`（`textarea` 是 `input(multiline=True)`）。所以 link 这个元素没有了，锚点语义（中键或修饰键新开标签、悬停看地址、右键复制链接）也没有。「点一下就把事件送上去」还剩一扇门——canvas 的模块通道（模块拿到 `host.send`，与 `loom` 的提交同一条上行腿），代价是应用自己写那个 ES 模块。页内导航怎么做见「客户端 runtime」 |
 
 同名那 8 项里还有两处不能按名字对：`button` 只在它最近的、`submit` 点名了 `button` 的 `loom` 里画出来（它就是那个组的确认键，自己不带 `sink`、**没有出口**，ADR 0039 §2a）；`input` 的类型来自 `kind`（`InputKind`），不在属性上。
 
-accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是内联样式面，`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`canvas`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），`forcegraph` 是原生关系图（ADR 0029：渲染与布局都在 wasm 里，所以它没有 `url`、没有模块契约，`style` 是类型化词表而不是 `canvas` 的 `options` 动态袋；因为它没有角色 class 也没有 DOM id，T3 只能证明它挂出了一个尺寸非零的画布）。现在不暴露的只剩 `stamp`（`tmpl` 的替换节点；它只在展开期有意义，展开后渲染器画一个空槽）。
+accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是内联样式面，`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），`forcegraph` 是原生关系图（ADR 0029：渲染与布局都在 wasm 里，所以它没有 `url`、没有模块契约，`style` 是类型化词表而不是 `canvas` 的 `options` 动态袋；因为它没有角色 class 也没有 DOM id，T3 只能证明它挂出了一个尺寸非零的画布）。现在不暴露的只剩 `stamp`（`tmpl` 的替换节点；它只在展开期有意义，展开后渲染器画一个空槽）。
 
 每个类型声明四件事，前两件在类型里，后两件在 profile 里：
 
@@ -264,7 +264,7 @@ accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`fr
 - `input` 只读 `kind`（js-kind）与 `source` 的 `default`，wire 上没有 `sink`：槽里的值它**不订阅**（没有 `default` 时从 kind 的默认值起手，清空也回到那里），profile 因此只收 `Source`／`Slot`，不收裸值。
 - 字段名是 `tag`：`loom` 按它打包（`input`／`picker`，以及嵌套 `loom` 的 `tag`）；没写 `tag` 的字段不进包、也不上行，嵌套的 `loom` 没有 `tag` 就什么也不交给外层（它自己有 `sink` 就自己发）。`id` 是这次提交的实例身份，不参与打包（ADR 0032 §4）。
 - `loom` 送上来的包是 `{tag: value}`——值就是值，没有包装层（旧的 `{data, payload}` 条目随信封与 `payload` 一起退场）。
-- 一个类型要外部部署件才画得出：`canvas`（`url` 指向一个 ES module；accrete 早先的 `chart`／`editor`／`diagram` 现在都是它的实例）。它的「能画」属于部署件而不是词表，所以 T3′ 不画它；另外 `image` 只有在**带了 attrs** 时才渲染 `<img>`，否则是一个空 div——这是渲染器的条件，不是泄漏。
+- 一个类型要外部部署件才画得出：`addon`（`url` 指向一个 ES module；accrete 早先的 `chart`／`editor`／`diagram` 现在都是它的实例）。它的「能画」属于部署件而不是词表，所以 T3′ 不画它；另外 `image` 只有在**带了 attrs** 时才渲染 `<img>`，否则是一个空 div——这是渲染器的条件，不是泄漏。
 
 **词表的厚度就是交互逻辑的表达力。** 这个模型的复杂度不在服务端，在这里：应用里凡是「依赖状态的界面行为」，只有两个去处——落进某个组件的声明式语义（本地态 + 事件 + 变体），或者走一次事件上行交给生产者。所以加组件时的判据是「有哪类交互逻辑现在无处表达」，不是「界面还缺哪种元素」。
 
@@ -305,7 +305,7 @@ SDK 的职责只有三件：
 
 *为什么是 DOM 而不是帧*：下行帧没有自由字段（一帧就是动作列表，每条 op 的形状由 schema 定死），框架的载荷在帧里放不下；而这两件本来就是浏览器的、本来就只有 runtime 能写。判据与「标题和 URL 一样是浏览器的事实」是同一条。**代价写明**：生产者漏写标记（或写错）时，地址栏与标题停在旧值——runtime 只镜像，不猜；这是「失败模式」里的一条，门对着它断言。
 
-**同源锚点这个形态没有了**（accrete 没有带 URL 的类型，见「组件词表」）：所以没有「拦截点击」这回事——没有东西可拦，四类放行（修饰键、中键、`external`、跨源）随之退场。要在页面上放一个「点一下就做事」的东西，走 canvas 的模块通道（模块拿到 `host.send`，与表单 submit 同一条上行腿）；要让一次选择或一次提交把用户带到别处，则是生产者的处理器回一帧新结构与新的路径标记。
+**同源锚点这个形态没有了**（accrete 没有带 URL 的类型，见「组件词表」）：所以没有「拦截点击」这回事——没有东西可拦，四类放行（修饰键、中键、`external`、跨源）随之退场。要在页面上放一个「点一下就做事」的东西，走 addon 的模块通道（模块拿到 `host.send`，与表单 submit 同一条上行腿）；要让一次选择或一次提交把用户带到别处，则是生产者的处理器回一帧新结构与新的路径标记。
 
 ## 壳（SolidJS）
 
@@ -583,7 +583,7 @@ def on_disconnect(device, frame):
 ## Why Not
 
 - **让客户端 runtime 去改渲染器画出来的 DOM 造锚点**（MutationObserver + 把标记节点重写成 `<a>`，好把新标签页那些语义保住）：那是与渲染器的响应式对着干——它下一次重建就把包装抹掉，症状是「有时能新开、有时不能」这种最难查的一类。锚点语义的代价该由词表承（accrete 里得有一个带 URL 的类型），不该由一个事后改 DOM 的 runtime 偷偷补。
-- **让 reflux 自带一个 wasm 入口**（自己建 transport、自己发布上行把手，渲染器一行不改）：入口就变成两份，`#main`／codec／URL 的协商要同步两处，渲染器那边以后的改进（重连、编码）到不了 reflux；而页面级上行把手与 canvas 拿到的 `host.send` 是同一件事——渲染器本来就在给宿主的 JS 递上行函数。代价认下：fluxen 多一个宿主 API（`Message` 不动，这不是线）。
+- **让 reflux 自带一个 wasm 入口**（自己建 transport、自己发布上行把手，渲染器一行不改）：入口就变成两份，`#main`／codec／URL 的协商要同步两处，渲染器那边以后的改进（重连、编码）到不了 reflux；而页面级上行把手与 addon 拿到的 `host.send` 是同一件事——渲染器本来就在给宿主的 JS 递上行函数。代价认下：fluxen 多一个宿主 API（`Message` 不动，这不是线）。
 - **给 fluxen 的 `Message` 加一个框架字段**（好让框架有下行帧，或让 `create` 直接带上标题）：帧定义只有一套是这套设计的地基，往里塞字段等于把 reflux 的需求搬进那个包——它得跟着维护，每个消费方都得认这个字段；而我们真正需要的那件事（标题）是浏览器的事实，runtime 读 DOM 就够了。判据同「词表不往外长」：不是把来源变宽，而是在它上面找现成的落点。
 - **把我们的四个操作留成线上的一层翻译**（`create/patch/insert/remove` 与 accrete 的八个并存，收发时来回转）：第二份近义词就是要消掉的税，而且它会慢慢和对面漂开——`append` 的 `position` 算术、`patch` 的平面路由、模板展开的 `$name` 校验都会在翻译里被抹平成近似。代价认下：`insert` 的按 id 锚定与结构数组里插一格都要换写法（见「操作」）。
 - **服务端持有界面状态、每事件重渲染 + diff**：这是最初那版的形态，被两件事否掉——每事件 O(树) 的成本要乘上设备数（实测 0.37 ms/回合/设备；100 设备各 50 事件/秒 = 两核；2026-10-20 复测现在这个形状：**100 µs/帧**、同样的负载约 **0.5 核**，见 `docs/PERF.md`），以及影子状态（同一个值两边各一份，谁是真的一直要讨论）。**边界**：复杂表单、多步流程、服务端渲染下一步确实需要服务端看到状态——正形是让组件把这份状态随事件带上去，不是让服务端私自持有。这条是「深思熟虑的拒绝」，不是「做不到」。
@@ -626,7 +626,7 @@ def on_disconnect(device, frame):
 - `move` 值不值得进词表？触发：200 行以上列表的重排代价实测（T11）。
 - 组件表长到多大就不再对生成器可学？不是阻塞项；重审 I3 的触发是一张不再能放在一屏里的表。
 - **操作集**（已定，2026-10-17）：取 accrete 的八个逐字（`inject` 于 2026-11-24 随 fluxen ADR 0038 §1 删除），四个平面各有各的寻址，逐条转换与代价见「操作」；解释器与门随 M1 一起搬过去。
-- **页内导航与 click 上行**（已定，2026-10-17）：link 退场、锚点语义不要；URL 与标题由客户端 runtime 从树里的两个保留 id 镜像；「点一下就做事」只剩 canvas 的模块通道。做法与代价见「客户端 runtime」与「组件词表」。
+- **页内导航与 click 上行**（已定，2026-10-17）：link 退场、锚点语义不要；URL 与标题由客户端 runtime 从树里的两个保留 id 镜像；「点一下就做事」只剩 addon 的模块通道。做法与代价见「客户端 runtime」与「组件词表」。
 - **SDK 生成的后处理**（已定，2026-10-17）：不是「按 `const` 事后改名」——那 12 个匿名臂是被**展开**了，改名会和已有的同名类（`Chart`／`Text` 这些）撞车；修法是补 `type` 判别式、把根联合重建为 discriminated union、把 `Scope` 收成闭集、`PanelAttr` 的扁平键补齐，外加列表参数缺省不能 `list(None)`。落在 `tools/gen_sdk.py` 的后处理里，形状见「生产者」。
 - **框架的下行通道**（2026-10-17 定，2026-10-29 收紧）：渲染器那条 socket 只解动作列表，构不成第二类帧——原来的「留着的 `ev` 通道」随信封一起没了（ADR 0021 决策 6）。今天仍然不需要：`reflux:hello`／`reflux:nav` 都走上行的 `Outflow`，回答是一次动作列表，存活走协议层 ping。真要一类框架自己的下行帧，那是给它另一条腿，不是给帧加字段（见「Why Not」）。
 
@@ -662,7 +662,7 @@ def on_disconnect(device, frame):
 
 迁移期**两个页面并存**（这是历史，M1.7 已经把它收掉）：退休的壳继续伺服 `/`（T0–T8 的旧门对着它跑），新页面在 `/__next/`、它的资产在 `/static/`——每一轮落地时它自己的门同轮改到新侧，全套不留红窗。判据是迁移中任何一次落地全套门都绿；两页同夹具，所以 T11 的数字在两页上都可比。页面里的资源一开始就用源站绝对路径，M1.7 把 `/__next/` 提到 `/` 因此只动挂载表与 `<base>`。代价也记下：迁移期每道门都要回答「对哪一侧」，同一件事被断言两遍（`gate_t0` 与 `gate_t0_next` 曾是两份），M1.7 之后只剩一份。
 
-- **M1.1——入口把手。** 渲染器今天自己建 transport（`mount()` 里 `WsTransport::new`，路径写死 `/channel`，codec 默认 CBOR），整仓没有一处 `#[wasm_bindgen]`——页面上没有可调的把手，runtime 的 hello 与 nav 就没有出口；而把 `?codec=json` 挂在页面 URL 上，会让「标记 == 地址栏」这条断言自带噪音。落法：渲染器入口多读 `#main` 的 `data-codec` / `data-path`（`data-host`／`data-token` 已有先例），挂载后发布**一个页面级上行把手**——与 canvas 拿到的 `host.send` 同形状、同一条 uplink；连接还没打开时调用也不会丢（`emit` 是 future，gloo 的 `Sink::poll_ready` 在 `readyState == 0` 时挂起、`open` 时唤醒），把手只负责 `spawn_local` 它。reflux 的页面带 `data-codec="json"`，路径留 `/ws`。**装配必须留在 `mount_to` 的闭包里**：`Ctx::new` 用 Leptos 的 executor，早于它调用会 panic（实测：把 transport 与 `Ctx` 提到 mount 之前，页面白屏、`#main` 空着、控制台一条 `spawn_local before a global executor was initialized`）。门槛：真 chromium 打开页面，连接落在 `/ws` 且帧是 JSON；从页面里调一次那个把手，生产者收到一帧 `{slot, id?, data}`。
+- **M1.1——入口把手。** 渲染器今天自己建 transport（`mount()` 里 `WsTransport::new`，路径写死 `/channel`，codec 默认 CBOR），整仓没有一处 `#[wasm_bindgen]`——页面上没有可调的把手，runtime 的 hello 与 nav 就没有出口；而把 `?codec=json` 挂在页面 URL 上，会让「标记 == 地址栏」这条断言自带噪音。落法：渲染器入口多读 `#main` 的 `data-codec` / `data-path`（`data-host`／`data-token` 已有先例），挂载后发布**一个页面级上行把手**——与 addon 拿到的 `host.send` 同形状、同一条 uplink；连接还没打开时调用也不会丢（`emit` 是 future，gloo 的 `Sink::poll_ready` 在 `readyState == 0` 时挂起、`open` 时唤醒），把手只负责 `spawn_local` 它。reflux 的页面带 `data-codec="json"`，路径留 `/ws`。**装配必须留在 `mount_to` 的闭包里**：`Ctx::new` 用 Leptos 的 executor，早于它调用会 panic（实测：把 transport 与 `Ctx` 提到 mount 之前，页面白屏、`#main` 空着、控制台一条 `spawn_local before a global executor was initialized`）。门槛：真 chromium 打开页面，连接落在 `/ws` 且帧是 JSON；从页面里调一次那个把手，生产者收到一帧 `{slot, id?, data}`。
 - **M1.2——资产与伺服。**（已落地 2026-10-19）`www/` 是页面树、`www/static/` 是它的资产树，两个挂载：`/__next/` → `www/`、`/static/` → `www/static/`。页面是**静态文件**：`#main` 带 `data-codec="json"` / `data-path="/ws"`；资源一律从源站绝对路径取（`/static/…`——相对路径会被深链解析到深链目录底下，实测 `/__next/blog/a/post` 就是这么白屏的）；js/wasm 的名字从 `versions.json` 读，页面里不写死（trunk 的产物名带内容哈希）。`versions.json` 记渲染器构建的 rev 与逐文件 sha256／大小，升版＝`tools/vendor.py build --fluxen <path>`（或 CI 发 release 后 `fetch`）→ 门重跑；它既是资产清单，也是 `tests/test_page.py` 与门的对拍对象。reflux 的样式表现在只有一件：藏两个标记（用 `[id="reflux:path"]` 这类属性选择器，冒号让 `#id` 很别扭）；profile 的 class 令牌随词表接线（M1.6）。门槛：T0（`gate_t0.py`）——零 console error、零外部请求、请求清单恰好等于钉住的那几件、每件的 sha256 与 manifest 一致（**过 HTTP 取**，能抓到挂载错位）、深链回页面（M1.7 之后同一道门还多一条：缺模块是 404 而不是页面）。
 - **M1.3——客户端 runtime。**（已落地 2026-10-19）`www/static/reflux.js`（约 90 行）只碰浏览器的事实：读两个保留 id 的 textContent（`getElementById`——冒号让 `#id` 很难读）、与地址栏比、不同才 `pushState`、标题同规矩；启动先上行 `reflux:hello`（`data` 只有 `path`），`popstate` 上行 `reflux:nav`。触发是**只读**的 MutationObserver（childList／characterData／subtree，微任务合并；不看 attributes——输入框的 class 天天在变），不向 rust 要钩子：响应式渲染没有单一「画完了」点。它不认识树、不认识帧、不碰 socket。**挂载前缀走 `<base>`**：标记是应用路径（`/b`）、地址栏是挂载后的路径（`/__next/b`），换算只在 `toApp`／`toBrowser` 两处；M1.7 把 `<base>` 与挂载表一起改成 `/`，runtime 一行不改（`tests/test_page.py` 现在钉的是 `<base href="/">` 与 `App` 的默认根）。门槛：T6（`gate_t6.py`）——标记移动地址栏且同一条路径不堆历史、标题标记写 `document.title`、后退是一帧 `reflux:nav`（`data` 只有 path）、深链的 hello 带那条路径、没有标记的页面地址栏与标题停在旧值、零 console error。
 - **M1.4——出帧层。**（已落地 2026-10-19）`reflux/wire.py`：accrete 的 action 逐字——`create(slot: "", data)`／`set(slot, data)`／`append(slot, data, position 缺省不写)`／`remove(slot, id)`／`patch(slot, path, op: replace|append)`／`tmpl(name, data, params)`／`empty()`（`inject` 曾是第七条之外的一个，2026-11-24 随 fluxen ADR 0038 §1 删除；`tmpl` 也从 `{{key}}` 字符串改成了带 `$name` 洞的树 + `params`）——加出帧函数 `draw(*ops)`——当时它包的还是 `Message{ev, sender, content}`；2026-10-29 信封归宿主（fluxen ADR 0021 决策 6），`sender` 参数随之删掉，现在它返回的就是那份操作数组。边界校验：JSON Pointer；`position` 必须是整数，**但域外只有渲染器判得了**（它要知道列表多长），所以那条是渲染器的拒收加门的断言，不是构造器的；节点必须是 accrete 形状（裸 dict 先 `parse` 再 `dump`）。它与 `ops` 的分界曾是**方言**（同一个 socket 只有一套帧，不翻译）；M1.7 之后 `ops` 随壳退场，`wire` 是唯一的方言——并且接过了原先 `ops.draw` 的两条生产者侧规则：一帧的操作数上限、一棵树里 id 唯一。门槛：T2（`gate_t2.py`）——每个 action 各一条 DOM 断言（含 `+1` 落点、`patch append` 续写、`scope: local` 的读不取远侧的 `set`），加「域外 position 拒收不夹取」「`empty` 解码后同帧其余照常应用」「零 console error」。

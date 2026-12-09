@@ -314,8 +314,14 @@ def builders_text(models: list) -> str:
         def expr(p) -> str:
             return f"{p.kwarg}=as_set({p.kwarg})" if p.rkind == "strlist" else f"{p.kwarg}={p.kwarg}"
 
-        attrs_kw = ", ".join(expr(p) for p in model.attrs)
-        if model.attrs and model.variants:
+        attrs_kw = ", ".join(expr(p) for p in model.attrs if p.lane == "attrs")
+        bags = [p for p in model.attrs if p.lane == "attrsbag"]
+        if bags:
+            # A node whose attrs are a free-form bag (ADR 0059): the page hands the map over as it
+            # is, under the wire's word. Such a node has no token lane — `variant=` needs keys the
+            # schema can name, and this class names none.
+            attrs = ""  # the parameter already carries the wire's word; nothing to build
+        elif model.attrs and model.variants:
             attrs = f"    attrs = token_attrs(drop_none({attrs_kw}), variant, {model.wire!r})"
         elif model.variants:
             attrs = f"    attrs = token_attrs(None, variant, {model.wire!r})"
@@ -329,10 +335,10 @@ def builders_text(models: list) -> str:
         # `value` *is* that constant, so it is folded in here rather than emitted twice.
         channels: list[str] = []
         for channel in model.channels:
-            if channel.name == "source":
+            if channel.name in ("source", "data"):
                 merge = ", default=value" if model.positional == "value" else ""
                 latch = "" if channel.default else ", constants=False"
-                channels.append(f"    source = as_source(source{merge}{latch})")
+                channels.append(f"    {channel.name} = as_source({channel.name}{merge}{latch})")
             else:
                 channels.append("    sink = as_sink(sink)")
         # The node's own named second values (options / select / placeholder): a read of their own.
@@ -354,11 +360,11 @@ def builders_text(models: list) -> str:
             *[f"    {p}," for p in keywords],
             f") -> {model.cls}:",
             f'    """Build a `{model.wire}` node (the wire type `{model.wire}`)."""',
-            attrs,
-            *channels,
-            *values,
-            f"    return parse(drop_none({', '.join(node_args)}), {model.cls})",
         ]
+        # An empty line is a node whose attrs come in as the parameter itself (the free-form bag):
+        # emitting `attrs = attrs` would be a self-assignment that says nothing.
+        body += [line for line in [attrs, *channels, *values] if line]
+        body.append(f"    return parse(drop_none({', '.join(node_args)}), {model.cls})")
         parts += [*body, "", ""]
 
     return "\n".join(parts).rstrip("\n") + "\n"

@@ -40,8 +40,12 @@ SHARED_FIELDS = {"type", "attrs", "source", "sink", "children", "item", "id"}
 # string. `selector` is *not* here — since ADR 0031 §4 it is the name of an `entry`'s field, so it
 # is data a producer must be able to write.
 HIDDEN_ATTRS = {"class"}
-# The two directions, in flow order: in, then out (ADR 0031 §2).
-CHANNELS = ("source", "sink")
+# The two directions, in flow order: in, then out (ADR 0031 §2). The read is spelled `source` on
+# most nodes and `data` on an `addon` (ADR 0059: the module's download direction is `data`, because
+# the module, not the renderer, reads it) — so a read is a SET of names, not one, and the profile
+# picks the one the schema actually carries.
+CHANNELS = ("source", "data", "sink")
+READ_CHANNELS = ("source", "data")
 
 
 class ModelError(SystemExit):
@@ -357,18 +361,18 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
             # A channel the schema does not carry on this node is a frame error on the wire; a
             # builder that offered it would emit a field serde drops.
             raise ModelError(f"{const}: the profile declares channels the schema does not have: {', '.join(stray)}")
-        if positional == "value" and "source" not in offered:
-            raise ModelError(f"{const}: a positional value is a constant source, but the profile offers no source")
+        if positional == "value" and not any(name in offered for name in READ_CHANNELS):
+            raise ModelError(f"{const}: a positional value is a constant source, but the profile offers no read")
         if positional == "value" and not facts.get("default"):
             raise ModelError(f"{const}: a positional value is a constant, but the profile offers no default")
-        if facts.get("default") and "source" not in offered:
-            raise ModelError(f"{const}: `default` needs a source to be the default of")
+        if facts.get("default") and not any(name in offered for name in READ_CHANNELS):
+            raise ModelError(f"{const}: `default` needs a read to be the default of")
 
         model = TypeModel(const, cls, positional)
         model.variants = dict(tokens.get(const) or {})
         model.item = bool(entry.get("item"))
         model.node_order = classes.get(cls, [])
-        model.channels = [Channel(name, bool(facts.get("default")) if name == "source" else False)
+        model.channels = [Channel(name, bool(facts.get("default")) if name in READ_CHANNELS else False)
                           for name in offered]
 
         ref = attrs_def_name(defn)
@@ -384,6 +388,12 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
                 kw = renames.get(name, name)
                 ann, kind = keyword_type(sub, defs)
                 model.attrs.append(Param(kw, ann, literal(sub), kind, "attrs", name))
+            if not fields and attr_def.get("additionalProperties"):
+                # A FREE-FORM BAG (`AddonAttrs`, ADR 0059): the node applies whatever it is given and
+                # the core interprets no key, so the builder has no keys to name — it takes the map
+                # itself, under the wire's own word. `attrs` is a keyword here, not a lane of one
+                # keyword per attribute.
+                model.attrs.append(Param("attrs", "dict[str, Any] | None", "None", "json", "attrsbag", "attrs"))
 
         model.params.extend(model.attrs)
         for name in offered:

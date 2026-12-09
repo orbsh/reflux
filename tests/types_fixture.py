@@ -14,10 +14,10 @@ and a row of a grid is `entry`.
 
 Two marks, both facts rather than taste:
 
-- `ASSET_BACKED` — `canvas` mounts an external ES module (`mount_module(url)`). Its capability is a
-  deployment artifact, not vocabulary, so the live gate draws everything else and this one stays on
-  the offline table (a stub module would prove the stub, not the type). The framework's own old
-  kinds (`chart`/`editor`/`diagram`) are canvases with a url now — accrete has one module host.
+- `ASSET_BACKED` — `addon` mounts an external ES module (`mount_module(url)`; ADR 0059 gave the node
+  its wire name, and `canvas` is what a page writes as `tag` when the module wants a canvas element).
+  Its capability is a deployment artifact, not vocabulary, so the live gate draws everything else and
+  this one stays on the offline table (a stub module would prove the stub, not the type).
 - `STATIC` — nodes whose value is a URL/asset rather than text; harmless to draw, but nothing to
   assert about them beyond "it did not error".
 """
@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
-ASSET_BACKED = frozenset({"canvas"})
+ASSET_BACKED = frozenset({"addon"})
 
 
 def text(value: str, **rest: Any) -> dict:
@@ -64,7 +64,12 @@ NODES: dict[str, dict] = {
         "sink": {"dest": "gate.dock"},
         "children": [text("frame")],
     },
-    "canvas": {"type": "canvas", "url": "/module.js"},
+    # The transparent module host (ADR 0059): `tag` names the placeholder element, `data` is the
+    # download direction, `sink` the upload one (the module's `host.send` lands there).
+    "addon": {"type": "addon", "url": "/module.js", "tag": "canvas"},
+    # The data envelope an `addon` reads (ADR 0059): no DOM, no id — the module, not the renderer,
+    # gives it meaning.
+    "payload": {"type": "payload", "value": {"series": [1, 2, 3]}},
     # The native graph (ADR 0018/0029): its renderer is in the wasm, so there is no module host, no
     # role class and no DOM id — the gate proves it by the canvas it mounts (nothing else in this
     # tree can make one). Payload is the snapshot `{nodes, links}`; the node needs a real box or the

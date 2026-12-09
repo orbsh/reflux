@@ -70,7 +70,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 
 六件事各有用例与门：会话态挂在连接上、回话逐块流进槽（一句 126 字 = 42 帧）、停止时半句不进上下文、流未结束时再发被拒并说明、空/超长在应用层拒、模型出错变一条气泡。模型是一条缝（`Model.reply`，ADR 0002 P4 之后是 `AsyncIterator[str]`），默认 `Scripted` 离线确定性，`OpenAI` 走 SSE——**后者没有对真端点跑过**（本机没有 key）。
 
-示例自身能继续长的地方（持久化、工具调用、token 计量）一直是它的「不做」，要做等于另开一轮；`canvas` 的真浏览器门仍是缺口（见第五节）。
+示例自身能继续长的地方（持久化、工具调用、token 计量）一直是它的「不做」，要做等于另开一轮；`addon` 的真浏览器门仍是缺口（见第五节）。
 
 ## 四、硬约束（这些轮踩出来的，别再踩）
 
@@ -93,7 +93,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 - **`button` 只在 `loom` 里渲染**，且一次点击就是一帧 loom submit——所以「点一下做事」的组件一律包一层 loom，
   行身份靠 loom 自己的 id 上行（`demo_app.row_node`）。
 - **两个标记必须是 `frame`**：`text` 只把 id 塞进 class 列表，`frame` 还把它落到 DOM 的 `id` 属性上
-  （`placeholder` 并进来时带过来的行为，ADR 0027）；`tiles`/`panel`/`canvas` 虽然也 `.id()`，
+  （`placeholder` 并进来时带过来的行为，ADR 0027）；`tiles`/`panel`/`addon` 虽然也 `.id()`，
   但各自带语义，标记不该借用。gate 里按 id-as-class 取节点的那几处（`text`）照旧。
 - **挂载前缀的唯一来源是页面的 `<base href>`**（现在是 `/`）：标记写应用路径，地址栏写挂载后的路径，换算只在
   `reflux.js` 的 `toApp`／`toBrowser`。换前缀＝改 `<base>` + 挂载表，页面与 runtime 不动。
@@ -116,7 +116,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 
 ## 五、明确没做的（别当成已存在）
 
-- `canvas` 没有一条真浏览器门（要外部部署件，见 DESIGN 的属性落空清单；`chart`／`editor`／`diagram` 已是它的实例，一并归在这里）。
+- `addon` 没有一条真浏览器门（要外部部署件，见 DESIGN 的属性落空清单；`chart`／`editor`／`diagram` 已是它的实例，一并归在这里）。
 - 这三件是**已落地**的，列在这里是为了说明它们不在「未做」里：标记糖（`reflux.sdk.markers` + `sdks/rust/src/markers.rs` 手写同一份约定，不进 vocabulary）、`@app.hooks.inspect("/v1/inspect")`（应用的声明以 JSON 发出；CLI 的 `routes`／`dests` 已在 efe8627 退场，表由这条钩子伺服，没有 Rust 对应物——注册表属于宿主）、`text` 的 `local` 落点与它的 `path` 随行键（`gate_t2` 的 vals 平面检查已从手写 dict 换成构造器）。
 - 示例应用不持久化、不做账号与刷新后的历史（会话挂在连接上，刷新即新对话）；没有工具调用与检索；没有 token 计量与
   限流。`model.OpenAI` 的 SSE 读器用本地 stub 测过，**没有对真端点跑过**（本机没有 key）——别把它当已验收。

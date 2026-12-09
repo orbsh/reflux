@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["button", "canvas", "color", "entry", "forcegraph", "frame", "image", "input", "loom", "panel", "path", "picker", "svg", "text", "tiles"]
+__all__ = ["addon", "button", "color", "entry", "forcegraph", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
 
 def frame(
     *children: Accrete,
@@ -29,21 +29,33 @@ def frame(
     return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None), Frame)
 
 
-def canvas(
+def addon(
     value: Any = None,
     *,
-    height: str | None = None,
-    selector: str | None = None,
-    width: str | None = None,
-    source: Any = None,
+    attrs: dict[str, Any] | None = None,
+    data: Any = None,
+    sink: Any = None,
     options: Any | None = None,
+    tag: str | None = None,
+    updates: Any = None,
     url: str | None = None,
     id: str | None = None,
-) -> Canvas:
-    """Build a `canvas` node (the wire type `canvas`)."""
-    attrs = drop_none(height=height, selector=selector, width=width)
-    source = as_source(source, default=value)
-    return parse(drop_none(type='canvas', attrs=attrs, source=source, id=id, options=options, url=url), Canvas)
+) -> Addon:
+    """Build a `addon` node (the wire type `addon`)."""
+    data = as_source(data, default=value)
+    sink = as_sink(sink)
+    updates = as_source(updates)
+    return parse(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, id=id, options=options, tag=tag, url=url), Addon)
+
+
+def payload(
+    *,
+    value: Any = None,
+    id: str | None = None,
+) -> Payload:
+    """Build a `payload` node (the wire type `payload`)."""
+    attrs = None
+    return parse(drop_none(type='payload', attrs=attrs, id=id, value=value), Payload)
 
 
 def forcegraph(

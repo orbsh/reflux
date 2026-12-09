@@ -282,7 +282,7 @@ def signature(model) -> list[str]:
     elif model.positional == "value":
         params.append("value: Option<&str>")
     for param in model.params:
-        if param.lane in ("attrs", "extra"):
+        if param.lane in ("attrs", "extra", "attrsbag"):
             params.append(f"{param.kwarg}: {rust_type(param.rkind)}")
         elif param.lane in ("channel", "value"):
             # One direction of a value: a complete address for that direction, or nothing. A
@@ -326,7 +326,9 @@ def field_lines(param, map_name: str, name: str) -> list[str]:
 
 
 def attrs_block(model) -> list[str]:
-    by_wire = {wire_name(param.wire): param for param in model.attrs}
+    # The free-form bag (`attrsbag`) is not one key of the attrs object — it is the object, so it is
+    # passed through in `node_block` instead (ADR 0059).
+    by_wire = {wire_name(param.wire): param for param in model.attrs if param.lane == "attrs"}
     lines = ["    let mut attrs = Map::new();"]
     order = [wire_name(name) for name in model.attrs_order] or list(by_wire)
     for name in order:
@@ -348,8 +350,10 @@ def values_block(model) -> list[str]:
     """One line per channel / named value: the direction's address as an object, or nothing."""
     lines: list[str] = []
     for channel in model.channels:
-        if channel.name == "source" and model.positional == "value":
-            lines.append("    let source = read(source, value);")
+        if channel.name in ("source", "data") and model.positional == "value":
+            # The positional value IS the read's constant default, on whichever wire key the node
+            # spells its read with (ADR 0059: an `addon` reads `data`).
+            lines.append(f"    let {channel.name} = read({channel.name}, value);")
         elif channel.name == "sink":
             lines.append("    let sink = emit_write(sink);")
         else:
@@ -366,6 +370,8 @@ def node_block(model, has_attrs: bool) -> list[str]:
         if name == "attrs":
             if has_attrs:
                 lines += ["    if !attrs.is_empty() {", '        put(&mut node, "attrs", Value::Object(attrs));', "    }"]
+            elif any(p.lane == "attrsbag" for p in model.attrs):
+                lines += ["    if let Some(v) = attrs {", '        put(&mut node, "attrs", v);', "    }"]
         elif name == "children" and model.positional == "children":
             lines += ["    if !children.is_empty() {", '        put(&mut node, "children", array(children));', "    }"]
         elif name == "id":
@@ -399,7 +405,7 @@ def types_rs(models, schema: dict, orders: dict[str, list[str]]) -> str:
     parts += address_orders(orders)
     for model in models:
         params = signature(model)
-        has_attrs = bool(model.attrs or model.variants)
+        has_attrs = bool([p for p in model.attrs if p.lane == "attrs"] or model.variants)
         body = (
             (attrs_block(model) if has_attrs else [])
             + values_block(model)

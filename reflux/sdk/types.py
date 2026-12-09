@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "Align", "ButtonAttr", "ClassAttr", "ColorAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkShape1", "LinkShape", "PanelPlace", "PanelState", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Theme1", "Theme", "Throttle", "Window", "Wrap1", "Wrap", "Button", "Canvas", "Emit", "ForceGraphStyle", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Color", "ForceGraph", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "ColorAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkShape1", "LinkShape", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Theme1", "Theme", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "ForceGraphStyle", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Color", "ForceGraph", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
 
 
 
@@ -18,6 +18,12 @@ class Accept(BaseModel):
         extra='forbid',
     )
     tag: str | None = None
+
+
+class AddonAttrs(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+    )
 
 
 class Align(Enum):
@@ -142,7 +148,7 @@ class LinkShape1(Enum):
 class LinkShape(RootModel[LinkShape1 | Literal['axes'] | Literal['tetra']]):
     root: LinkShape1 | Literal['axes'] | Literal['tetra'] = Field(
         ...,
-        description='The graph renderer\'s knobs. Same semantics as canvas\'s `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer\'s vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are "interfaces on a node": a link leaves from one orientation and enters\nthe other end\'s orientation, joined in between by a cubic curve.',
+        description='The graph renderer\'s knobs. Same semantics as the addon\'s `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer\'s vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are "interfaces on a node": a link leaves from one orientation and enters\nthe other end\'s orientation, joined in between by a cubic curve.',
     )
 
 
@@ -155,6 +161,11 @@ class PanelPlace(Enum):
 class PanelState(Enum):
     toggle = 'toggle'
     bound = 'bound'
+
+
+class Payload(BaseModel):
+    value: Any | None = None
+    type: Literal['payload'] = 'payload'
 
 
 class PickerAttr(BaseModel):
@@ -318,29 +329,43 @@ class Wrap(RootModel[Wrap1 | Literal['nowrap']]):
     )
 
 
-class Button(BaseModel):
-    attrs: ButtonAttr | None = None
-    id: str | None = None
-    source: Source | None = None
-    type: Literal['button'] = 'button'
-
-
-class Canvas(BaseModel):
-    attrs: SizeAttr | None = None
-    id: str | None = None
+class Addon(BaseModel):
+    attrs: AddonAttrs | None = Field(
+        None,
+        description='Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and\nis ignored here; `class`/`style` are ordinary attributes, not typed size/class fields.',
+    )
+    data: Source | None = Field(
+        None,
+        description="Accrete's declaration of the download direction. The slot carries a `payload` node; the\nhost unwraps `payload.value` (or uses an inline `default`) and gives the module that value.\nThis is the **initial** snapshot: after mount, changes come through `updates`, never by\nresending this value. Fixed data-slot plane; there is no `kind` parameter.",
+    )
     options: Any | None = Field(
         None,
-        description='The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know (3d-force-graph\'s node/link sizes, force parameters, colours…) packed up here,\nwhich the host hands to the module\'s `mount(el, data, host, options)` as it is, interpreting not one key.\nThis is where "variants do not enter accrete" lands: swapping renderers only swaps url + options, the DSL is unchanged.\nAbsent/Null = `{}` (the module applies its own defaults); same semantics as `url` — mount-time config,\nnot on the update hot-reload leg (changing it takes a remount).',
+        description="The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`.",
     )
-    source: Source | None = Field(
+    sink: Sink | None = Field(
         None,
-        description='`bind["value"]`: the payload convention is kin to Chart/diagram — `kind: source` points at\na named data slot (the raw JSON of `bind.value.default` on the node in the slot is the module\'s data area),\nstreaming data in = `set`/`patch` on that slot (pointer `/bind/value/default/...`).',
+        description="Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through\n`ctx.emit`; the module never names a slot or a dest.",
+    )
+    tag: str | None = Field(
+        None,
+        description='The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.',
+    )
+    updates: Source | None = Field(
+        None,
+        description="The update direction after initialization: a normal list slot. Each appended row is one\ndelta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.\nAbsent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`\nparameter (the field's role already names the plane).",
     )
     url: str = Field(
         ...,
         description='The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).',
     )
-    type: Literal['canvas'] = 'canvas'
+    type: Literal['addon'] = 'addon'
+
+
+class Button(BaseModel):
+    attrs: ButtonAttr | None = None
+    id: str | None = None
+    source: Source | None = None
+    type: Literal['button'] = 'button'
 
 
 class Emit(RootModel[Debounce | Throttle]):
@@ -662,11 +687,12 @@ class Tiles(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Canvas | ForceGraph | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Color | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | ForceGraph | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Color | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
 Accept.model_rebuild()
+AddonAttrs.model_rebuild()
 ButtonAttr.model_rebuild()
 ClassAttr.model_rebuild()
 ColorAttr.model_rebuild()
@@ -676,6 +702,7 @@ FieldModel.model_rebuild()
 FrameAttr.model_rebuild()
 Header.model_rebuild()
 ImageAttr.model_rebuild()
+Payload.model_rebuild()
 PickerAttr.model_rebuild()
 PickerStated1.model_rebuild()
 PickerStated2.model_rebuild()
@@ -688,8 +715,8 @@ Step2.model_rebuild()
 TextAttr.model_rebuild()
 Throttle.model_rebuild()
 Window.model_rebuild()
+Addon.model_rebuild()
 Button.model_rebuild()
-Canvas.model_rebuild()
 ForceGraphStyle.model_rebuild()
 Image.model_rebuild()
 Input.model_rebuild()

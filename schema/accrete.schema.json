@@ -13,6 +13,78 @@
       },
       "type": "object"
     },
+    "Addon": {
+      "description": "An in-place mount container for an external render module (ADR 0007, renamed to Addon).\nThe core does not interpret `data` — payload semantics belong entirely to the module. The\nplaceholder element is named by `tag`; its attributes are the dynamic `attrs` bag, applied\nverbatim. `data` and `sink` are the Accrete-side declaration of the two data directions.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AddonAttrs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and\nis ignored here; `class`/`style` are ordinary attributes, not typed size/class fields."
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Accrete's declaration of the download direction. The slot carries a `payload` node; the\nhost unwraps `payload.value` (or uses an inline `default`) and gives the module that value.\nThis is the **initial** snapshot: after mount, changes come through `updates`, never by\nresending this value. Fixed data-slot plane; there is no `kind` parameter."
+        },
+        "options": {
+          "description": "The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`."
+        },
+        "sink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through\n`ctx.emit`; the module never names a slot or a dest."
+        },
+        "tag": {
+          "description": "The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The update direction after initialization: a normal list slot. Each appended row is one\ndelta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.\nAbsent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`\nparameter (the field's role already names the plane)."
+        },
+        "url": {
+          "description": "The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "AddonAttrs": {
+      "additionalProperties": true,
+      "description": "A dynamic attribute bag for `Addon`: the host applies each member to the placeholder DOM\nelement verbatim. The core does not interpret any key; `class` and `style` are ordinary\nattributes here, not a typed size/class vocabulary.",
+      "type": "object"
+    },
     "Align": {
       "description": "Where a cell's content sits inside its field. `start` is what a text cell already does, so it is\nthe default and stays off the wire.",
       "enum": [
@@ -75,49 +147,6 @@
           ]
         }
       },
-      "type": "object"
-    },
-    "Canvas": {
-      "description": "An in-place mount container for an external render module (ADR 0007).\nThe core does not interpret `data` — payload semantics belong entirely to the module; size/style go through `attrs`,\nand coupling to the data flow goes through the existing bind slot protocol (`set`/`patch` addressed by `data_event`).",
-      "properties": {
-        "attrs": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SizeAttr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "options": {
-          "description": "The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know (3d-force-graph's node/link sizes, force parameters, colours…) packed up here,\nwhich the host hands to the module's `mount(el, data, host, options)` as it is, interpreting not one key.\nThis is where \"variants do not enter accrete\" lands: swapping renderers only swaps url + options, the DSL is unchanged.\nAbsent/Null = `{}` (the module applies its own defaults); same semantics as `url` — mount-time config,\nnot on the update hot-reload leg (changing it takes a remount)."
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "`bind[\"value\"]`: the payload convention is kin to Chart/diagram — `kind: source` points at\na named data slot (the raw JSON of `bind.value.default` on the node in the slot is the module's data area),\nstreaming data in = `set`/`patch` on that slot (pointer `/bind/value/default/...`)."
-        },
-        "url": {
-          "description": "The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).",
-          "type": "string"
-        }
-      },
-      "required": [
-        "url"
-      ],
       "type": "object"
     },
     "ClassAttr": {
@@ -835,7 +864,7 @@
       "type": "string"
     },
     "LinkShape": {
-      "description": "The graph renderer's knobs. Same semantics as canvas's `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer's vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are \"interfaces on a node\": a link leaves from one orientation and enters\nthe other end's orientation, joined in between by a cubic curve.",
+      "description": "The graph renderer's knobs. Same semantics as the addon's `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer's vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are \"interfaces on a node\": a link leaves from one orientation and enters\nthe other end's orientation, joined in between by a cubic curve.",
       "oneOf": [
         {
           "enum": [
@@ -1166,6 +1195,15 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "type": "object"
+    },
+    "Payload": {
+      "description": "A data-only node: its value is for a consumer that reads the slot (an `Addon`), not for the\nrenderer. It has no DOM, no id, and no attributes. The renderer returns an empty view so a\nmisplaced payload cannot become a visible element.",
+      "properties": {
+        "value": {
+          "default": null
         }
       },
       "type": "object"
@@ -1843,10 +1881,24 @@
       "type": "object"
     },
     {
-      "$ref": "#/$defs/Canvas",
+      "$ref": "#/$defs/Addon",
       "properties": {
         "type": {
-          "const": "canvas",
+          "const": "addon",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Payload",
+      "description": "A data-only envelope read by an `Addon`; it renders no DOM.",
+      "properties": {
+        "type": {
+          "const": "payload",
           "type": "string"
         }
       },

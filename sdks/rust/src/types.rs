@@ -232,36 +232,44 @@ pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>
     Value::Object(node)
 }
 
-/// Build a `canvas` node (the wire type `canvas`).
-pub fn canvas(value: Option<&str>, height: Option<&str>, selector: Option<&str>, width: Option<&str>, source: Option<Source>, options: Option<Value>, url: Option<&str>, id: Option<&str>) -> Value {
-    let mut attrs = Map::new();
-    if let Some(v) = height {
-        put(&mut attrs, "height", s(v));
-    }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
-    }
-    if let Some(v) = width {
-        put(&mut attrs, "width", s(v));
-    }
-    let source = read(source, value);
+/// Build a `addon` node (the wire type `addon`).
+pub fn addon(value: Option<&str>, attrs: Option<Value>, data: Option<Source>, sink: Option<Sink>, options: Option<Value>, tag: Option<&str>, updates: Option<Source>, url: Option<&str>) -> Value {
+    let data = read(data, value);
+    let sink = emit_write(sink);
+    let updates = emit_read(updates);
     let mut node = Map::new();
-    if !attrs.is_empty() {
-        put(&mut node, "attrs", Value::Object(attrs));
+    if let Some(v) = attrs {
+        put(&mut node, "attrs", v);
     }
-    if let Some(v) = id {
-        put(&mut node, "id", s(v));
+    if let Some(v) = data {
+        put(&mut node, "data", v.clone());
     }
     if let Some(v) = options {
         put(&mut node, "options", v.clone());
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if let Some(v) = sink {
+        put(&mut node, "sink", v.clone());
+    }
+    if let Some(v) = tag {
+        put(&mut node, "tag", s(v));
+    }
+    if let Some(v) = updates {
+        put(&mut node, "updates", v.clone());
     }
     if let Some(v) = url {
         put(&mut node, "url", s(v));
     }
-    put(&mut node, "type", s("canvas"));
+    put(&mut node, "type", s("addon"));
+    Value::Object(node)
+}
+
+/// Build a `payload` node (the wire type `payload`).
+pub fn payload(value: Option<Value>) -> Value {
+    let mut node = Map::new();
+    if let Some(v) = value {
+        put(&mut node, "value", v.clone());
+    }
+    put(&mut node, "type", s("payload"));
     Value::Object(node)
 }
 

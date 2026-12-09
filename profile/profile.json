@@ -59,16 +59,23 @@
         "default": false
       }
     },
-    "canvas": {
+    "addon": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
       "channels": {
-        "source": true,
-        "sink": false,
+        "data": true,
+        "sink": true,
         "default": true
       }
+    },
+    "payload": {
+      "expose": true,
+      "positional": null,
+      "children": false,
+      "item": false,
+      "channels": {}
     },
     "forcegraph": {
       "expose": true,

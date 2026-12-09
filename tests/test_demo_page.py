@@ -43,12 +43,18 @@ def walk(node):
 
 
 def slots(page: dict, key: str) -> set[str]:
-    """Every name a tree binds on one channel: a read's `slot`, a write's `dest` (ADR 0039)."""
+    """Every name a tree binds on one channel: a read's `slot`, a write's `dest` (ADR 0039).
+
+    A read is spelled `source` on most nodes and `data` on an `addon` (ADR 0059: the module, not the
+    renderer, reads it) — one direction, two wire keys, so asking for reads asks for both.
+    """
     field = "dest" if key == "sink" else "slot"
+    keys = ("source", "data") if key == "source" else (key,)
     return {
-        node[key][field]
+        node[name][field]
         for node in walk(page)
-        if isinstance(node.get(key), dict) and node[key].get(field)
+        for name in keys
+        if isinstance(node.get(name), dict) and node[name].get(field)
     }
 
 

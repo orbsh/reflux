@@ -30,8 +30,8 @@ class TestTheVocabularyIsComplete(unittest.TestCase):
         self.assertEqual(set(closed.arms()) - set(NODES), {"stamp"})
 
     def test_the_asset_backed_type_is_named(self) -> None:
-        # The one module host needs a deployment artifact; chart/editor/diagram are canvases now.
-        self.assertEqual(set(ASSET_BACKED), {"canvas"})
+        # The one module host needs a deployment artifact (`addon`, ADR 0059).
+        self.assertEqual(set(ASSET_BACKED), {"addon"})
         self.assertLessEqual(set(ASSET_BACKED), set(NODES))
 
 
