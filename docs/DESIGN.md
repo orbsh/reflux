@@ -11,6 +11,24 @@ Reflux 是**集成 fluxen 的 web 框架**：渲染是 fluxen 的事，reflux �
 
 已裁决退场的形态：把 reflux 做成「一份规格加一套自带词表的 SolidJS 壳」的那一版——自带词表的壳与手写的 `spec/components.json` 一起退场（判据见「Why Not」）。迁移落地前它们仍是现状（T0–T6 的门对着它们跑通），落地后按 `PLAN.md` 的迁移任务逐条换掉。
 
+## 架构总览
+
+Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen（渲染器）。Fluxen 只负责画；reflux 决定页面、路由、设备、连接和上行落点，把这些决定编码成 fluxen 的动作数组。
+
+三层各做一件事：
+
+- **Producer**：应用自己的 Python（或 Rust）代码，用同一份 `accrete.schema.json` 生成的 SDK 构造节点、槽和帧；两种语言的 SDK 输出逐字节一致。
+- **Host**：`reflux/app.py` 持有路由表、slot 注册表、设备表和上行落点表；页面、HTTP 挂载和 WebSocket 都在这一层。
+- **Page**：`www/` 里只有很薄的客户端 runtime 和 fluxen 的 wasm；它执行动作、把地址栏与标题镜像到浏览器，不持有业务模型。
+
+服务端 MVVM 的链路是：`Signal` 读的时候订阅，写的时候只通知读过它的 `Computed` / `Effect` / 视图；视图把值写成对某个 slot 的操作，渲染器只重画读这个 slot 的节点，没有虚拟 DOM，也没有树 diff。相等的写不算变化，所以不会产生空帧。`@app.page` 负责路由和组合，页面可以返回一个或多个 island；`@app.island` 把一块视图模型变成可放置、可释放的实例，实例身份由页面路径加业务 key 组成。
+
+持久化是按需的：`.store(key)` 让值活过一次连接；默认后端是 `memory`，`sqlite`、`fjall`、`kv`、`redis` 都是按名字显式挂上的后端，SQLite 不是 reflux 的默认值。`VirtualSignal` 面向由数据库拥有、可能很长的列表：列表按 id 增量下发，读取时才向存储要窗口，不必把整张表复制进一个 `Signal`。
+
+外壳（shell）只在连接建立时画一次；页面切换只替换 `routes` 槽，地址栏和历史由客户端 runtime 跟随。一个浏览器标签页是一条连接、一台 `Device`；`device.data` 放业务挂在这条连接上的东西，其中 `user` / `token` 两个键由框架写、框架读，其余业务键框架不读。所有上行 `dest` 必须在后端用 `@app.on(...)` 声明，未声明的名字在入站校验时整帧拒绝；`@app.mount` 则挂一条普通 HTTP 路由，健康检查、回调、静态模块都走这里。
+
+取舍是明确的：单一状态源、单一开发语言、零前端构建、原生适合流式输出和多区域拼装；代价是强依赖 WebSocket（每次交互一次往返，没有内置离线或乐观更新），UI 词汇受 accrete 词表限制，重型组件要通过 `h.addon(url=...)` 挂外部模块。
+
 ## 定位
 
 - **用宿主语言写 UI**：开发者在自己的语言里写组件树、绑定与事件处理器。Python 起步；任何能发 JSON 的语言都能接——SDK 由 accrete 的类型导出的 schema 生成（见 I5）。
