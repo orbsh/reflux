@@ -141,10 +141,10 @@ fields at once, and a shell with a nav over three routes — `/` (that vocabular
 radars, a review table, two 3D models, a code editor and a relationship graph that grows as the story
 goes — played inside this framework. It is four regions that each read one slot, and a floating
 button in the window's corner plays, pauses, resumes and replays it. The story's text, chart specs
-and graph are `examples/zh/demo/scene.py`; the module hosts it draws with (g2chart, the two viewers, the
-editor) are mounted by the page itself, from `www/static/vendor/` or a fluxen checkout
-(`REFLUX_ASSETS` overrides the path), and a page missing one says where it looked instead of drawing
-an empty box.
+and graph are `examples/zh/demo/scene.py`; the module hosts it draws with (g2chart, the two viewers,
+the editor, and the forcegraph module) are mounted by the page itself, from `www/static/vendor/` or
+a fluxen checkout (`REFLUX_ASSETS` overrides the path). The line's later days arrive as
+`demo.trend_updates` rows, which g2chart's `apply` appends; the data slot is the initial snapshot only.
 
 Two tools tell you what a running app declared:
 
@@ -465,16 +465,16 @@ The chat's model is one method (`Model.reply`). `Scripted` runs offline and dete
 default, so the demo needs no key; `OpenAI` speaks the OpenAI-compatible SSE form and is configured by
 `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` (its reader is tested against a stub; it has not
 been run against a live provider from this repo). Neither module is in git — `www/static/vendor/` is ignored, and 30 MB of 3D viewer is not an
-example's business. Each is mounted from wherever it exists: a fluxen checkout's own assets
-(`REFLUX_ASSETS`, default `../fluxen/examples/renderer/assets`), or a local copy under
-`www/static/vendor/`:
+example's business. Each is mounted from wherever it exists: a local copy under `www/static/vendor/`,
+fluxen's deployed `crates/ui_leptos/assets/`, or the source `assets/modules/` tree. The page checks
+those paths in that order; `REFLUX_ASSETS` overrides the source root. A local copy is optional:
 
 ```
-cp -r ../fluxen/examples/renderer/assets/g2chart www/static/vendor/g2chart
-cp -r ../fluxen/examples/renderer/assets/3dbrowser www/static/vendor/3dbrowser   # optional, 30 MB
+cp -r ../fluxen/crates/ui_leptos/assets/g2chart www/static/vendor/g2chart
+cp -r ../fluxen/crates/ui_leptos/assets/3dbrowser www/static/vendor/3dbrowser   # optional, 30 MB
 ```
 
-A module that is not on disk draws a line saying where the page looked, not an empty box.
+A module that is not on disk is skipped; the rest of the page still draws.
 
 ## Verify
 

@@ -71,25 +71,25 @@ __all__ = [
 
 HERE = Path(__file__).resolve().parents[3]  # the repository root: examples/demo/ is two levels down
 VENDOR = HERE / "www" / "static" / "vendor"
-# The module hosts come from the fluxen checkout — the same convention as
-# `tools/vendor.py --fluxen ../fluxen`. Its demo assets moved: the old layout was `assets/<name>`, now
-# it is `assets/modules/<name>`. Both are probed, so one move does not turn a whole page into air.
+# The deployable assets live in fluxen's ui_leptos tree; `assets/modules/` is the source layout
+# (its wasm glue sits under `pkg/` and the models are downloaded at build time). Prefer the deployed
+# tree here so a checkout serves the same module layout the Docker image does.
 ASSETS = Path(os.environ.get("REFLUX_ASSETS", HERE.parent / "fluxen" / "assets"))
+UI_ASSETS = HERE.parent / "fluxen" / "crates" / "ui_leptos" / "assets"
 
 CHART_URL = "/assets/g2chart/index.js"
 VIEWER_URL = "/assets/3dbrowser/index.js"
 SPLAT_URL = "/assets/splatviewer/index.js"
 EDITOR_URL = "/assets/editor/index.js"
-# The graph is a module too since fluxen ADR 0061: the renderer still lives in wasm, but a page
-# reaches it the way it reaches every other module — `url`, with its style knobs in `options`.
+# The graph is an Addon module too (fluxen ADR 0061), with the same URL contract as the others.
 GRAPH_URL = "/assets/forcegraph/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
 
 def _find(name: str, probe: str) -> Path | None:
-    """A module's directory: a local vendor copy first, then a fluxen checkout."""
-    for where in (VENDOR / name, ASSETS / name, ASSETS / "modules" / name):
+    """A module directory: local vendor copy, then fluxen's deployed assets, then its source tree."""
+    for where in (VENDOR / name, UI_ASSETS / name, ASSETS / name, ASSETS / "modules" / name):
         if (where / probe).exists():
             return where
     return None
@@ -99,6 +99,7 @@ CHART = _find("g2chart", "index.js")
 VIEWER = _find("3dbrowser", "index.js")
 SPLAT = _find("splatviewer", "index.js")
 EDITOR = _find("editor", "index.js")
+GRAPH = _find("forcegraph", "index.js")
 # The editor module loads its own `../monaco/vs/…` and there is no `index.js` in that tree — the
 # loader's entry is `vs/loader.js`, which is what the probe names.
 MONACO = _find("monaco", "vs")
@@ -109,6 +110,7 @@ MOUNTS: dict[str, Any] = {
     "/assets/splatviewer": SPLAT,
     "/assets/editor": EDITOR,
     "/assets/monaco": MONACO,
+    "/assets/forcegraph": GRAPH,
 }
 
 # What the page can draw, asked once: a directory that is not on disk mounts nothing and its URL
@@ -119,6 +121,7 @@ PRESENT: dict[str, bool] = {
     "splat": SPLAT is not None,
     "editor": EDITOR is not None,
     "monaco": MONACO is not None,
+    "graph": GRAPH is not None,
 }
 
 
@@ -155,7 +158,6 @@ def slots_of(ctx: Context) -> Slots:
 PAGE = "/demo"
 ROW_ID = "demo-row"
 TEXT_VALUE = "/source/default"  # pointer into a text node stored in a slot
-TREND_DATA = "/source/default/data"  # pointer into the trend spec's rows
 PIN_TAG = "snippet"  # the rail only takes cargo tagged this way (ADR 0034)
 
 
@@ -184,6 +186,8 @@ class Run:
     beat: int = 0  # 1-based index of the beat on screen; 0 = nothing drawn yet
     label: str = ""
     revealed: set[str] = field(default_factory=lambda: set(scene.GRAPH_SEED))
+    trend_updates: set[str] = field(default_factory=set)
+    graph_updates: set[str] = field(default_factory=set)
     resume: threading.Event = field(default_factory=threading.Event)  # set = the script may speak
 
 
@@ -264,6 +268,7 @@ def page(ctx: Context, match: Match) -> None:
             h.frame(  # the left column: one region, one slot
                 h.addon(
                     data=s / "graph",
+                    updates=s / "graph_updates",
                     url=GRAPH_URL,
                     attrs={"style": "width: 100%; height: 100%"},
                     options={"fit_padding_px": 56},
@@ -343,7 +348,7 @@ def row(s: Slots) -> Accrete:
     return h.frame(
         h.text(source=s / "analytics", format="md", id="say-analytics"),
         pin_tile("analytics", "Analytics intro"),
-        band(h.addon(data=s / "trend", url=CHART_URL, id="chart-trend"), rows="260px", id="band-trend"),
+        band(h.addon(data=s / "trend", updates=s / "trend_updates", url=CHART_URL, id="chart-trend"), rows="260px", id="band-trend"),
         band(
             h.addon(data=s / "radar_rd", url=CHART_URL, id="chart-rd"),
             h.addon(data=s / "radar_mkt", url=CHART_URL, id="chart-mkt"),
@@ -444,14 +449,15 @@ def review_form(s: Slots) -> Accrete:
 
 # ---- the beats ------------------------------------------------------------------------------
 
-def payload(value: Any) -> Accrete:
+def payload(value: Any, *, id: str | None = None) -> Accrete:
     """A slot's value with no structure: a `frame` whose `source.default` IS the payload.
 
     A `frame` is the one node that owns a value (ADR 0027), and a module host reads its payload
     from its slot's node's `source.default` — so this is how a chart spec, a graph snapshot or a
-    scene reaches a host.
+    scene reaches a host. `id` gives an update row its list identity; the initial `data` row does
+    not need one.
     """
-    return h.frame(source=Source(default=value))
+    return h.frame(source=Source(default=value), id=id)
 
 
 def hold(run: Run, seconds: float) -> None:
@@ -488,7 +494,9 @@ def grow(run: Run, s: Slots, label: str) -> None:
     if not ids:
         return
     run.revealed.update(ids)
-    (s / "graph").set(payload(scene.graph_payload(run.revealed)))
+    row_id = f"graph-{label}"
+    (s / "graph_updates").append(payload(scene.graph_payload(run.revealed), id=row_id))
+    run.graph_updates.add(row_id)
 
 
 def beat_row(ctx: Context, run: Run, s: Slots) -> None:
@@ -512,12 +520,18 @@ def beat_charts(ctx: Context, run: Run, s: Slots) -> None:
 
 
 def beat_days(ctx: Context, run: Run, s: Slots) -> None:
-    """One frame per day, three appends each — the line grows to thirty days while the reader watches."""
+    """One update row per day, carrying the three departments' rows — the line grows to thirty days while the reader watches."""
     for day, *scores in scene.TAIL_DAYS:
         hold(run, settings.day)
+        row_id = f"trend-{day}"
         with ctx.turn():
-            for dept, avg in zip(scene.DEPTS, scores):
-                (s / "trend").patch(TREND_DATA, {"day": day, "avg": avg, "dept": dept}, op="append")
+            (s / "trend_updates").append(
+                payload(
+                    {"data": [{"day": day, "avg": avg, "dept": dept} for dept, avg in zip(scene.DEPTS, scores)]},
+                    id=row_id,
+                )
+            )
+        run.trend_updates.add(row_id)
 
 
 def beat_summary(ctx: Context, run: Run, s: Slots) -> None:
@@ -555,7 +569,8 @@ def beat_focus(ctx: Context, run: Run, s: Slots) -> None:
     """The equivalent of a search landing: the camera flies to a cluster, nothing else leaves."""
     snapshot = scene.graph_payload(run.revealed)
     snapshot["focus"] = {"ids": ["accrete", "content", "transport"], "seq": 1}
-    (s / "graph").set(payload(snapshot))
+    (s / "graph_updates").append(payload(snapshot, id="graph-focus"))
+    run.graph_updates.add("graph-focus")
 
 
 BEATS: tuple[tuple[str, Callable[[Context, Run, Demo], None]], ...] = (
@@ -614,6 +629,12 @@ def start(ctx: Context, run: Run) -> None:
         (s / "stream").remove(ROW_ID)
         for key, *_ in scene.REVIEW:
             (s / "review_rows").remove(f"review-{key}")
+        for row_id in run.trend_updates:
+            (s / "trend_updates").remove(row_id)
+        for row_id in run.graph_updates:
+            (s / "graph_updates").remove(row_id)
+    run.trend_updates.clear()
+    run.graph_updates.clear()
     run.phase = "playing"
     run.beat, run.label = 0, ""
     run.revealed = set(scene.GRAPH_SEED)

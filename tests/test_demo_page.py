@@ -49,7 +49,7 @@ def slots(page: dict, key: str) -> set[str]:
     renderer, reads it) — one direction, two wire keys, so asking for reads asks for both.
     """
     field = "dest" if key == "sink" else "slot"
-    keys = ("source", "data") if key == "source" else (key,)
+    keys = ("source", "data", "updates") if key == "source" else (key,)
     return {
         node[name][field]
         for node in walk(page)
@@ -176,6 +176,7 @@ class Script(DemoCase):
             {
                 "demo.analytics",
                 "demo.trend",
+                "demo.trend_updates",
                 "demo.radar_rd",
                 "demo.radar_mkt",
                 "demo.radar_ops",
@@ -206,11 +207,12 @@ class Script(DemoCase):
         sets = ops(frames, "set", "demo.trend")
         self.assertEqual(len(sets), 1)
         self.assertEqual(len(sets[0]["data"]["source"]["default"]["data"]), 45)  # 15 days, three departments
-        patches = ops(frames, "patch", "demo.trend")
-        self.assertEqual(len(patches), len(scene.TAIL_DAYS) * 3)
-        self.assertTrue(all(op["path"] == demo.TREND_DATA and op["op"] == "append" for op in patches))
-        self.assertEqual(patches[0]["value"], {"day": "09-18", "avg": 3.53, "dept": "研发部"})
-        self.assertEqual(patches[-1]["value"]["day"], "10-02")
+        updates = ops(frames, "append", "demo.trend_updates")
+        self.assertEqual(len(updates), len(scene.TAIL_DAYS))
+        first = updates[0]["data"]["source"]["default"]["data"]
+        self.assertEqual(len(first), 3)
+        self.assertEqual(first[0], {"day": "09-18", "avg": 3.53, "dept": "研发部"})
+        self.assertEqual(updates[-1]["data"]["source"]["default"]["data"][-1]["day"], "10-02")
 
     def test_the_radars_carry_five_six_and_seven_axes(self):
         frames = self.run_inline()
@@ -232,11 +234,12 @@ class Script(DemoCase):
 
     def test_the_graph_grows_and_ends_with_a_focus(self):
         frames = self.run_inline()
-        sizes = [len(op["data"]["source"]["default"]["nodes"]) for op in ops(frames, "set", "demo.graph")]
+        initial = [op["data"]["source"]["default"] for op in ops(frames, "set", "demo.graph")]
+        deltas = [op["data"]["source"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
+        sizes = [len(snapshot["nodes"]) for snapshot in [*initial, *deltas]]
         self.assertEqual(sizes, sorted(sizes))  # cumulative snapshots only ever add
         self.assertEqual(sizes[-1], len(scene.GRAPH_NODES))
-        last = ops(frames, "set", "demo.graph")[-1]["data"]["source"]["default"]
-        self.assertEqual(last["focus"], {"ids": ["accrete", "content", "transport"], "seq": 1})
+        self.assertEqual(deltas[-1]["focus"], {"ids": ["accrete", "content", "transport"], "seq": 1})
 
     def test_the_review_table_and_the_form_arrive_together(self):
         frames = self.run_inline()

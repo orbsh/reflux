@@ -66,25 +66,24 @@ __all__ = [
 
 HERE = Path(__file__).resolve().parents[3]  # 仓库根：examples/zh/demo/ 在下面三级
 VENDOR = HERE / "www" / "static" / "vendor"
-# 模块宿主来自 fluxen 检出（`tools/vendor.py --fluxen ../fluxen` 同一个约定）。它的演示资源搬过家：
-# 老布局 `assets/<名字>`，现在 `assets/modules/<名字>` —— 两条都探，别让一次搬家把整页的模块变成空气。
+# 可部署的模块在 fluxen 的 ui_leptos 资产树里；`assets/modules/` 是源码布局（wasm 胶水在
+# `pkg/` 下，模型在构建时下载）。这里优先找可部署树，让检出与镜像给出同一套模块布局。
 ASSETS = Path(os.environ.get("REFLUX_ASSETS", HERE.parent / "fluxen" / "assets"))
+UI_ASSETS = HERE.parent / "fluxen" / "crates" / "ui_leptos" / "assets"
 
 CHART_URL = "/assets/g2chart/index.js"
 VIEWER_URL = "/assets/3dbrowser/index.js"
 SPLAT_URL = "/assets/splatviewer/index.js"
 EDITOR_URL = "/assets/editor/index.js"
-# 图自 fluxen ADR 0061 起也是一个模块：渲染器仍在 wasm 里，但页面够到它的方式与别的模块相同——
-# 给 `url`，把它的样式旋钮放进 `options`。
+# 图自 fluxen ADR 0061 起也是一个 Addon 模块，URL 契约与其它模块相同。
 GRAPH_URL = "/assets/forcegraph/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
 
 def _find(name: str, probe: str) -> Path | None:
-    """一个模块的目录：先找本地 vendor 副本，再找 fluxen 检出。
-    """
-    for where in (VENDOR / name, ASSETS / name, ASSETS / "modules" / name):
+    """一个模块目录：先找本地 vendor 副本，再找 fluxen 的可部署资产，最后找源码树。"""
+    for where in (VENDOR / name, UI_ASSETS / name, ASSETS / name, ASSETS / "modules" / name):
         if (where / probe).exists():
             return where
     return None
@@ -94,8 +93,9 @@ CHART = _find("g2chart", "index.js")
 VIEWER = _find("3dbrowser", "index.js")
 SPLAT = _find("splatviewer", "index.js")
 EDITOR = _find("editor", "index.js")
-# 编辑器模块自己加载 `../monaco/vs/…`，那棵树里没有 `index.js` —— 加载器的
-# 入口是 `vs/loader.js`，探针命名的就是它。
+GRAPH = _find("forcegraph", "index.js")
+# 编辑器模块自己加载 `../monaco/vs/…`，那棵树里没有 `index.js` —— 加载器的入口是
+# `vs/loader.js`，探针命名的就是它。
 MONACO = _find("monaco", "vs")
 
 MOUNTS: dict[str, Any] = {
@@ -104,16 +104,16 @@ MOUNTS: dict[str, Any] = {
     "/assets/splatviewer": SPLAT,
     "/assets/editor": EDITOR,
     "/assets/monaco": MONACO,
+    "/assets/forcegraph": GRAPH,
 }
 
-# 这一页能画什么，只问一次：不在磁盘上的目录什么都不挂，它的 URL 答 404，
-# 所以 `/status` 报这一项，读者能分辨"文件缺了"和"页面是空的"。
 PRESENT: dict[str, bool] = {
     "chart": CHART is not None,
     "viewer": VIEWER is not None,
     "splat": SPLAT is not None,
     "editor": EDITOR is not None,
     "monaco": MONACO is not None,
+    "graph": GRAPH is not None,
 }
 
 
@@ -149,7 +149,6 @@ def slots_of(ctx: Context) -> Slots:
 PAGE = "/demo"
 ROW_ID = "demo-row"
 TEXT_VALUE = "/source/default"  # 指向槽里那个文本节点的指针
-TREND_DATA = "/source/default/data"  # 指向折线 spec 各数据行的指针
 PIN_TAG = "snippet"  # 轨道只收这样打 tag 的货物（ADR 0034）
 
 
@@ -178,6 +177,8 @@ class Run:
     beat: int = 0  # 屏幕上那一拍的序号（从 1 起）；0 = 还没画
     label: str = ""
     revealed: set[str] = field(default_factory=lambda: set(scene.GRAPH_SEED))
+    trend_updates: set[str] = field(default_factory=set)
+    graph_updates: set[str] = field(default_factory=set)
     resume: threading.Event = field(default_factory=threading.Event)  # 置位 = 剧本可以说话
 
 
@@ -257,6 +258,7 @@ def page(ctx: Context, match: Match) -> None:
             h.frame(  # 左列：一个区，一个槽
                 h.addon(
                     data=s / "graph",
+                    updates=s / "graph_updates",
                     url=GRAPH_URL,
                     attrs={"style": "width: 100%; height: 100%"},
                     options={"fit_padding_px": 56},
@@ -334,7 +336,7 @@ def row(s: Slots) -> Accrete:
     return h.frame(
         h.text(source=s / "analytics", format="md", id="say-analytics"),
         pin_tile("analytics", "分析引言"),
-        band(h.addon(data=s / "trend", url=CHART_URL, id="chart-trend"), rows="260px", id="band-trend"),
+        band(h.addon(data=s / "trend", updates=s / "trend_updates", url=CHART_URL, id="chart-trend"), rows="260px", id="band-trend"),
         band(
             h.addon(data=s / "radar_rd", url=CHART_URL, id="chart-rd"),
             h.addon(data=s / "radar_mkt", url=CHART_URL, id="chart-mkt"),
@@ -434,13 +436,13 @@ def review_form(s: Slots) -> Accrete:
 
 # ---- 各拍 ---------------------------------------------------------------
 
-def payload(value: Any) -> Accrete:
+def payload(value: Any, *, id: str | None = None) -> Accrete:
     """一个槽的值，不带任何结构：一个 `frame`，它的 `source.default` **就是**载荷。
 
     `frame` 是唯一持有值的节点（ADR 0027），模块宿主从它槽里那个节点的 `source.default` 读载荷 ——
-    图表 spec、图快照或一个场景就是这样到达宿主的。
+    图表 spec、图快照或一个场景就是这样到达宿主的。`id` 给更新行一个列表身份；初始 `data` 行不需要它。
     """
-    return h.frame(source=Source(default=value))
+    return h.frame(source=Source(default=value), id=id)
 
 
 def hold(run: Run, seconds: float) -> None:
@@ -477,7 +479,9 @@ def grow(run: Run, s: Slots, label: str) -> None:
     if not ids:
         return
     run.revealed.update(ids)
-    (s / "graph").set(payload(scene.graph_payload(run.revealed)))
+    row_id = f"graph-{label}"
+    (s / "graph_updates").append(payload(scene.graph_payload(run.revealed), id=row_id))
+    run.graph_updates.add(row_id)
 
 
 def beat_row(ctx: Context, run: Run, s: Slots) -> None:
@@ -503,13 +507,18 @@ def beat_charts(ctx: Context, run: Run, s: Slots) -> None:
 
 
 def beat_days(ctx: Context, run: Run, s: Slots) -> None:
-    """一天一帧，每帧三次追加 —— 折线长到三十天，读者一路看着。
-    """
+    """一天一行更新，行里带三个部门的数据——折线长到三十天，读者一路看着。"""
     for day, *scores in scene.TAIL_DAYS:
         hold(run, settings.day)
+        row_id = f"trend-{day}"
         with ctx.turn():
-            for dept, avg in zip(scene.DEPTS, scores):
-                (s / "trend").patch(TREND_DATA, {"day": day, "avg": avg, "dept": dept}, op="append")
+            (s / "trend_updates").append(
+                payload(
+                    {"data": [{"day": day, "avg": avg, "dept": dept} for dept, avg in zip(scene.DEPTS, scores)]},
+                    id=row_id,
+                )
+            )
+        run.trend_updates.add(row_id)
 
 
 def beat_summary(ctx: Context, run: Run, s: Slots) -> None:
@@ -549,7 +558,8 @@ def beat_focus(ctx: Context, run: Run, s: Slots) -> None:
     """
     snapshot = scene.graph_payload(run.revealed)
     snapshot["focus"] = {"ids": ["accrete", "content", "transport"], "seq": 1}
-    (s / "graph").set(payload(snapshot))
+    (s / "graph_updates").append(payload(snapshot, id="graph-focus"))
+    run.graph_updates.add("graph-focus")
 
 
 BEATS: tuple[tuple[str, Callable[[Context, Run, Demo], None]], ...] = (
@@ -609,6 +619,12 @@ def start(ctx: Context, run: Run) -> None:
         (s / "stream").remove(ROW_ID)
         for key, *_ in scene.REVIEW:
             (s / "review_rows").remove(f"review-{key}")
+        for row_id in run.trend_updates:
+            (s / "trend_updates").remove(row_id)
+        for row_id in run.graph_updates:
+            (s / "graph_updates").remove(row_id)
+    run.trend_updates.clear()
+    run.graph_updates.clear()
     run.phase = "playing"
     run.beat, run.label = 0, ""
     run.revealed = set(scene.GRAPH_SEED)

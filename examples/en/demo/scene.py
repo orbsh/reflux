@@ -94,7 +94,8 @@ TRUCK_CAMERA = {
 }
 
 # the trend spec (the first 15 days, 09-03 … 09-17): G2's own grammar, data and encoding, no drawing instructions.
-# `data` is then appended to 30 days by TAIL_DAYS — the whole spec is set again and the chart grows one notch.
+# The initial `data` carries the first 15 days (09-03 … 09-17); `TAIL_DAYS` arrives through
+# `trend_updates`, one row per day, and g2chart's `apply` appends it — the initial spec is not reset.
 TREND: dict[str, Any] = {
     'type': 'line',
     'data': [

@@ -569,7 +569,7 @@ def on_disconnect(device, frame):
 
 ## 参考应用（`examples/`）
 
-**参考应用里的走查页**（`examples/zh/demo/page.py`，2026-11-24）：fluxen 的 `examples/walkthrough.py` 变成 `/demo` 一页。剧本内容抽成 `examples/zh/demo/scene.py` 的字面量（原文、两张图的 spec、关系图的节点与揭示表、30 天序列），页面只负责播：一拍一次槽写，绝不重画页面，所以图表出现不会重建消息，3D 模块也不会重挂。四域各读一个槽（左关系图／右消息流／落点 chips／控件），播放状态挂 `device.data`——一条连接一份剧本，关掉标签页就结束。控件是悬浮按钮，四态（播放／暂停／继续／重播）；暂停是块边界的等待，续跑从原偏移接上，重播删行重跑而不刷新页面。控件标签不能由槽写（`button` 读 `source.default`），所以整枚按钮节点写在 `control` 槽里，靠 `frame` 的 `source` 挂一个节点（ADR 0027）。页面的模块宿主（g2chart／两个查看器／编辑器）由页面自己挂，缺盘时页面就地写「looked in …」。
+**参考应用里的走查页**（`examples/zh/demo/page.py`，2026-11-24）：fluxen 的 `examples/walkthrough.py` 变成 `/demo` 一页。剧本内容抽成 `examples/zh/demo/scene.py` 的字面量（原文、两张图的 spec、关系图的节点与揭示表、30 天序列），页面只负责播：一拍一次槽写，绝不重画页面，所以图表出现不会重建消息，3D 模块也不会重挂。图表的后续数据走 `trend_updates` 的 list 槽、由模块的 `apply` 逐行追加，`data` 只给初始快照；关系图的后续快照走 `graph_updates`。四域各读一个槽（左关系图／右消息流／落点 chips／控件），播放状态挂 `device.data`——一条连接一份剧本，关掉标签页就结束。控件是悬浮按钮，四态（播放／暂停／继续／重播）；暂停是块边界的等待，续跑从原偏移接上，重播删行重跑而不刷新页面。控件标签不能由槽写（`button` 读 `source.default`），所以整枚按钮节点写在 `control` 槽里，靠 `frame` 的 `source` 挂一个节点（ADR 0027）。页面的模块宿主（g2chart／两个查看器／编辑器／forcegraph）由页面自己挂；模块目录不存在时只跳过那一项，页面其余部分照常绘制。
 
 **只有这一个应用，四页**（2026-11-24 合并）：`examples/zh/demo_app.py` 拥有外框与 `/`、`/about`，`examples/zh/demo_chat.py` 是 `/chat`，`examples/zh/demo/page.py` 是 `/demo`，名字集中在 `examples/zh/demo_slots.py`。此前是两份应用（`demo_app` 加 `examples/app` 的概览＋对话），合并的理由是它们答的是同一个问题——「一个应用长什么样」——而概览页的图表与 3D 由走查页覆盖得更彻底。删掉的那一半里唯一不可替代的是对话页，它整套搬了过来，行为与断言都留着：`tests/test_chat_example.py` 25 例（含 SSE 读取器对本地桩、异步读器与同步读器逐条对齐、启动钩子把会话交给模型）、`tools/gate_chat.py` 12 条（真 socket + Chromium）。`/status` 这个 operator 端点随之进了 `demo_app`，`tests/test_example_status.py` 钉它。
 

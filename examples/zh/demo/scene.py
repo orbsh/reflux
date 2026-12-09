@@ -90,7 +90,8 @@ TRUCK_CAMERA = {
 }
 
 # 折线 spec（前 15 天，09-03 … 09-17）：G2 自己的语法，数据与编码两样，不描述画法。
-# `data` 之后由 TAIL_DAYS 逐日追加到 30 天 —— 整份 spec 重设一次，图就长一格。
+# `data` 里是前 15 天（09-03 … 09-17）；`TAIL_DAYS` 的 15 天逐日走 `trend_updates`，由 g2chart 的
+# `apply` 追加，初始 spec 不重设。
 TREND: dict[str, Any] = {
     'type': 'line',
     'data': [

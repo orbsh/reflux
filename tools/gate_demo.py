@@ -100,9 +100,10 @@ def nodes(node, out: list[dict] | None = None) -> list[dict]:
 
 def sources_of(node) -> set[str]:
     return {
-        child["source"]["slot"]
+        child[name]["slot"]
         for child in nodes(node)
-        if isinstance(child.get("source"), dict) and child["source"].get("slot")
+        for name in ("source", "data", "updates")
+        if isinstance(child.get(name), dict) and child[name].get("slot")
     }
 
 
@@ -119,6 +120,11 @@ def beat_of(op: dict) -> str:
 
 
 # --- phase A: the wire -----------------------------------------------------------------------
+
+
+def fixed(n: dict) -> bool:
+    style = (n.get("attrs") or {}).get("style")
+    return isinstance(style, dict) and style.get("position") == "fixed"
 
 
 def socket_phase() -> list[tuple[str, bool, str]]:
@@ -143,14 +149,17 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             checks.append(
                 (
                     "connect draws the shell and the /demo page in one frame",
-                    [op.get("action") for op in structure] == ["create", "set"] and page is not None,
+                    bool(structure)
+                    and structure[0].get("action") == "create"
+                    and any(op.get("action") == "set" and op.get("slot") == "routes" for op in structure)
+                    and page is not None,
                     f"frames={[len(f) for f in opening]} structure={[op.get('action') for op in structure]}",
                 )
             )
 
             # 2 — the island shape: four regions, one slot each, and the control is the fixed one.
             regions = sources_of(page)
-            floating = [n for n in nodes(page) if (n.get("attrs") or {}).get("style", {}).get("position") == "fixed"]
+            floating = [n for n in nodes(page) if fixed(n)]
             checks.append(
                 (
                     "the page is four regions reading four slots",
@@ -257,14 +266,14 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             )
 
             # 9 — the line grows one frame a day, three appends a frame.
-            days = ops(frames, "patch", "demo.trend")
+            days = ops(frames, "append", "demo.trend_updates")
             checks.append(
                 (
-                    "the line grows fifteen frames of three appends",
-                    len(days) == len(scene.TAIL_DAYS) * 3
-                    and all(op["path"] == demo.TREND_DATA and op["op"] == "append" for op in days)
-                    and days[-1]["value"]["day"] == "10-02",
-                    f"appends={len(days)} last={days[-1]['value']['day'] if days else None}",
+                    "the line grows fifteen frames, three rows a frame",
+                    len(days) == len(scene.TAIL_DAYS)
+                    and all(len(op["data"]["source"]["default"]["data"]) == 3 for op in days)
+                    and days[-1]["data"]["source"]["default"]["data"][-1]["day"] == "10-02",
+                    f"appends={len(days)} last={days[-1]['data']['source']['default']['data'][-1]['day'] if days else None}",
                 )
             )
 
@@ -303,8 +312,10 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             )
 
             # 12 — the graph: cumulative snapshots, ending with the focus that a search would land.
-            sizes = [len(op["data"]["source"]["default"]["nodes"]) for op in ops(frames, "set", "demo.graph")]
-            focus = (ops(frames, "set", "demo.graph") or [{"data": {}}])[-1]["data"].get("source", {}).get("default", {}).get("focus")
+            initial = [op["data"]["source"]["default"] for op in ops(frames, "set", "demo.graph")]
+            deltas = [op["data"]["source"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
+            sizes = [len(snapshot["nodes"]) for snapshot in [*initial, *deltas]]
+            focus = deltas[-1].get("focus") if deltas else None
             checks.append(
                 (
                     "the graph only ever grows, and ends focused",
