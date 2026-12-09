@@ -36,7 +36,7 @@ TEMPLATE_BODY = '{"type":"text","source":{"default":"$label"}}'
 
 
 def local_text(slot: str, *, id: str):
-    """A `text` reading the page's own vals plane.
+    """A `text` reading the page's own `vals` table.
 
     The scope is `local` (ADR 0031 §1) and the reader takes `path: "/data"` because the vals slot
     holds the Outflow-shaped wrapper an in-page `local` emit writes, so the payload itself is one

@@ -200,7 +200,7 @@ async def send(ctx: Context, chat: Chat, text: str) -> None:
 
     chat.record("user", text)
     context = list(chat.turns)  # 一份快照：模型作答时窗口可能已经动了
-    reply = ctx.slot(f"reply.{seq}")  # 一个路径，因为每次回答有自己的平面
+    reply = ctx.slot(f"reply.{seq}")  # 一个路径，因为每次回答有自己的槽
     with ctx.turn():  # 客户端同时看到这两行、空气泡和状态
         (slots / "messages").append(row(h.text(text), id=f"row-user-{seq}"))
         (slots / "messages").append(row(h.text(source=reply), id=f"row-bot-{seq}"))

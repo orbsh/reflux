@@ -103,7 +103,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 - **本地落点归组，读侧仍要进一层**：`inject` 已随 fluxen ADR 0038 §1 删除；`scope: local` 的写现在是**组的**（`sink` 的 `scope: local` 加 `submit: ["change"]`），字段在 wire 上没有 `sink`。客户端槽里装的仍是 Outflow 形状的包装，所以要显示载荷本身，读侧写 `source=Source(slot=…, scope="local", path="/data")`。
 - **`position` 的域外只有渲染器判得了**（它要知道列表多长）；我们只校验「是整数」。同一帧里同一个列表槽的行 id
   出现两次才是我们能判的——那条在入站整帧拒收。
-- **槽里的种子是一次性的**：`create` 换树，数据平面（槽）不换，所以「页面每次重画都 append 一遍种子行」会把行
+- **槽里的种子是一次性的**：`create` 换树，`data` 表（槽）不换，所以「页面每次重画都 append 一遍种子行」会把行
   翻倍。这条现在归信号层：`Signal(v).keyed(fn).bind(slot)` 的首写是它的行、之后的绘制 `bind` 交回同一条信号
   （按槽名记在 `ctx.data` 里），页面自己不必记一个「种过没有」的标记。
 - **fluxen 的装配必须在 `mount_to` 的闭包里**：`Ctx::new` 用 Leptos 的 executor，提前会 panic（白屏 + 一条
@@ -117,7 +117,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 ## 五、明确没做的（别当成已存在）
 
 - `addon` 没有一条真浏览器门（要外部部署件，见 DESIGN 的属性落空清单；`chart`／`editor`／`diagram` 已是它的实例，一并归在这里）。
-- 这三件是**已落地**的，列在这里是为了说明它们不在「未做」里：标记糖（`reflux.sdk.markers` + `sdks/rust/src/markers.rs` 手写同一份约定，不进 vocabulary）、`@app.hooks.inspect("/v1/inspect")`（应用的声明以 JSON 发出；CLI 的 `routes`／`dests` 已在 efe8627 退场，表由这条钩子伺服，没有 Rust 对应物——注册表属于宿主）、`text` 的 `local` 落点与它的 `path` 随行键（`gate_t2` 的 vals 平面检查已从手写 dict 换成构造器）。
+- 这三件是**已落地**的，列在这里是为了说明它们不在「未做」里：标记糖（`reflux.sdk.markers` + `sdks/rust/src/markers.rs` 手写同一份约定，不进 vocabulary）、`@app.hooks.inspect("/v1/inspect")`（应用的声明以 JSON 发出；CLI 的 `routes`／`dests` 已在 efe8627 退场，表由这条钩子伺服，没有 Rust 对应物——注册表属于宿主）、`text` 的 `local` 落点与它的 `path` 随行键（`gate_t2` 的 `vals` 表检查已从手写 dict 换成构造器）。
 - 示例应用不持久化、不做账号与刷新后的历史（会话挂在连接上，刷新即新对话）；没有工具调用与检索；没有 token 计量与
   限流。`model.OpenAI` 的 SSE 读器用本地 stub 测过，**没有对真端点跑过**（本机没有 key）——别把它当已验收。
 - 里程碑层面：T0–T11 与 M1.1–M1.7 全部落地，DESIGN 的「实施计划」里**没有剩下的条目**——余下的是上面那一条门缺口与

@@ -10,7 +10,7 @@
 //! The vocabulary is ADR 0031/0032/0039's: a form is a `loom` (fields tagged, timing in
 //! `attrs.submit`, the exit on `sink`), a list/grid is `tiles`, and each direction has its own
 //! address — a `Source` in, a `Sink` out — with `scope` naming where it is authoritative
-//! (`remote` unless a node reads the page's own vals plane). A field's parse and element type are
+//! (`remote` unless a node reads the page's own `vals` table). A field's parse and element type are
 //! its own `kind`, not a channel's.
 
 use reflux_sdk::landings::Landings;
@@ -53,7 +53,7 @@ fn field_kind(word: &str) -> Option<Value> {
     Some(Value::String(word.to_string()))
 }
 
-/// The page's own vals plane, one level in (`path: "/data"` out of the emitted wrapper).
+/// The page's own `vals` table, one level in (`path: "/data"` out of the emitted wrapper).
 fn local_slot(slot: &str, path: &str) -> Source {
     Source {
         slot: Some(slot.to_string()),

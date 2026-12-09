@@ -175,7 +175,7 @@ def home(ctx, match):
         h.text("Hello", variant="heading-1"),
         # a field's exit is its group: the loom holds the sink, the field only names its key
         h.loom(h.input(tag="name", id="name"), sink=ctx.slot / "name" / "change"),
-        h.text(source=ctx.slot / "echo", id="echo"),          # a slot: the data plane's name
+        h.text(source=ctx.slot / "echo", id="echo"),          # a slot: the `data` table's name
     )
 
 
