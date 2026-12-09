@@ -23,22 +23,14 @@
     const vendor = "/static/vendor/fluxen/";
     const { default: init, mount } = await import(vendor + versions.entry.js);
     await init({ module_or_path: vendor + versions.entry.wasm });
-    await mount(document.querySelector("#main"), BOOT);
-    // 上行句柄是渲染器**第一次渲染时**才发布的（`mount_to` 是排队的），而 runtime 只会调
-    // `window.fluxen.send`：所以等它出现再交班。等不到就点名报错，别留一张静默的空白页。
-    await new Promise((resolve, reject) => {
-      const deadline = performance.now() + 5000;
-      const tick = () => {
-        if (window.fluxen && typeof window.fluxen.send === "function") return resolve();
-        if (performance.now() > deadline) {
-          return reject(new Error("fluxen: window.fluxen.send never appeared (did mount() render?)"));
-        }
-        requestAnimationFrame(tick);
-      };
-      tick();
-    });
-    // 渲染器起来了，再交班给 runtime：它只会调 window.fluxen.send
-    start();
+    // `mount()` 返回这个实例的上行句柄：渲染器不再往 window 上发布任何东西（fluxen ADR 0062 §5）。
+    // 一个区域一个实例、一条通道，所以页面级子协议（hello / nav）拿的就是这一只。
+    const ui = await mount(document.querySelector("#main"), BOOT);
+    if (!ui || typeof ui.send !== "function") {
+      throw new Error("fluxen: mount() returned no uplink handle — did the renderer mount?");
+    }
+    // 渲染器起来了，再交班给 runtime：它只会调这只句柄
+    start(ui);
   </script>
 </body>
 </html>

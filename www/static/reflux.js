@@ -1,6 +1,7 @@
 /* reflux 的客户端 runtime —— 只碰浏览器的事实。
  *
- * 它不认识树、不认识帧、不碰 socket：上行走渲染器发布的 window.fluxen.send，下行帧它一概看不见。
+ * 它不认识树、不认识帧、不碰 socket：上行走 `mount()` 返回的那只句柄（一个区域一个实例，一条通道），
+ * 下行帧它一概看不见。
  * 它读的两个标记是普通节点（`placeholder` 会把节点 id 落到 DOM 上），由 SDK 的糖生成、由 reflux
  * 自己的样式表藏起来。它只镜像，不猜：没有标记就停在旧值。
  *
@@ -11,7 +12,8 @@
  * 下次握手带上，空标记就没收。存的是浏览器自己的存储，所以刷新还是同一个用户——这正是 token 存在
  * 的理由；下行帧它看不见，凭证只能走标记。
  *
- * 第五件事是 `TOKENS` 那张表（ADR 0001 §3）：页面选项的成员被渲染器镜像成文档根上的 `data-<member>`，
+ * 第五件事是 `TOKENS` 那张表（ADR 0001 §3）：页面选项的成员被渲染器镜像成**挂载元素**上的 `data-<member>`
+ * （fluxen ADR 0062 §5：一页可以有多个区域，各自的皮肤写在自己那棵子树里），
  * 而 CSS 读不到属性值——`attr()` 落不进 `var()`——所以把值变成 `--*` 必须有人做，做的人就是这里。
  * 表是**闭集**：表里没有的成员一概不碰（`sketch` 归渲染器，它按 `data-sketch` 画边框），值域校验
  * 也在表里，因为 `data-*` 是任何人都能写的面。
@@ -71,8 +73,9 @@ function tokenValue(kind, raw) {
 }
 
 function paint() {
-  // 属性 -> 自定义属性，一条规则对所有令牌（名字即变量名）。
-  const root = document.documentElement;
+  // 属性 -> 自定义属性，一条规则对所有令牌（名字即变量名）。属性在挂载元素上，变量也写在那儿：
+  // 自定义属性继承，所以挂载元素这棵子树里的东西都读得到，而另一个区域看不到。
+  const root = region();
   for (const [member, kind] of Object.entries(TOKENS)) {
     const raw = root.getAttribute(`data-${member}`);
     const value = raw === null ? null : tokenValue(kind, raw);
@@ -97,6 +100,12 @@ function toApp(urlPath) {
 function toBrowser(appPath) {
   // 应用路径 -> 地址栏（"/" 要留住尾斜杠，否则挂在前缀下的页面会落到前缀外）
   return base + (appPath === "/" ? "/" : appPath);
+}
+
+// 这个页面的区域：`#main`。渲染器把选项镜像在这儿（`.data-<member>`），所以读它的也是这里，
+// 不是 `document.documentElement`——那块是页面的，不是这张画的。
+function region() {
+  return document.getElementById("main") || document.body;
 }
 
 function marker(id) {
@@ -186,20 +195,20 @@ export const BOOT = {
   hooks: {
     // 握手挂在连接的门口，不挂在"页面启动"上：重连是另一次握手，服务端那时是另一个人
     // （它不认识旧的 socket），所以每一新连接都要重新说我们在哪、我们是谁（ADR 0047）。
-    open: (send) => send("reflux:hello", where()),
+    open: (ui) => ui.send("reflux:hello", where()),
   },
 };
 
-export function start() {
-  if (!window.fluxen || typeof window.fluxen.send !== "function") {
-    throw new Error("reflux runtime: window.fluxen.send is missing — is the renderer mounted?");
+export function start(ui) {
+  if (!ui || typeof ui.send !== "function") {
+    throw new Error("reflux runtime: start(ui) needs the handle mount() returns");
   }
   // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次）；这里只管页面自己的事。
   addEventListener("popstate", () => {
     // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
-    window.fluxen.send("reflux:nav", where());
+    ui.send("reflux:nav", where());
   });
-  const root = document.getElementById("main") || document.body;
+  const root = region();
   new MutationObserver(schedule).observe(root, {
     childList: true,
     subtree: true,
@@ -207,7 +216,7 @@ export function start() {
   });
   mirror(); // 首屏：DOM 里已有的那批标记
   paint(); // 首屏的页面选项（渲染器可能比这里先跑）
-  new MutationObserver(paint).observe(document.documentElement, {
+  new MutationObserver(paint).observe(region(), {
     attributes: true,
     attributeFilter: Object.keys(TOKENS).map((member) => `data-${member}`),
   });

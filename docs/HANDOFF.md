@@ -11,7 +11,7 @@
   `static/` 就不挂）。深链与刷新都由根挂载的 `index.html` 接住，页面自己再向生产者要结构。
 - 帧只有一个方言：`reflux/wire.py`（accrete 的八个 action，**一帧就是这份数组**——没有信封）。`ops`／`ui`／
   `node` 随壳删除，**没有翻译层**。
-- fluxen：`main` @ 42f28d4（下行叫 `slot`、上行叫 `dest`；信封归宿主；字段在 wire 上没有 `sink`、类型在 `kind` 里；`color` 字段与折起的 `picker` 都在这一版）。`crates/ui_core/src/lib.rs` 的入口仍多读 `data-path`／`data-codec`，挂载后发布 `window.fluxen.send`。
+- fluxen：`main` @ d8dbc0f（下行叫 `slot`、上行叫 `dest`；信封归宿主；字段在 wire 上没有 `sink`、类型在 `kind` 里；`color` 字段与折起的 `picker` 都在这一版）。入口是 `mount(element, options)`，它**返回**这个实例的上行句柄 `{ send }`——`window.fluxen` 已经没有了（fluxen ADR 0062 §5）。
 - 渲染器包是 fluxen `42f28d4` 的发布件，落在 `www/static/vendor/fluxen/`——**这份包不入版本控制**（gitignore），仓里只有装它的 `tools/vendor.py`。装法一行：`python3 tools/vendor.py fetch`（取最新 release；离线用 `build --fluxen <path>`）。当前四个文件：`ui_leptos-581f7e2cb6910aa1.js`（100 548 B）、`ui_leptos-fda8196579f626d2_bg.wasm`（12 720 265 B）、`core.css`（53 298 B）、`custom.css`（6 295 B），共 12 880 406 B；本地树与 `versions.json` 逐字节一致（四个文件逐个比过 sha256 与大小）。
   `versions.json`（rev + 逐文件 sha256/大小）随包生成；trunk／rustc 版本不同字节就不同，所以以 release 那份为准。发布归 fluxen（它自己的 `v*` release），本仓不再建包、也不再记 pin：`.github/workflows/tests.yml` 每次推 main 都先 `fetch` 最新发布件再跑全量测试与 `gen_sdk --check`。
 - 第二个语言已落地（T10）：`sdks/rust/` 是从**同一份 schema 与 profile** 生成的 Rust SDK（`src/types.rs` 生成，`src/wire.rs` 手写），`gate_t10.py` 断言它建的八帧与 Python **逐字节相等**（9 条：八帧对拍 + 八帧互不相同）。词表只有一份模型（`tools/vocabulary.py`），两个 emitter 只做格式化——「规格是产品」这句现在有可跑的证明。
@@ -27,9 +27,9 @@
   颜色成员存 `L C H`、由这里合成 `oklch()`；空值或非法值就撤掉那条属性）。页面上的六个颜色都是同一个颜色字段（`color`：一块方片加可复制的 `oklch()` 字面量，悬浮出 L/C/H 三根滑块），线型是一个折起来的 `picker`，字是字号（数字框）与字体栈（文本框）（ADR 0001 §9）；`tokens` 层的成对端点与派生逐条列在 `DERIVED` 里、不设（ADR 0001 §8）。服务端 `on_config` 做白名单与值域、节流原子落盘
   （`--settings <path>`，缺省 `./.demo-settings.json`，已入 `.gitignore`），每台设备第一次被画时把已存对象写进槽。
   `tools/gate_settings.py` 十四条真浏览器门（十四个控件）。
-- **渲染器的引导契约（2026-11-25 换 rev 撞到的）**：`window.fluxen.send` 是渲染器**第一次渲染时**才发布的（`mount_to` 排队），
+- **渲染器的引导契约**：句柄现在由 `mount()` 直接返回，时序问题消失；
   所以 `www/index.html` 在 `mount()` 之后要等这个把手出现再 `start()` 客户端 runtime——不等就会抛
-  「window.fluxen.send is missing」并且整页静默空白。渲染器本版还会在 bool 字段上打一条 `<svg> viewBox` 警告（Chromium），
+  旧版等全局句柄的写法会抛错并整页空白。渲染器本版还会在 bool 字段上打一条 `<svg> viewBox` 警告（Chromium），
   那是 fluxen 侧的事，门里按**逐字匹配**过滤掉它，别的错误照样失败。
 - 示例是一棵参考应用写了两遍（`examples/zh` 与 `examples/en`，界面、注释、函数文档同语言），六个页面：`/`、`/about`、`/chat`（AI 对话）、`/counter`（信号与存储）、`/settings`（页面选项）、`/demo`（fluxen 的走查）。聊天页的六个后端行为（会话态／流式／停止／单飞／应用层两道门／模型失败变气泡）各有断言，`tools/gate_chat.py` 12 条（9 条走真 socket、3 条在真 Chromium）；走查页由 `tools/gate_demo.py` 19 条覆盖。
 
@@ -108,7 +108,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
   （按槽名记在 `ctx.data` 里），页面自己不必记一个「种过没有」的标记。
 - **fluxen 的装配必须在 `mount_to` 的闭包里**：`Ctx::new` 用 Leptos 的 executor，提前会 panic（白屏 + 一条
   `spawn_local before a global executor was initialized`）。
-- **不碰 fluxen 的帧形状**：宿主 API 只有 `#main` 的 `data-path`/`data-codec` 与 `window.fluxen.send`
+- **不碰 fluxen 的帧形状**：宿主 API 只有 `mount(element, options)` 的实参与它返回的句柄
   两处；渲染器那条 socket 只解动作列表（信封已归宿主，ADR 0021 决策 6），要给框架一类自己的下行帧
   就是另一条腿，已否决（Why Not）。
 - **写文档的纪律**：代码落地同轮改 DESIGN（形状 + Why Not）与 PLAN（状态 + 实测行）；裁决要把文档里被它推翻
