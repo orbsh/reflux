@@ -258,7 +258,7 @@ def open_page(
     *,
     app: App | None = None,
     path: str = "/",
-    boot: str = "!!(window.fluxen && typeof window.fluxen.send === 'function')",
+    boot: str = '!!(document.querySelector("#main") && document.querySelector("#main").children.length)',
     settle: float = 0.5,
     timeout: float = 20.0,
 ) -> Iterator[tuple[Cdp, str]]:

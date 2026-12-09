@@ -40,6 +40,15 @@ CHANNEL = object()
 # typo in one would be a KeyError at request time rather than at import.
 APP_KEY: web.AppKey = web.AppKey("reflux", object)
 MOUNTS_KEY: web.AppKey = web.AppKey("mounts", dict)
+HEARTBEAT_KEY: web.AppKey = web.AppKey("heartbeat", float)
+
+# How often the server pings a page, in seconds, and how long it waits for the pong — one number,
+# because aiohttp's heartbeat uses one interval for both. The ping is a WebSocket control frame sent
+# by the *server*: a browser cannot send one from JS, and the answer comes from the network stack, so
+# a page whose main thread is busy still counts as alive. A peer that stops answering is closed by
+# aiohttp, its reader ends, and the device leaves the table as any disconnected device does — no
+# application-level heartbeat exists anywhere in reflux.
+CHANNEL_HEARTBEAT = 10.0
 
 
 @dataclass(frozen=True)
@@ -153,12 +162,14 @@ def _response(answered: Response) -> web.Response:
 def build_application(
     app: Any,
     mounts: dict[str, Path],
+    heartbeat: float = CHANNEL_HEARTBEAT,
 ) -> web.Application:
     """One aiohttp application for a mount table, with the app's own routes in front of it."""
 
     application = web.Application()
     application[MOUNTS_KEY] = mounts
     application[APP_KEY] = app
+    application[HEARTBEAT_KEY] = heartbeat
 
     async def prepare(request: web.Request, response: web.StreamResponse) -> None:
         # A rebuilt page must never need a hard refresh: every response revalidates.
@@ -238,7 +249,7 @@ async def _upgrade(app: Any, request: web.Request) -> web.StreamResponse:
     from .channel import WsChannel
 
 
-    ws = web.WebSocketResponse()
+    ws = web.WebSocketResponse(heartbeat=request.app[HEARTBEAT_KEY])
     await ws.prepare(request)
     await app.handle(WsChannel(ws))
     return ws
@@ -360,6 +371,7 @@ def make_server(
     app=None,
     *,
     mounts: dict[str, str | Path] | None = None,
+    heartbeat: float = CHANNEL_HEARTBEAT,
 ) -> Server:
     """Return a bound (not yet serving) server for `root`, or for a table of mounts.
 
@@ -385,5 +397,5 @@ def make_server(
         raise FileNotFoundError(
             f"the page mount {base_prefix!r} has no index.html ({table[base_prefix]})"
         )
-    application = build_application(app, table)
+    application = build_application(app, table, heartbeat)
     return Server(application, host, port)

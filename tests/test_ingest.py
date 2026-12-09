@@ -365,7 +365,7 @@ class TestTheInboundDoor(unittest.TestCase):
     """`App.handle` refuses before the registry can see the frame, and the device lives on."""
 
     def test_a_hand_written_bad_uplink_is_refused_and_the_device_survives(self) -> None:
-        app = App(heartbeat=0.05, dead_after=0.5)
+        app = App()
         seen: list[dict] = []
 
         @app.dests.register("gate.ok")

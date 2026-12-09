@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T7 gate — a device is one connection: created on open, reclaimed on close or when it goes quiet.
+"""T7 gate — a device is one connection: created on open, reclaimed when the connection ends.
 
 Two phases, because they want different clocks.
 
@@ -8,10 +8,10 @@ races: the check is that the old connection's device is gone and exactly one rem
 must not leave a string of devices behind, and that is a claim about reclamation, not about
 resuming anything — nothing crosses connections.
 
-The offline phase uses tiny intervals: a stdlib client upgrades, says hello, and then stops
-answering without closing (the half-open case — present in the socket, deaf to its pings, which no
-close event ever reports). The watchdog must judge it dead and empty the table, and that must count
-as *dead*, not as reclaimed: the two ends of a device are different facts.
+The half-open phase uses a tiny heartbeat: a stdlib client upgrades, says hello, and then stops
+reading — so it never answers a ping (present in the socket, deaf, which no close event from the
+peer would ever report). The server's own heartbeat closes it; the reader ends; the device leaves
+the table through the ordinary disconnect path. Nothing in reflux decides the deadline itself.
 
     python3 tools/gate_t7.py
 
@@ -62,9 +62,7 @@ def browser_phase() -> list[tuple[str, bool, str]]:
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             cdp.drain()
-            if cdp.eval("document.readyState") == "complete" and cdp.eval(
-                "!!(window.__reflux && window.__reflux.booted)"
-            ):
+            if cdp.eval("document.readyState") == "complete" and cdp.eval('!!(document.querySelector("#main") && document.querySelector("#main").children.length)'):
                 break
             time.sleep(0.1)
         settled = wait_for(
@@ -84,8 +82,8 @@ def browser_phase() -> list[tuple[str, bool, str]]:
 def half_open_phase() -> list[tuple[str, bool, str]]:
     # No routes and no page: this phase is about the device table, and an app that draws nothing
     # keeps it that way (an empty table of its own, so the demo's routes cannot leak in).
-    app = App(heartbeat=0.1, dead_after=0.3)
-    srv = app.make_server(0)
+    app = App()
+    srv = app.make_server(0, heartbeat=0.1)
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -95,9 +93,10 @@ def half_open_phase() -> list[tuple[str, bool, str]]:
     live_after_connect = len(app.live())  # read it now: later it is legitimately gone
 
     # From here the client reads nothing and closes nothing: it is deaf, not gone. The server's
-    # pings go out and nothing ever comes back — the only thing that can notice is a deadline.
+    # pings go out and no pong comes back, so aiohttp closes the connection and the device leaves the
+    # table the only way it ever leaves — the reader ended.
     judged = wait_for(
-        lambda: not app.live() and app.stats["dead"] >= 1 and app.stats["reclaimed"] == 0,
+        lambda: not app.live() and app.stats["reclaimed"] >= 1,
         timeout=6.0,
     )
     checks = [
@@ -107,9 +106,9 @@ def half_open_phase() -> list[tuple[str, bool, str]]:
             f"live={live_after_connect}",
         ),
         (
-            "a deaf client is judged dead and the table empties",
+            "a deaf client is closed by the server's heartbeat and the table empties",
             judged,
-            f"live={len(app.live())} dead={app.stats['dead']} reclaimed={app.stats['reclaimed']}",
+            f"live={len(app.live())} reclaimed={app.stats['reclaimed']}",
         ),
     ]
     client.sock.close()  # cleanup only: nothing was ever read from it

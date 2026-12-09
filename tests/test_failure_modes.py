@@ -113,7 +113,7 @@ class TestDuplicateIds(unittest.TestCase):
 
 class TestSlowClient(unittest.TestCase):
     def setUp(self) -> None:
-        self.app = App(heartbeat=10.0, dead_after=30.0, outbox=4)
+        self.app = App(outbox=4)
         def single(ctx, path):
             ctx.page(h.text("resync"))
 

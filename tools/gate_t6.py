@@ -150,7 +150,7 @@ def main() -> int:
         before_hellos = len(frames(app, "reflux:hello"))
         cdp.call("Page.navigate", url=base + PAGE + "deep/link")
         wait(
-            lambda: cdp.eval("!!(window.fluxen && typeof window.fluxen.send === 'function')") is True,
+            lambda: cdp.eval('!!(document.querySelector("#main") && document.querySelector("#main").children.length)') is True,
             timeout=20,
         )
         hellos = wait(lambda: frames(app, "reflux:hello")[before_hellos:])

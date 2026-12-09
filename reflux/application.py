@@ -71,7 +71,7 @@ from urllib.parse import parse_qs
 
 from . import ingest, wire
 from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
-from .channel import EVICTED, JUDGED_DEAD, WS_PATH, ChannelClosed
+from .channel import EVICTED, WS_PATH, ChannelClosed
 from .settle import maybe
 from .dests import Registry
 from .protocol import (
@@ -675,8 +675,6 @@ class App:
         self,
         root: str | Path | None = None,
         *,
-        heartbeat: float = 10.0,
-        dead_after: float = 30.0,
         handler_timeout: float = 30.0,
         outbox: int = 256,
         auth: Auth | None = None,
@@ -733,16 +731,12 @@ class App:
         self.stats = {
             "issued": 0,
             "reclaimed": 0,
-            "dead": 0,
             "shed": 0,
             "resync": 0,
             "refused": 0,  # frames the ingest boundary refused, in either direction
         }
-        self.heartbeat = heartbeat
-        self.dead_after = dead_after
         self.outbox = outbox  # frames a device may queue before the middle is shed
         self.log: list[tuple[str, Any]] = []  # every frame in and out, in order
-        self._watchdog: Any = None  # a Task inside the loop, a concurrent Future from outside
         self._loop: asyncio.AbstractEventLoop | None = None
         self.dests.builtin(f"{RESERVED_PREFIX}hello", self._on_hello)
         self.dests.builtin(f"{RESERVED_PREFIX}nav", self._on_nav)
@@ -1389,65 +1383,12 @@ class App:
             await self._close_channel(device.channel, EVICTED)
             self.stats["reclaimed"] += 1
 
-    async def watch(self) -> None:
-        """One pass over the table: ping the live devices, reclaim the ones gone quiet.
-
-        A device is judged by its channel's ``last_seen`` — every byte read from the peer counts,
-        so a client that vanished without a FIN (still connected, still deaf) falls to the same rule
-        as one that closed: tell it, shut its socket down so its reader thread can end, drop it.
-        Without that shutdown the connection thread would sit in ``read`` forever.
-        """
-        now = time.monotonic()
-        for channel, device in list(self.devices.items()):
-            if now - channel.last_seen < self.dead_after:
-                await channel.ping()
-                continue
-            # Take it out before closing it: one removal, one accounting. Otherwise the reader
-            # thread (woken by the shutdown below) could get there first and the same device
-            # would be accounted twice — as reclaimed *and* as dead.
-            if not await self._gone(device, "dead"):
-                continue
-            await channel.close(JUDGED_DEAD)
-            channel.abort()
-            self.stats["dead"] += 1
-            self.dests.log.append(f"device {device.id} judged dead ({self.dead_after}s quiet)")
-
-    def start_watchdog(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
-        """Start the task that ticks ``watch()`` — one per server, so every server reclaims.
-
-        The stop flag is re-armed here: `stop()` ends a run, and serving the same app again (a gate
-        that runs two phases against one app) starts a fresh one — otherwise the new watchdog would
-        see the old stop flag already set and exit at its first tick.
-        """
-        if self._watchdog is not None:
-            return
-        self._loop = loop or self._loop
-
-        async def tick() -> None:
-            while True:
-                await asyncio.sleep(self.heartbeat)
-                await self.watch()
-
-        if self._loop is None:
-            # No loop yet (a bare App in a unit test): the caller will start one.
-            self._watchdog = None
-            return
-        # Scheduled from whichever thread asked: the loop may be somebody else's (a server's).
-        self._watchdog = asyncio.run_coroutine_threadsafe(tick(), self._loop)
-
     def stop(self) -> None:
-        """End what this app owns: the watchdog, then a server it started.
+        """End what this app owns: the server it started.
 
         `Server.shutdown` calls back here, so the server is taken off the app first: a second
         `stop()` is a no-op rather than a loop (the gates and tests call it on the way out).
         """
-        task, self._watchdog = self._watchdog, None
-        loop = self._loop
-        if task is not None and loop is not None and not loop.is_closed():
-            try:
-                loop.call_soon_threadsafe(task.cancel)
-            except RuntimeError:  # the loop is already being torn down
-                pass
         server, self._server = self._server, None
         if server is not None:
             server.shutdown()
@@ -1509,7 +1450,12 @@ class App:
         if self.mounts.pop(path, None) is None:
             raise KeyError(f"nothing mounted at {path!r}")
 
-    def make_server(self, port: int = 0, host: str = "127.0.0.1") -> Any:
+    def make_server(
+        self,
+        port: int = 0,
+        host: str = "127.0.0.1",
+        heartbeat: float | None = None,
+    ) -> Any:
         mounts: dict[str, str | Path] = {"/": self.root}
         static = self.root / "static"
         if static.is_dir():
@@ -1519,8 +1465,13 @@ class App:
         for path, route in self.mounts.items():
             if isinstance(route, (str, Path)):
                 mounts[path.rstrip("/") + "/"] = route  # a directory mount is a prefix, with the slash
-        server = make_server(self.root, port, host, app=self, mounts=mounts)
-        self.start_watchdog(server.loop)
+        # The socket's own liveness belongs to the server that owns the socket (ADR 0002 here, ADR 0044
+        # in fluxen): the page is pinged from here, and a peer that stops answering is closed by aiohttp.
+        # `heartbeat=None` keeps the server's default.
+        told = {} if heartbeat is None else {"heartbeat": heartbeat}
+        server = make_server(self.root, port, host, app=self, mounts=mounts, **told)
+        # The app's tasks (a spawned coroutine, a host's background work) belong on the serving loop.
+        self._loop = server.loop
         return server
 
     @property

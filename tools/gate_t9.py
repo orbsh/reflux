@@ -324,18 +324,18 @@ def main() -> int:
             )
         )
 
-        # 16 — the transport clock, held open past both heartbeat windows. The renderer probes at 5 s of
-        #      silence and closes the socket to reconnect at 10 s; a pong the server sends without awaiting
-        #      its `async` channel never leaves, so an idle page used to reconnect every ten seconds. The
-        #      server counts the probes it answered, and a reconnect would have let go of the connection.
-        before_pongs = app.dests.pongs
+        # 16 — the transport clock, held open past one server heartbeat. Nothing is sent by the page: the
+        #      server pings at 10 s and the browser answers from its network stack, so an idle page keeps the
+        #      device it opened. The failure this catches is a page that reconnects on a timer of its own, or a
+        #      server that pings without ever hearing back.
+        before_devices = app.stats["issued"]
         time.sleep(12.0)
-        steady = app.dests.pongs > before_pongs and len(app.live()) >= 1  # a reload may still be letting go
+        steady = len(app.live()) >= 1 and app.stats["issued"] == before_devices
         checks.append(
             (
-                "an idle page past the heartbeat window keeps its connection",
+                "an idle page past the server's heartbeat keeps its connection",
                 bool(steady),
-                f"pongs+{app.dests.pongs - before_pongs} live={len(app.live())}",
+                f"issued+{app.stats['issued'] - before_devices} live={len(app.live())}",
             )
         )
 

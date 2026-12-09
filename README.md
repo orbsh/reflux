@@ -63,7 +63,7 @@ application's own objects, and the function that answers a click is the function
 What it costs, plainly:
 
 - one round trip per interaction — no optimistic update unless you write one, and no offline
-- the screen freezes while the connection is down: the heartbeat notices, a reconnect redraws
+- the screen freezes while the connection is down: the socket's own heartbeat notices, a reconnect redraws
 - the renderer is one wasm with a fixed vocabulary, and the interface is built from what it draws
 - each interaction is a Python call — `async` (ADR 0002) and cheap, but a slow query is still slow
 
@@ -231,7 +231,8 @@ A **device** is one connection, not one user: a browser tab is a device, a phone
 whether two of them share anything is your bookkeeping. The framework keeps the table and nothing
 else — `app.live()` (a snapshot), `app.device(id)` (one, by the id a handler was handed),
 `app.evict(id=… | where=…, reason=…)` (close them, through the door a disconnect already uses),
-plus the heartbeat that judges a peer dead after `dead_after` seconds of silence.
+plus the server-side heartbeat aiohttp runs on the socket: the page is pinged every 10 s and a peer that
+stops answering is closed, which ends its device like any other disconnect.
 
 Signing in is therefore not a framework event. Connect anonymously, draw a login loom when you need
 one (it is a downlink message like any other), register the destination it posts to, and after your

@@ -6,19 +6,16 @@ the close handshake are aiohttp's, which is why this file is short. The hand-wri
 predates it (with `accept_key` / `is_upgrade` / `upgrade`, and the byte-level tests that exercised
 it) is gone with the transport that needed it (ADR 0002).
 
-Two things this layer owns because it is the layer that knows them:
+One thing this layer owns: ``closed``, the flag every other method checks, because a write to a socket
+that already closed is the one failure that has no useful answer. Liveness is not this layer's: the
+server pings (aiohttp's `heartbeat`) and closes a peer that stops answering, so the read loop ends and
+the device leaves the table the same way any disconnected device does.
 
-- ``last_seen`` — every byte read from the peer counts as activity, and the watchdog judges a device
-  by it, so a peer that vanished without a FIN is caught.
-- ``closed`` — the flag every other method checks, because a write to a socket that already closed is
-  the one failure that has no useful answer.
-
-A channel is what `App` and `Device` ask five things of: `recv`, `send`, `ping`, `close`, `abort`.
+A channel is what `App` and `Device` ask four things of: `recv`, `send`, `close`, `abort`.
 """
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
 from aiohttp import WSMsgType
@@ -26,7 +23,6 @@ from aiohttp import WSMsgType
 WS_PATH = "/ws"
 
 # Application close codes (RFC 6455 §7.4.2 reserves 4000-4999 for these).
-JUDGED_DEAD = 4001
 EVICTED = 4002
 
 
@@ -45,20 +41,16 @@ class WsChannel:
     def __init__(self, ws: Any) -> None:
         self.ws = ws
         self.closed = False
-        self.last_seen = time.monotonic()
 
     async def recv(self) -> str | None:
         message = await self.ws.receive()
         if message.type is WSMsgType.TEXT:
-            self.last_seen = time.monotonic()
             return message.data
         if message.type is WSMsgType.BINARY:
             # The wire here is JSON text; a binary frame is still bytes we can read, and refusing it
             # would only turn a producer's mistake into a silent hang.
-            self.last_seen = time.monotonic()
             return message.data.decode("utf-8", "replace")
         if message.type in (WSMsgType.PING, WSMsgType.PONG):
-            self.last_seen = time.monotonic()
             return ""
         self.closed = True
         return None
@@ -80,10 +72,6 @@ class WsChannel:
             # transport, a response already written). The framework only ever needs one answer.
             self.closed = True
             raise ChannelClosed(str(exc)) from exc
-
-    async def ping(self) -> None:
-        if not self.closed:
-            await self.ws.ping()
 
     async def close(self, code: int = 1000) -> None:
         self.closed = True

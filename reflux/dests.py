@@ -22,7 +22,7 @@ import traceback
 from .settle import maybe
 from typing import Any, Callable, overload
 
-from .protocol import PING_DEST, PONG_DEST, RESERVED_PREFIX
+from .protocol import RESERVED_PREFIX
 
 Handler = Callable[[Any, dict], None]
 
@@ -43,7 +43,6 @@ class Registry:
         self._builtin: set[str] = set()
         self.calls = 0
         self.refused = 0
-        self.pongs = 0  # probes answered on the socket: not events, not refusals, but countable
         self.log: list[str] = []
 
     # --- registration (startup: loud, never a silent overwrite) ---------------------------
@@ -135,20 +134,6 @@ class Registry:
             self.log.append(f"malformed frame from {ctx.id}: {frame!r}")
             return False
         name = frame["dest"]
-        if name == PING_DEST:
-            # The transport's clock (ADR 0044): answered here, on the socket, and never counted as an
-            # event or a refusal — a probe is not something the app said or could say.
-            channel = getattr(device, "channel", None)
-            if channel is not None:
-                try:
-                    # `Channel.send` is async: a pong that is not awaited never leaves, the renderer's
-                    # `last_inbound` never moves, and at `dead_ms` of silence it closes the socket to
-                    # reconnect — an idle page then reconnects forever. Await it.
-                    await channel.send(json.dumps({"dest": PONG_DEST, "data": None}, separators=(",", ":")))
-                    self.pongs += 1
-                except Exception:  # a dead socket is the reader's problem, not this frame's
-                    pass
-            return True
         local = getattr(device, "landings", None) or {}
         row = local.get(name)
         if row is not None:

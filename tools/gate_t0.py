@@ -33,7 +33,7 @@ VERSIONS = WWW / "static" / "vendor" / "fluxen" / "versions.json"
 PAGE = "/"
 STATIC = "/static/"
 
-BOOT = "!!(window.fluxen && document.querySelector('#main').children.length)"
+BOOT = '!!(document.querySelector("#main") && document.querySelector("#main").children.length)'
 
 
 def manifest() -> dict:

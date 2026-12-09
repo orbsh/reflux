@@ -28,7 +28,7 @@ class TestStatus(unittest.TestCase):
         self.assertIn("/ws", self.body["mounts"])
         self.assertEqual(
             sorted(self.body["stats"]),
-            ["dead", "issued", "reclaimed", "refused", "resync", "shed"],
+            ["issued", "reclaimed", "refused", "resync", "shed"],
         )
         self.assertIsInstance(self.body["devices"], int)
         # Slots are declared where they are used, so the listing only shows ones a page has touched —
