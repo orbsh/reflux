@@ -83,7 +83,7 @@
 - [x] 控件跟到上游：长度是 `kind="number"` 的输入框、`sketch` 是 `kind="bool"` 的勾选框、线型是折起来的 `picker`（`expand`，ADR 0049）；字体栈是文本框（校验只收单个值）；颜色是 `color` 字段（一块方片 + 可复制的 `oklch()` 字面量，悬浮展开 L/C/H 三根滑块），六个颜色令牌共用它（fluxen ADR 0052）— 2026-11-25/26
 - [x] 令牌面按 core 的 `@layer options` 重排（2026-11-27，fluxen ADR 0055）：表就是那一层的十三个叶子——调色板六个、形式四个（两个圆角、边框宽、线型）、字三个（焦点环宽、字号、字体栈）；`fg`/`bg`/`surface`/`wash`/`ring`/`border-color`/`ink`/`gloss`/`shadow-color`/`shadow-ink` 进 `DERIVED`；`reflux.js`、`TOKENS` 与两棵树同步；`gate_settings` 的第二个颜色从 `bg` 换成 `secondary`，新增"字"一条
 - [x] 门：`gate_settings` 14/14（十四个控件；真 Chromium：首帧带已存选项、`TOKENS` 落成 `:root` 属性、一次编辑只动一个成员、`round` 10→18、越界回落缺省、折起的词表选中即收起、`--border` 跟着拼它的三样、字号与字体栈到达 `:root`、`sketch` 镜像给渲染器、手绘模式下浮层是描出来的、上行合并、刷新仍是存下的值）；`tests/test_settings.py` 29 例
-- [ ] 值的手势还剩上游一半：`picker` 的滑块与开关尚未画出（fluxen ADR 0050 的「还没做」）。本仓这一侧已经跟到位——`kind` 用上了、服务端也认数字与布尔两种形状；上游画出来之后，本页若出现数字/布尔选项再换控件
+- [x] 值的手势上下两半都到了（2026-12-08）：fluxen 画出了 `picker` 的滑块（`kind: {type: number, min, max, step?}` → 原生 range + 读数）与开关（`kind: bool` → 复选框，翻转即出口）；本仓这一侧早已跟上——`kind` 用上了、服务端认数字与布尔两种形状。因此「本页若出现数字/布尔选项再换控件」这条不再需要改控件：`settings` 页的两个数值（`round` 与 `--border` 宽）走的是 `input number`，改不改是页面自己的选择，不是缺口
 
 ## 服务端搬到 asyncio（ADR 0002，2026-11-25，已落地）
 
