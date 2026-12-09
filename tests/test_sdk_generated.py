@@ -32,8 +32,8 @@ from reflux import sdk
 from reflux.slots import Slot
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCHEMA = json.loads((ROOT / "schema" / "accrete.schema.json").read_text())
-PROFILE = json.loads((ROOT / "profile" / "profile.json").read_text())
+SCHEMA = json.loads((ROOT / "schema" / "accrete.schema.json").read_text(encoding="utf-8"))
+PROFILE = json.loads((ROOT / "profile" / "profile.json").read_text(encoding="utf-8"))
 ARMS = [(a["properties"]["type"]["const"], a["$ref"].rsplit("/", 1)[1]) for a in SCHEMA["oneOf"]]
 DEFS = SCHEMA["$defs"]
 
