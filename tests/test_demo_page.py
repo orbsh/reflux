@@ -122,7 +122,15 @@ class PageShape(DemoCase):
 
     def test_the_control_is_the_one_region_that_is_fixed(self):
         page = self.page()
-        floating = [node for node in walk(page) if (node.get("attrs") or {}).get("style", {}).get("position") == "fixed"]
+        # `style` is an object on a `frame` (its inline style surface) but a plain CSS string on an
+        # `addon`, whose attrs bag is applied verbatim (fluxen ADR 0059) — so only the object form can
+        # be asked about `position`, and the graph module's own style is not this test's business.
+        floating = [
+            node
+            for node in walk(page)
+            if isinstance((node.get("attrs") or {}).get("style"), dict)
+            and node["attrs"]["style"].get("position") == "fixed"
+        ]
         self.assertEqual(len(floating), 1)
         self.assertEqual(floating[0]["attrs"]["style"]["right"], "24px")
 

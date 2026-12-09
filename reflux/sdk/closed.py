@@ -55,6 +55,17 @@ def _wire_keys(model: Any) -> frozenset[str]:
     return frozenset(field.alias or name for name, field in model.model_fields.items())
 
 
+def _open_bag(model: Any) -> bool:
+    """True for a model that declares no field and lets anything in (`extra="allow"`).
+
+    That is how a free-form attribute bag arrives from the schema (`AddonAttrs`, fluxen ADR 0059):
+    the host applies whatever it is given and the core interprets no key, so there is no vocabulary
+    here to close — the only remaining check is that `attrs` is an object at all.
+    """
+    return bool(model is not None and not model.model_fields
+                and model.model_config.get("extra") == "allow")
+
+
 def _attrs_model(annotation: Any) -> Any:
     """The model class inside `X | None` (an `attrs` annotation), or None."""
     for part in get_args(annotation):
@@ -69,18 +80,23 @@ def node_keys() -> dict[str, frozenset[str]]:
 
 
 @lru_cache(maxsize=1)
-def attrs_keys() -> dict[str, frozenset[str]]:
+def attrs_keys() -> dict[str, frozenset[str] | None]:
     """Per node type: the attributes it may carry, minus the profile's hidden ones.
+
+    `None` is a free-form bag — nothing to close (see `_open_bag`).
 
     `class` is the one exception, and only where the profile declares variants for the type: there
     it is the token lane's carrier (`variant=` → one of these strings), so the key is allowed and
     `problem` then checks every member against `token_values`.
     """
     hidden = hidden_attrs()
-    out: dict[str, frozenset[str]] = {}
+    out: dict[str, frozenset[str] | None] = {}
     for tag, cls in arms().items():
         field = cls.model_fields.get("attrs")
         model = _attrs_model(field.annotation) if field is not None else None
+        if _open_bag(model):
+            out[tag] = None
+            continue
         keys = _wire_keys(model) if model is not None else frozenset()
         allowed = keys - hidden
         if token_values(tag):
@@ -142,16 +158,19 @@ def problem(node: Any, where: str = "node") -> str | None:
     if attrs is not None:
         if not isinstance(attrs, dict):
             return f"{where}: attrs is {type(attrs).__name__}, not an object"
-        extra = set(attrs) - attrs_keys()[tag]
-        if extra:
-            return f"{where}: {_names(extra)} is not an attribute of {tag!r}"
-        classy = attrs.get("class")
-        if classy is not None:
-            if not isinstance(classy, list) or not all(isinstance(c, str) for c in classy):
-                return f"{where}: class must be a list of token names"
-            stray = [c for c in classy if c not in token_values(tag)]
-            if stray:
-                return f"{where}: {_names(stray)} is not a token of {tag!r}"
+        # `None` is a free-form bag: its members are the module's business, not the vocab's.
+        keyed = attrs_keys()[tag]
+        if keyed is not None:
+            extra = set(attrs) - keyed
+            if extra:
+                return f"{where}: {_names(extra)} is not an attribute of {tag!r}"
+            classy = attrs.get("class")
+            if classy is not None:
+                if not isinstance(classy, list) or not all(isinstance(c, str) for c in classy):
+                    return f"{where}: class must be a list of token names"
+                stray = [c for c in classy if c not in token_values(tag)]
+                if stray:
+                    return f"{where}: {_names(stray)} is not a token of {tag!r}"
 
     # A value's shape follows its direction (ADR 0039): a read is a `Source`, a write a `Sink`, and
     # a key from the other direction is a frame the server would refuse.

@@ -273,40 +273,6 @@ pub fn payload(value: Option<Value>) -> Value {
     Value::Object(node)
 }
 
-/// Build a `forcegraph` node (the wire type `forcegraph`).
-pub fn forcegraph(value: Option<&str>, height: Option<&str>, selector: Option<&str>, width: Option<&str>, source: Option<Source>, style: Option<Value>, theme: Option<Source>, id: Option<&str>) -> Value {
-    let mut attrs = Map::new();
-    if let Some(v) = height {
-        put(&mut attrs, "height", s(v));
-    }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
-    }
-    if let Some(v) = width {
-        put(&mut attrs, "width", s(v));
-    }
-    let source = read(source, value);
-    let theme = emit_read(theme);
-    let mut node = Map::new();
-    if !attrs.is_empty() {
-        put(&mut node, "attrs", Value::Object(attrs));
-    }
-    if let Some(v) = id {
-        put(&mut node, "id", s(v));
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
-    }
-    if let Some(v) = style {
-        put(&mut node, "style", v.clone());
-    }
-    if let Some(v) = theme {
-        put(&mut node, "theme", v.clone());
-    }
-    put(&mut node, "type", s("forcegraph"));
-    Value::Object(node)
-}
-
 /// Build a `panel` node (the wire type `panel`).
 pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>, place: Option<Value>, replace_header: Option<bool>, selector: Option<&str>, state: Option<Value>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();

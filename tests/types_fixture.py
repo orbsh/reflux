@@ -70,20 +70,9 @@ NODES: dict[str, dict] = {
     # The data envelope an `addon` reads (ADR 0059): no DOM, no id — the module, not the renderer,
     # gives it meaning.
     "payload": {"type": "payload", "value": {"series": [1, 2, 3]}},
-    # The native graph (ADR 0018/0029): its renderer is in the wasm, so there is no module host, no
-    # role class and no DOM id — the gate proves it by the canvas it mounts (nothing else in this
-    # tree can make one). Payload is the snapshot `{nodes, links}`; the node needs a real box or the
-    # drawing buffer is 0x0.
-    "forcegraph": {
-        "type": "forcegraph",
-        "attrs": {"height": "260px"},
-        "source": {
-            "default": {
-                "nodes": [{"id": "a", "name": "a"}, {"id": "b", "name": "b"}],
-                "links": [{"source": "a", "target": "b"}],
-            }
-        },
-    },
+    # No graph entry: since fluxen ADR 0061 the graph is an addon module — a page writes `addon` with
+    # the module's url, its snapshot as `data` and the style knobs as `options`. It is not a type, so
+    # there is nothing here to name, and `addon` already stays off the live gate (ASSET_BACKED).
     # One node, two axes (ADR 0030): `place` says where it sits, `state` says who decides. The old
     # `fold` is `inline` + a header child (`replace_header`), `popup` is `anchor`, and `layer` /
     # `float` / `portal` are `viewport` at an edge.

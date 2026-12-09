@@ -77,17 +77,6 @@
       "item": false,
       "channels": {}
     },
-    "forcegraph": {
-      "expose": true,
-      "positional": "value",
-      "children": false,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
-    },
     "panel": {
       "expose": true,
       "positional": "children",

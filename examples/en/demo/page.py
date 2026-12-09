@@ -80,6 +80,9 @@ CHART_URL = "/assets/g2chart/index.js"
 VIEWER_URL = "/assets/3dbrowser/index.js"
 SPLAT_URL = "/assets/splatviewer/index.js"
 EDITOR_URL = "/assets/editor/index.js"
+# The graph is a module too since fluxen ADR 0061: the renderer still lives in wasm, but a page
+# reaches it the way it reaches every other module — `url`, with its style knobs in `options`.
+GRAPH_URL = "/assets/forcegraph/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
@@ -259,11 +262,11 @@ def page(ctx: Context, match: Match) -> None:
     return (
         h.frame(
             h.frame(  # the left column: one region, one slot
-                h.forcegraph(
-                    source=s / "graph",
-                    width="100%",
-                    height="100%",
-                    style={"fit_padding_px": 56},
+                h.addon(
+                    data=s / "graph",
+                    url=GRAPH_URL,
+                    attrs={"style": "width: 100%; height: 100%"},
+                    options={"fit_padding_px": 56},
                     id="graph",
                 ),
                 grid={"grid-template-rows": "1fr"},

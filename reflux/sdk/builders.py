@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "color", "entry", "forcegraph", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
+__all__ = ["addon", "button", "color", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
 
 def frame(
     *children: Accrete,
@@ -56,24 +56,6 @@ def payload(
     """Build a `payload` node (the wire type `payload`)."""
     attrs = None
     return parse(drop_none(type='payload', attrs=attrs, id=id, value=value), Payload)
-
-
-def forcegraph(
-    value: Any = None,
-    *,
-    height: str | None = None,
-    selector: str | None = None,
-    width: str | None = None,
-    source: Any = None,
-    style: ForceGraphStyle | dict[str, Any] | None = None,
-    theme: Any = None,
-    id: str | None = None,
-) -> ForceGraph:
-    """Build a `forcegraph` node (the wire type `forcegraph`)."""
-    attrs = drop_none(height=height, selector=selector, width=width)
-    source = as_source(source, default=value)
-    theme = as_source(theme)
-    return parse(drop_none(type='forcegraph', attrs=attrs, source=source, theme=theme, id=id, style=style), ForceGraph)
 
 
 def panel(

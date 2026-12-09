@@ -194,6 +194,28 @@ class TestTheNode(unittest.TestCase):
             "class must be a list of token names",
         )
 
+    def test_a_free_form_bag_takes_keys_no_one_declared(self) -> None:
+        # `addon`'s attrs is a bag (fluxen ADR 0059): the host applies each member to the placeholder
+        # and the core interprets none, so the boundary closes the node's FIELDS but not the bag's
+        # members. A frame's attrs stay closed — the two are not the same rule.
+        ingest.check_frame(
+            frame(
+                hand(
+                    "create",
+                    {
+                        "type": "addon",
+                        "url": "/module.js",
+                        "attrs": {"style": "height: 200px", "data-mode": "x"},
+                    },
+                )
+            )
+        )
+        refused(
+            self,
+            frame(hand("create", {"type": "frame", "attrs": {"data-mode": "x"}})),
+            "'data-mode' is not an attribute of 'frame'",
+        )
+
     def test_value_domains_are_pydantics(self) -> None:
         refused(self, frame(hand("create", {"type": "input", "id": 7})), "frame[0] (create).data")
         refused(self, frame(hand("create", {"type": "input", "kind": "nope"})), "frame[0] (create).data")

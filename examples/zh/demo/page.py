@@ -74,6 +74,9 @@ CHART_URL = "/assets/g2chart/index.js"
 VIEWER_URL = "/assets/3dbrowser/index.js"
 SPLAT_URL = "/assets/splatviewer/index.js"
 EDITOR_URL = "/assets/editor/index.js"
+# 图自 fluxen ADR 0061 起也是一个模块：渲染器仍在 wasm 里，但页面够到它的方式与别的模块相同——
+# 给 `url`，把它的样式旋钮放进 `options`。
+GRAPH_URL = "/assets/forcegraph/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
@@ -252,11 +255,11 @@ def page(ctx: Context, match: Match) -> None:
     return (
         h.frame(
             h.frame(  # 左列：一个区，一个槽
-                h.forcegraph(
-                    source=s / "graph",
-                    width="100%",
-                    height="100%",
-                    style={"fit_padding_px": 56},
+                h.addon(
+                    data=s / "graph",
+                    url=GRAPH_URL,
+                    attrs={"style": "width: 100%; height: 100%"},
+                    options={"fit_padding_px": 56},
                     id="graph",
                 ),
                 grid={"grid-template-rows": "1fr"},

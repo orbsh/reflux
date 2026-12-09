@@ -386,185 +386,6 @@
       ],
       "type": "object"
     },
-    "ForceGraph": {
-      "description": "A 3D force-directed relationship graph (ADR 0018). A native component, not a canvas module: the renderer and the layout\nboth live in wasm (the `forcegraph` crate), so there is no `url`, no JS asset, no\nmount/update/resize/unmount contract — all that can be written is `attrs`, the renderer knobs `style`\nand the data area `bind[\"value\"]`.\n\nData area payload = `forcegraph::Snapshot`: `{nodes, links, focus?}`, diffed by id\n(re-sending the whole snapshot is idempotent). `focus` is a view instruction\n`{ids, seq?, padding_px?, duration_ms?}` — changing `seq` lets the same target fly again,\nwhile a repeat write that leaves `seq` alone does not touch the camera.\n\n**This is a standalone component, not a kind of canvas** (ADR 0029): rendering, layout, camera and picking are all in\nthe same wasm, so it has its own node type and its own `style` vocabulary (typed, so it can be checked by schema\nand by patch), and does not take that url + options dynamic bag. The graph data is this interface's main reading surface,\nand customisation grows by \"adding one more dimension\": the payload is a snapshot, adding fields does not swap the node type — grouping displays like\n`node_cluster` / `edge_cluster` will appear as new fields of `Snapshot` and new knobs of `style`,\nrather than becoming another component or swapping the renderer.",
-      "properties": {
-        "attrs": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SizeAttr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "style": {
-          "$ref": "#/$defs/ForceGraphStyle",
-          "description": "Renderer knobs, all with defaults; when default they stay off the wire."
-        },
-        "theme": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Second value: the theme channel (`true`/`\"dark\"`)."
-        }
-      },
-      "type": "object"
-    },
-    "ForceGraphStyle": {
-      "properties": {
-        "auto_fit": {
-          "default": true,
-          "description": "After the first batch of data, fit the view to the whole graph; later appends neither re-layout nor fly the camera.",
-          "type": "boolean"
-        },
-        "background": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "charge": {
-          "default": -30.0,
-          "description": "Repulsion; a negative value = pushing each other apart.",
-          "format": "float",
-          "type": "number"
-        },
-        "fit_padding_px": {
-          "default": 40.0,
-          "format": "float",
-          "type": "number"
-        },
-        "glow_alpha": {
-          "default": 0.44999998807907104,
-          "description": "Marker strength for highlighted nodes: peak opacity of the halo core and of each ripple ring.",
-          "format": "float",
-          "type": "number"
-        },
-        "highlight_reach": {
-          "default": true,
-          "description": "Highlight the reachable path (`reach_hops` edges out from the selected/focused node) instead of dimming the rest.",
-          "type": "boolean"
-        },
-        "label_max_nodes": {
-          "default": 150,
-          "description": "Above this node count draw only, no labels (the label layer is DOM projected per frame, so at volume it is noise).",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "label_px": {
-          "default": 12.0,
-          "format": "float",
-          "type": "number"
-        },
-        "labels": {
-          "default": true,
-          "description": "An always-on name label layer.",
-          "type": "boolean"
-        },
-        "link_distance": {
-          "default": 30.0,
-          "format": "float",
-          "type": "number"
-        },
-        "link_opacity": {
-          "default": 0.800000011920929,
-          "format": "float",
-          "type": "number"
-        },
-        "link_shape": {
-          "$ref": "#/$defs/LinkShape",
-          "default": "straight",
-          "description": "Edge direction: `straight` connects directly; `axes` takes the nearest of the six coordinate orientations;\n`tetra` takes the nearest of the regular tetrahedron's four vertex directions."
-        },
-        "link_strength": {
-          "format": "float",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "link_width_px": {
-          "default": 2.5,
-          "format": "float",
-          "type": "number"
-        },
-        "node_size_px": {
-          "default": 0.0,
-          "description": "Node base radius (screen pixels).\nNode radius (screen pixels); 0 = derived from `node_size_ratio`.",
-          "format": "float",
-          "type": "number"
-        },
-        "node_size_ratio": {
-          "default": 2.0,
-          "description": "Multiple of the link width for the node sphere diameter (default 2).",
-          "format": "float",
-          "type": "number"
-        },
-        "node_size_step_px": {
-          "default": 0.6000000238418579,
-          "description": "Radius added per weight tier (screen pixels); the tier count is `node_tiers`.",
-          "format": "float",
-          "type": "number"
-        },
-        "node_tiers": {
-          "default": 3,
-          "format": "uint8",
-          "maximum": 255,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "palette": {
-          "default": [],
-          "description": "Node colours, taken in rotation by `kind`; empty = the built-in Morandi scheme for `theme`.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "reach_hops": {
-          "default": 1,
-          "description": "The number of reachable hops.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "theme": {
-          "$ref": "#/$defs/Theme",
-          "default": "dark",
-          "description": "Ground: light / dark. Swaps only palette and panel background, not the layout."
-        },
-        "velocity_decay": {
-          "default": 0.4000000059604645,
-          "format": "float",
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
     "Frame": {
       "properties": {
         "attrs": {
@@ -862,27 +683,6 @@
         "submit"
       ],
       "type": "string"
-    },
-    "LinkShape": {
-      "description": "The graph renderer's knobs. Same semantics as the addon's `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer's vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are \"interfaces on a node\": a link leaves from one orientation and enters\nthe other end's orientation, joined in between by a cubic curve.",
-      "oneOf": [
-        {
-          "enum": [
-            "straight"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "axes",
-          "description": "Cartesian coordinates: the six directions ±x ±y ±z.",
-          "type": "string"
-        },
-        {
-          "const": "tetra",
-          "description": "Regular tetrahedron: the directions from the four vertices to the centre.",
-          "type": "string"
-        }
-      ]
     },
     "Loom": {
       "description": "A loom packs a group of fields into one object and sends it (ADR 0032).\nIt owns the exit for its fields (`sink`), when they leave (`attrs.submit`), what they become\nafterwards (`attrs.reset`) and how many times they may (`attrs.sends`) — the field itself owns\nnothing but its value. `id` marks this submission (the instance), not the fields: fields are\nnamed by their own `tag`.",
@@ -1404,6 +1204,29 @@
             "type"
           ],
           "type": "object"
+        },
+        {
+          "description": "A switch that says which of its two values is which. The array IS the pairing — index 0 is\n`false`, index 1 is `true` — so a page cannot name one word and leave the other out. A bare\n`bool` remains legal and means an unlabelled switch: the asymmetry the kinds rest on is\n\"a bare word declares nothing, a map declares something\", and labels are something.",
+          "properties": {
+            "labels": {
+              "description": "`[off, on]` — the two words the switch shows, in the order it reads them.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": {
+              "const": "bool",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "labels"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1674,22 +1497,6 @@
       },
       "type": "object"
     },
-    "Theme": {
-      "description": "The ground colour the graph sits on. The two palettes differ only in lightness: Morandi colours are low-chroma, so a palette with\nenough contrast on a light ground will smear into a blur on a dark one, and vice versa.",
-      "oneOf": [
-        {
-          "enum": [
-            "light"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "dark",
-          "description": "Default: nodes are orbs of light and edges are rays — light only works on a dark ground.",
-          "type": "string"
-        }
-      ]
-    },
     "Throttle": {
       "additionalProperties": false,
       "description": "`{throttle: ms}` — the first change goes at once and the rest coalesce to at most one per window,\nthe window's last value landing at its end. The right shape for a live preview that must keep\nmoving while the reader types, without a frame per letter.",
@@ -1899,19 +1706,6 @@
       "properties": {
         "type": {
           "const": "payload",
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
-    },
-    {
-      "$ref": "#/$defs/ForceGraph",
-      "properties": {
-        "type": {
-          "const": "forcegraph",
           "type": "string"
         }
       },

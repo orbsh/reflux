@@ -11,8 +11,8 @@ How "each type drew" is measured: most components put a **role class** on their 
 behaviour instead — an `inline` panel is a fold: it starts collapsed and its body appears on a
 click — and `button` is asserted where it renders, inside its `loom`.
 
-The asset-backed type stays out on purpose (`canvas` mounts an ES module): its capability is a
-deployment artifact, not vocabulary. A stub module would prove the stub.
+The asset-backed types stay out on purpose (`addon` mounts an ES module, and since ADR 0061 the graph
+is one): their capability is a deployment artifact, not vocabulary. A stub module would prove the stub.
 
     python3 tools/gate_t3.py
 """
@@ -41,7 +41,6 @@ PANEL = "t3-panel"  # the fixture's id: an inline panel is only observable by cl
 # `frame`: cargo is an attribute of the box, not a type of its own.
 ROLE: dict[str, str] = {
     "frame": ".frame",
-    "forcegraph": ".fg-host",
     "loom": ".case",
     "svg": "svg",
     "path": "path",
@@ -72,10 +71,6 @@ PROBE = """(() => {
     head: all('.tiles-hcell').map((c) => c.innerText.trim()),
     rows: all('.tiles-row').length,
     buttons: all('.button').length,
-    graph: (() => {
-      const c = q('canvas');
-      return c ? {w: c.width, h: c.height} : null;
-    })(),
     style: (() => {
       const cs = (sel, prop) => { const el = q(sel); return el ? getComputedStyle(el)[prop] : null; };
       return {
@@ -200,18 +195,6 @@ def main() -> int:
         )
         checks.append(("an entry draws its named fields", "entry-field" in body, f"entry={'entry-field' in body}"))
         checks.append(("a leaf paints its bound value", "text" in body, f"text={'text' in body}"))
-        # The graph is the one exposed type with no DOM id: its renderer is in the wasm, so the proof
-        # is the canvas it mounts — nothing else in this tree can make one — plus a drawing buffer
-        # that is not 0x0.
-        graph = seen.get("graph") or {}
-        checks.append(
-            (
-                "the native graph mounts a canvas with a real drawing buffer",
-                bool(graph) and graph.get("w", 0) > 0 and graph.get("h", 0) > 0,
-                f"canvas={graph}",
-            )
-        )
-
         checks.append(("image carries its src", seen.get("src") == "/static/logo.svg", f"src={seen.get('src')!r}"))
         checks.append(("path draws its d", seen.get("d") == "M0 0 L1 1", f"d={seen.get('d')!r}"))
         checks.append(

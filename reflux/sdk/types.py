@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "ColorAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkShape1", "LinkShape", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Theme1", "Theme", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "ForceGraphStyle", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Color", "ForceGraph", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "ColorAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Color", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
 
 
 
@@ -141,17 +141,6 @@ class InputKind(Enum):
     submit = 'submit'
 
 
-class LinkShape1(Enum):
-    straight = 'straight'
-
-
-class LinkShape(RootModel[LinkShape1 | Literal['axes'] | Literal['tetra']]):
-    root: LinkShape1 | Literal['axes'] | Literal['tetra'] = Field(
-        ...,
-        description='The graph renderer\'s knobs. Same semantics as the addon\'s `options`: mount-time config, changing it takes\na remount (not on the update leg). The only difference is that this is our own renderer\'s vocabulary, so it can be\ntyped and checked by schema and by patch.\nThe direction of an edge. Both orientations are "interfaces on a node": a link leaves from one orientation and enters\nthe other end\'s orientation, joined in between by a cubic curve.',
-    )
-
-
 class PanelPlace(Enum):
     inline = 'inline'
     anchor = 'anchor'
@@ -202,8 +191,18 @@ class PickerStated2(BaseModel):
     type: Literal['text']
 
 
-class PickerStated(RootModel[PickerStated1 | PickerStated2]):
-    root: PickerStated1 | PickerStated2 = Field(
+class PickerStated3(BaseModel):
+    labels: list[str] = Field(
+        ...,
+        description='`[off, on]` — the two words the switch shows, in the order it reads them.',
+        max_length=2,
+        min_length=2,
+    )
+    type: Literal['bool']
+
+
+class PickerStated(RootModel[PickerStated1 | PickerStated2 | PickerStated3]):
+    root: PickerStated1 | PickerStated2 | PickerStated3 = Field(
         ..., description='The picker kinds that declare their domain.'
     )
 
@@ -292,17 +291,6 @@ class TextAttr(BaseModel):
     selector: str | None = None
 
 
-class Theme1(Enum):
-    light = 'light'
-
-
-class Theme(RootModel[Theme1 | Literal['dark']]):
-    root: Theme1 | Literal['dark'] = Field(
-        ...,
-        description='The ground colour the graph sits on. The two palettes differ only in lightness: Morandi colours are low-chroma, so a palette with\nenough contrast on a light ground will smear into a blur on a dark one, and vice versa.',
-    )
-
-
 class Throttle(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -373,67 +361,6 @@ class Emit(RootModel[Debounce | Throttle]):
         ...,
         description='How a field\'s change reaches the loom (ADR 0032 §8). The keystroke updates the field\'s own copy at\nonce — what this decides is when the *loom* hears about it, which is what `submit: [change]` turns\ninto frames. Closed, and one arm at a time: debounce and throttle answer different questions (wait\nfor quiet, or keep a cadence), and a frame asking for both is asking for a shape nobody wants.\n\nAbsent means `{debounce: 250}`: typing stays instant (the display is the field\'s own signal), while\na per-keystroke `[change]` submit becomes one frame per pause instead of one frame per letter —\nwithout it a `sends: 1` loom spends its only send on the first character. `{debounce: 0}` is the\nway back to "every keystroke, at once".',
     )
-
-
-class ForceGraphStyle(BaseModel):
-    auto_fit: bool | None = Field(
-        True,
-        description='After the first batch of data, fit the view to the whole graph; later appends neither re-layout nor fly the camera.',
-    )
-    background: str | None = None
-    charge: float | None = Field(
-        -30.0, description='Repulsion; a negative value = pushing each other apart.'
-    )
-    fit_padding_px: float | None = 40.0
-    glow_alpha: float | None = Field(
-        0.44999998807907104,
-        description='Marker strength for highlighted nodes: peak opacity of the halo core and of each ripple ring.',
-    )
-    highlight_reach: bool | None = Field(
-        True,
-        description='Highlight the reachable path (`reach_hops` edges out from the selected/focused node) instead of dimming the rest.',
-    )
-    label_max_nodes: conint(ge=0) | None = Field(
-        150,
-        description='Above this node count draw only, no labels (the label layer is DOM projected per frame, so at volume it is noise).',
-    )
-    label_px: float | None = 12.0
-    labels: bool | None = Field(True, description='An always-on name label layer.')
-    link_distance: float | None = 30.0
-    link_opacity: float | None = 0.800000011920929
-    link_shape: LinkShape | None = Field(
-        'straight',
-        description="Edge direction: `straight` connects directly; `axes` takes the nearest of the six coordinate orientations;\n`tetra` takes the nearest of the regular tetrahedron's four vertex directions.",
-        validate_default=True,
-    )
-    link_strength: float | None = None
-    link_width_px: float | None = 2.5
-    node_size_px: float | None = Field(
-        0.0,
-        description='Node base radius (screen pixels).\nNode radius (screen pixels); 0 = derived from `node_size_ratio`.',
-    )
-    node_size_ratio: float | None = Field(
-        2.0,
-        description='Multiple of the link width for the node sphere diameter (default 2).',
-    )
-    node_size_step_px: float | None = Field(
-        0.6000000238418579,
-        description='Radius added per weight tier (screen pixels); the tier count is `node_tiers`.',
-    )
-    node_tiers: conint(ge=0, le=255) | None = 3
-    palette: list[str] | None = Field(
-        [],
-        description='Node colours, taken in rotation by `kind`; empty = the built-in Morandi scheme for `theme`.',
-    )
-    reach_hops: conint(ge=0) | None = Field(
-        1, description='The number of reachable hops.'
-    )
-    theme: Theme | None = Field(
-        'dark',
-        description='Ground: light / dark. Swaps only palette and panel background, not the layout.',
-        validate_default=True,
-    )
-    velocity_decay: float | None = 0.4000000059604645
 
 
 class Image(BaseModel):
@@ -588,20 +515,6 @@ class Color(BaseModel):
     type: Literal['color'] = 'color'
 
 
-class ForceGraph(BaseModel):
-    attrs: SizeAttr | None = None
-    id: str | None = None
-    source: Source | None = None
-    style: ForceGraphStyle | None = Field(
-        None,
-        description='Renderer knobs, all with defaults; when default they stay off the wire.',
-    )
-    theme: Source | None = Field(
-        None, description='Second value: the theme channel (`true`/`"dark"`).'
-    )
-    type: Literal['forcegraph'] = 'forcegraph'
-
-
 class Entry(BaseModel):
     attrs: ClassAttr | None = None
     children: list[Accrete] | None = Field(
@@ -687,7 +600,7 @@ class Tiles(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | ForceGraph | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Color | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Color | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -706,6 +619,7 @@ Payload.model_rebuild()
 PickerAttr.model_rebuild()
 PickerStated1.model_rebuild()
 PickerStated2.model_rebuild()
+PickerStated3.model_rebuild()
 Sink.model_rebuild()
 SizeAttr.model_rebuild()
 Source.model_rebuild()
@@ -717,7 +631,6 @@ Throttle.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
 Button.model_rebuild()
-ForceGraphStyle.model_rebuild()
 Image.model_rebuild()
 Input.model_rebuild()
 LoomAttr.model_rebuild()
@@ -726,7 +639,6 @@ Path.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
 Color.model_rebuild()
-ForceGraph.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()
 Loom.model_rebuild()
