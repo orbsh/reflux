@@ -45,6 +45,7 @@
   同一 rev 两次构建不是逐字节可复现：js 相同（sha `fdc85bbe…`），wasm 差 8 KB（2,858,761 vs 2,867,046 B）。发布件为准——本地已换成发布件，十道门在它上面全绿
 - [x] 渲染器钉到 `42f28d4`（2026-11-26）：颜色字段、`picker` 的折起、字段的 `kind` 都在这一版里；本地 vendor 树与 `versions.json` 的四个文件逐个比过 sha256 与大小，逐字节一致
 - [x] 渲染器换成 release 构建、跟到 fluxen `7327ad0`（v0.3.8，2026-12-02，**已发布**）：此前本地装的是 dev-profile 的脏构建（wasm 12.7 MB，`versions.json` 记的 `e9515ea-dirty` 在 fluxen 历史里根本不存在）。现在 `tools/vendor.py fetch --tag v0.3.8` 取的是 GitHub release 的产物（wasm 3.25 MB），`versions.json` 的 rev 是 tag 的 commit，`tests/test_page.py` 13/13 绿。CI 的 trunk 0.21.14 与本地 trunk 不是同一版，产物名/哈希与本地构建不同——以发布件为准，本地已换成发布件。这一版含 M8 的「已用尽」外观（`[aria-disabled]` → `pointer-events: none` + 半透明）— 2026-12-02
+- [x] 渲染器跟到 fluxen `14ae3c1`（v0.3.9，2026-12-09，**已发布**）：sketch 边框画在 padding box（ADR 0038 §4），type scale 的 `--size-*` 已进 `DERIVED`；`tools/vendor.py fetch --tag v0.3.9` 装的是发布件，`versions.json` 逐文件 sha256 与盘上一致；466 tests + 251 subtests、T0 gate 7/7 绿 — 2026-12-09
 - [x] CLI 退场：`reflux routes`／`reflux dests` 随 `hooks` 改成属性一起删除（`efe8627`），应用的声明改由 `@app.hooks.inspect("/v1/inspect")` 以 JSON 伺服；`tests/test_cli_events.py` 随之改名成 `test_cli_dests.py` 并只测表本身 — 2026-11-25
 - [x] 地址带查询串、内置 `connect`/`disconnect`、后端可加的 location 事件、`routes` 槽 — 2026-11-03
 - [x] 一个连接是一台设备，而通道是一条路由 — 2026-11-03
