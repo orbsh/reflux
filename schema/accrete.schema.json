@@ -1112,6 +1112,13 @@
                 "null"
               ]
             },
+            "tint": {
+              "description": "The colour of the control and of the run it lights — ONE colour for both, because the chip\nand the rungs are the same control saying the same thing: chip = the value, rungs = the\nscale it is read on. A CSS colour (`var(--warn)`, `#cc241d`, `oklch(...)`); absent, the\npage's accent. A mark with no value on it stays muted either way: the colour is the state,\nso a control nobody has touched must not glow.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "type": {
               "const": "number",
               "type": "string"

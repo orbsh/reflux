@@ -178,6 +178,10 @@ class PickerStated1(BaseModel):
     max: float
     min: float
     step: float | None = None
+    tint: str | None = Field(
+        None,
+        description="The colour of the control and of the run it lights — ONE colour for both, because the chip\nand the rungs are the same control saying the same thing: chip = the value, rungs = the\nscale it is read on. A CSS colour (`var(--warn)`, `#cc241d`, `oklch(...)`); absent, the\npage's accent. A mark with no value on it stays muted either way: the colour is the state,\nso a control nobody has touched must not glow.",
+    )
     type: Literal['number']
     unit: str | None = None
 

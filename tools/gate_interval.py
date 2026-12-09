@@ -42,6 +42,10 @@ STAR = (
     'd="M12 2l3 7h7l-5.6 4.3 2.1 6.7L12 16.6 5.5 20l2.1-6.7L2 9h7z"/></svg>'
 )
 
+# What the control is told to paint itself: the chip that holds a value and the rungs it lights are
+# one colour, and a control nobody has touched stays muted.
+TINT = "#cc241d"
+
 # The renderer puts no id on a picker's root, so the two widgets are addressed by order.
 UNSIGNED = "document.querySelectorAll('.picker.interval')[0]"
 SIGNED = "document.querySelectorAll('.picker.interval')[1]"
@@ -79,7 +83,7 @@ def tree() -> Any:
         h.loom(
             h.picker(
                 tag="imp",
-                kind={"type": "number", "min": 1, "max": 5, "unit": STAR},
+                kind={"type": "number", "min": 1, "max": 5, "unit": STAR, "tint": TINT},
             ),
             h.button("send", id="gate-interval-send"),
             sink=Slot("gate.interval"),
@@ -171,6 +175,26 @@ def main() -> int:
         checks.append(("the chip reads the choice", after["chipDigit"] == "3", f"chip={after['chipDigit']}"))
         checks.append(
             ("the choice lights that many rungs", after["lit"] == 3, f"lit={after['lit']}")
+        )
+
+        # 2a — one colour: the chip holding the value and the rung it lights are the same tint
+        seen_colour = json.loads(
+            cdp.eval(
+                "(() => { const w = %s;"
+                " const rungs = [...w.querySelectorAll('.picker-card .notch.pick')];"
+                " const at = e => e ? getComputedStyle(e).color : null;"
+                " return JSON.stringify({chip: at(w.querySelector('.picker-chip')),"
+                "  lit: at(rungs.filter(r => r.classList.contains('lit'))[0]),"
+                "  unlit: at(rungs.filter(r => !r.classList.contains('lit'))[0])}); })()" % UNSIGNED
+            )
+        )
+        checks.append(
+            (
+                "the chip and the rungs it lights are one colour, the one the page declared",
+                seen_colour["chip"] == seen_colour["lit"] == "rgb(204, 36, 29)"
+                and seen_colour["unlit"] != seen_colour["lit"],
+                f"chip={seen_colour['chip']} lit={seen_colour['lit']} unlit={seen_colour['unlit']}",
+            )
         )
 
         # 2b — the pointer lights the run from the chip out to itself, without choosing anything
