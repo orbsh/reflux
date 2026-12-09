@@ -24,17 +24,17 @@ ADR 0006 把 MVVM 放在后端：`Signal` 记录读者，读者重画。ADR 0005
 
 ```python
 @app.island()
-def skill_form(ctx, scope, props):
-    name = Signal("").bind(scope / "name")
+def skill_form(scope, props):
+    name = scope.signal("name", "")
     return h.frame(
         h.input(tag="name"),
         h.button("提交"),
-        sink=lambda value: submit(ctx, scope, value),
+        sink=lambda value: submit(scope, value),
     )
 ```
 
-- `scope` 是 `IslandScope`：一个带实例身份的槽前缀。
-- island 内的 `Signal` / `Computed` 以 `scope / "field"` 为 identity；重画取回同一个值。
+- `scope` 是 `IslandScope`：一个带实例身份的槽前缀，`scope.ctx` 是当前 delivery。
+- island 内的可写状态用 `scope.signal("field", value)`；重画取回同一个值。
 - handler 是绘制时的闭包，天然只属于这个实例。
 - island 返回普通节点树，不新增 accrete 类型。
 
@@ -52,7 +52,7 @@ h.island(skill_form, key=f"turn:{turn_id}", props={"turn_id": turn_id})
 
 ### 2.4 不增加 `@bind`
 
-`Signal.bind(scope / "field")` 已经是绑定原语。`@bind` 会制造第二种声明方式，并让“值是信号”与“值是装饰器托管状态”并存。
+`scope.signal("field", value)` 已经是 island 的绑定写法。再加一个 `@bind` 装饰器会制造第二种声明方式，并让“值是信号”与“值是装饰器托管状态”并存。页面级信号仍然使用自己的槽声明。
 
 ### 2.5 不增加 `@component`
 
@@ -68,11 +68,11 @@ h.island(skill_form, key=f"turn:{turn_id}", props={"turn_id": turn_id})
 h.island(component, key=...)
   -> 检查 __reflux_island__
   -> 构造 IslandScope(ctx, path, key, parent=当前作用域)
-  -> 设置当前 scope，调用 component(ctx, scope, props)
+  -> 设置当前 scope，调用 component(scope, props)
   -> 返回普通 reflux 节点
 ```
 
-`Signal` 负责“值”，`IslandScope` 负责“这个值属于哪个实例”。`Signal(...).bind(scope / "field")` 只是把一个普通 slot 绑定到信号；scope 才是 key、页面命名空间、嵌套父作用域和 `dispose()` 的持有者。
+`Signal` 负责“值”，`IslandScope` 负责“这个值属于哪个实例”。`scope.signal("field", value)` 把这两件事合成一个 island API；scope 才是 key、页面命名空间、嵌套父作用域和 `dispose()` 的持有者。
 
 因此：
 
@@ -103,7 +103,7 @@ h.island(component, key=...)
 `IslandScope` 由 `ctx.slot / "__islands__" / <page path> / <key>` 构造：
 
 - 页面路径参与命名空间，不同页面的同名 key 不串。
-- `scope / "field"` 生成子槽；`scope.signal(name, value)` 可作为便捷写法，不引入新语义。
+- `scope.signal(name, value, render=...)` 创建子槽；`scope / "field"` 仍可作为底层槽名构造，不引入新语义。
 - 同一连接内，key 稳定则信号稳定；连接断开时整个作用域消失。
 - 动态实例由页面显式 `scope.dispose()`：清 `__cells__` 项、`app.views` 项、signal/effect 引用。
 - 不做“本轮没画到就自动销毁”：条件渲染可能只是暂时隐藏；生命周期由业务决定。
@@ -132,7 +132,7 @@ def chat_page(ctx, match):
     )
 
 @app.island()
-def chat_list(ctx, scope, props):
+def chat_list(scope, props):
     # 列表本身是页面级；每条消息里的表单是 island
     return h.tiles(
         *[

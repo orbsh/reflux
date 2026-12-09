@@ -985,10 +985,11 @@ class App:
     ) -> Any:
         """Declare a view model that a page can place anywhere: `@app.island()`.
 
-        The function is called with `(ctx, scope, props)` while the page is drawn. `scope` is an
-        `IslandScope`; `scope / "field"` is a slot whose name includes this instance's key. The
-        decorator only records the function and marks it as an island — there is no route and no
-        separate lifecycle owner. `h.island(fn, key=...)` expands it.
+        The function is called with `(scope, props)` while the page is drawn. `scope` is an
+        `IslandScope`; `scope.signal("field", value)` creates a signal whose name includes this
+        instance's key, and `scope.ctx` is the current delivery. The decorator only records the
+        function and marks it as an island — there is no route and no separate lifecycle owner.
+        `h.island(fn, key=...)` expands it.
 
         Three spellings, one table: `@app.island`, `@app.island()`, and
         `@app.island("name")`. The bare form is the common one; the string form names the declaration

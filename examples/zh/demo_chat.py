@@ -102,13 +102,13 @@ def row(*children: Accrete, id: str) -> Accrete:
     return h.frame(*children, id=id)
 
 
-def composer(ctx: Context, scope, props) -> Accrete:
+def composer(scope, props) -> Accrete:
     """输入区是一个 island：它在页面里的位置由页面决定，身份由 `key` 决定。
 
     现在它没有自己的信号；把它做成 island 是为了让后面的 skill 表单沿用同一套作用域，
     而不是在页面级手写前缀。
     """
-    slots = slots_of(ctx)
+    slots = slots_of(scope.ctx)
     return h.frame(
         h.loom(
             h.input(tag="text", id="composer"),

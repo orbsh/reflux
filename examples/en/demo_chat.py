@@ -105,13 +105,13 @@ def row(*children: Accrete, id: str) -> Accrete:
     return h.frame(*children, id=id)
 
 
-def composer(ctx: Context, scope, props) -> Accrete:
+def composer(scope, props) -> Accrete:
     """The composer is an island: the page decides where it sits, `key` decides its identity.
 
     It has no signals yet; making it an island now gives later skill forms the same scope
     instead of a hand-written page-level prefix.
     """
-    slots = slots_of(ctx)
+    slots = slots_of(scope.ctx)
     return h.frame(
         h.loom(
             h.input(tag="text", id="composer"),

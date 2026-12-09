@@ -6,8 +6,8 @@ is the `key` given at the placement, and the slot namespace is derived from that
 path, so two instances cannot share a signal by accident.
 
     @app.island()
-    def skill_form(ctx, scope, props):
-        name = Signal("").bind(scope / "name")
+    def skill_form(scope, props):
+        name = scope.signal("name", "")
         return h.frame(h.input(tag="name"), sink=...)
 
     h.island(skill_form, key=f"turn:{turn_id}")
@@ -19,9 +19,9 @@ the word `island`; only the server-side composition and signal scope are new.
 from __future__ import annotations
 
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, Callable
 
-from .signals import CELLS, current
+from .signals import CELLS, Signal, current
 from .slots import Slot
 
 __all__ = ["IslandScope", "render"]
@@ -42,9 +42,9 @@ def _namespace(path: str, key: str) -> str:
 class IslandScope:
     """The slot prefix one island instance owns.
 
-    `scope / "name"` builds a slot below the island's namespace. `dispose()` drops the cells and views
-    below that prefix; it is the lifecycle hook a page calls when the instance leaves the tree (a
-    deleted message, a submitted form, a row scrolled out of a retained window).
+    `scope.signal("name", value)` creates a signal below the island's namespace. `dispose()` drops
+    the cells and views below that prefix; it is the lifecycle hook a page calls when the instance
+    leaves the tree (a deleted message, a submitted form, a row scrolled out of a retained window).
     """
 
     __slots__ = ("ctx", "key", "name", "path")
@@ -63,6 +63,22 @@ class IslandScope:
         if not isinstance(segment, str) or not segment:
             raise ValueError(f"an island slot segment must be a non-empty string, got {segment!r}")
         return Slot(f"{self.name}.{segment}", self.ctx, getattr(self.ctx, "app", None))
+
+    def signal(
+        self,
+        name: str,
+        value: Any,
+        *,
+        render: Callable[[Any], Any] | None = None,
+    ) -> Signal[Any]:
+        """Create a signal bound below this island's namespace.
+
+        `scope.signal("note", h.text(""))` is the island spelling: the slot name is still the
+        caller's, but the scope prefix, the binding and (optionally) the value-to-node view are
+        handled here.
+        """
+        signal = Signal(value).bind(self / name)
+        return signal.view(render) if render is not None else signal
 
     def dispose(self) -> None:
         """Forget every cell and view that belongs to this instance.
@@ -119,7 +135,7 @@ def render(
     )
     token = _current_scope.set(scope)
     try:
-        node = component(ctx, scope, props or {})
+        node = component(scope, props or {})
     finally:
         _current_scope.reset(token)
     if node is None:

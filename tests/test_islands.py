@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import unittest
 
-from reflux import signals
 from reflux.application import create_app
 from reflux.islands import IslandScope
 from reflux.sdk import h
@@ -20,9 +19,11 @@ class TestIslands(unittest.TestCase):
         app = create_app()
 
         @app.island()
-        def form(ctx, scope, props):
-            name = signals.Signal("").bind(scope / "name").view(
-                lambda value: h.text(value, id=f"{props['id']}-name")
+        def form(scope, props):
+            name = scope.signal(
+                "name",
+                "",
+                render=lambda value: h.text(value, id=f"{props['id']}-name"),
             )
             return h.frame(h.text(source=name, id=f"{props['id']}-view"))
 
@@ -89,12 +90,12 @@ class TestIslands(unittest.TestCase):
         app = create_app()
 
         @app.island()
-        def leaf(ctx, scope, props):
-            signals.Signal("").bind(scope / "value")
+        def leaf(scope, props):
+            scope.signal("value", "")
             return h.text("leaf")
 
         @app.island()
-        def outer(ctx, scope, props):
+        def outer(scope, props):
             return h.frame(h.island(leaf, key="leaf"))
 
         @app.page("/nested")
@@ -118,7 +119,7 @@ class TestIslands(unittest.TestCase):
         app = create_app()
 
         @app.island()
-        def card(ctx, scope, props):
+        def card(scope, props):
             return h.text(props["label"])
 
         @app.page("/")
@@ -137,7 +138,7 @@ class TestIslands(unittest.TestCase):
             h.island(form, key="left", props={"id": "left"})
 
     def test_undecorated_component_is_refused(self) -> None:
-        def plain(ctx, scope, props):
+        def plain(scope, props):
             return h.text("x")
 
         with self.assertRaises(TypeError):
@@ -147,7 +148,7 @@ class TestIslands(unittest.TestCase):
         app = create_app()
 
         @app.island("chat.form")
-        def form(ctx, scope, props):
+        def form(scope, props):
             return h.text("x")
 
         self.assertIs(app.islands["chat.form"], form)
@@ -157,7 +158,7 @@ class TestIslands(unittest.TestCase):
         app = create_app()
 
         @app.island
-        def form(ctx, scope, props):
+        def form(scope, props):
             return h.text("x")
 
         self.assertIs(app.islands["form"], form)
