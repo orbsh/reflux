@@ -49,6 +49,7 @@ TINT = "#cc241d"
 # The renderer puts no id on a picker's root, so the two widgets are addressed by order.
 UNSIGNED = "document.querySelectorAll('.picker.interval')[0]"
 SIGNED = "document.querySelectorAll('.picker.interval')[1]"
+QUICK = "document.querySelectorAll('.picker.interval')[2]"
 
 PROBE = """(() => {
   const w = %s;
@@ -93,6 +94,11 @@ def tree() -> Any:
             tag="signed",
             kind={"type": "number", "min": -2, "max": 2, "unit": STAR},
         ),
+        # `quick`: the head is the toggle — one click puts the value away, the next brings it back
+        h.picker(
+            tag="quick",
+            kind={"type": "number", "min": 1, "max": 5, "unit": STAR, "quick": True},
+        ),
     )
 
 
@@ -110,6 +116,13 @@ def hover(cdp: Cdp, expr: str) -> None:
     x, y = centre(cdp, expr)
     cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
     time.sleep(0.7)
+
+
+def leave(cdp: Cdp) -> None:
+    """Park the pointer away from every control: a second hover has to be a real entry, and a
+    pointer that never left the chip fires no enter — the card would stay shut."""
+    cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=2, y=2, button="none")
+    time.sleep(0.5)
 
 
 def press(cdp: Cdp, expr: str) -> None:
@@ -209,6 +222,34 @@ def main() -> int:
         cleared = read(cdp, UNSIGNED)
         checks.append(
             ("the same number again clears", cleared["chipDigit"] is None, f"chip={cleared['chipDigit']}")
+        )
+
+        # 3a — quick: the head puts the value away and brings it back, and the value it brings
+        # back is the one it just dropped (a filter out of the way in one click, back where it was)
+        hover(cdp, QUICK + ".querySelector('.picker-chip')")
+        press(cdp, QUICK + ".querySelectorAll('.picker-card .notch.pick')[2]")
+        leave(cdp)
+        hover(cdp, QUICK + ".querySelector('.picker-chip')")
+        held = read(cdp, QUICK)
+        press(cdp, QUICK + ".querySelector('.picker-card .notch.head')")
+        put_away = read(cdp, QUICK)
+        leave(cdp)
+        hover(cdp, QUICK + ".querySelector('.picker-chip')")
+        press(cdp, QUICK + ".querySelector('.picker-card .notch.head')")
+        brought_back = read(cdp, QUICK)
+        checks.append(
+            (
+                "quick: the head puts the value away",
+                held["chipDigit"] == "3" and put_away["chipDigit"] is None,
+                f"held={held['chipDigit']} away={put_away['chipDigit']}",
+            )
+        )
+        checks.append(
+            (
+                "quick: the same head brings back the value it put away",
+                brought_back["chipDigit"] == "3",
+                f"back={brought_back['chipDigit']}",
+            )
         )
 
         # 4 — signed: zero is not a notch, and the minus side sits against the plus side

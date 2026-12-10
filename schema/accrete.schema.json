@@ -1105,6 +1105,13 @@
               "format": "double",
               "type": "number"
             },
+            "quick": {
+              "description": "One click takes the value away and keeps it; the next click puts it back.\n\nNot the same gesture as clicking the notch already held (which is how every ladder clears,\nand which asks you to aim at the notch you are on): `quick` makes the HEAD the toggle, so a\nvalue can be dropped and restored without looking at the scale. That is what a filter wants\n— out of the way in one click, back exactly where it was in another.\n\nThe kept value is this control's own, never sent anywhere: it is the memory of a gesture,\nnot a second value. Toggling while a value is held overwrites it, so what comes back is\nalways the value that was just put away.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
             "step": {
               "format": "double",
               "type": [
@@ -1113,7 +1120,7 @@
               ]
             },
             "tint": {
-              "description": "The colour of the control and of the run it lights — ONE colour for both, because the chip\nand the rungs are the same control saying the same thing: chip = the value, rungs = the\nscale it is read on. A CSS colour (`var(--warn)`, `#cc241d`, `oklch(...)`); absent, the\npage's accent. A mark with no value on it stays muted either way: the colour is the state,\nso a control nobody has touched must not glow.",
+              "description": "The colour of the control and of the run it lights — ONE colour for both, because the chip\nand the rungs are the same control saying the same thing: chip = the value, rungs = the\nscale it is read on.\n\nIt is a **semantic** colour, not a theme one: the accent is \"this page's voice\", a tint is\n\"what this number is about\" — urgency is red the way a warning is red, importance is amber\nthe way a mark is amber. A new semantics is allowed to bring its own colour, so the value\nis a plain CSS colour and any of the three forms is taken: `#cc241d`, `oklch(0.6 0.2 30)`,\nor `var(--error)` — a reference to a token the page already has, which is how a control\nfollows a palette it was not told about.\n\nAbsent, the page's accent. A value carrying `;` or braces is ignored (it would leave the\ndeclaration it is written into). A mark with no value on it stays muted either way: the\ncolour is the state, so a control nobody has touched must not glow.",
               "type": [
                 "string",
                 "null"
