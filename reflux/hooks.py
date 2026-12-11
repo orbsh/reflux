@@ -70,7 +70,7 @@ class HookRejected(Exception):
 
 
 @dataclass(slots=True)
-class Hook:
+class Registration:
     """One registration: who, in what order, and what the host may write into the log about it."""
 
     name: str
@@ -140,7 +140,7 @@ class Hooks(Group):
     def __init__(self, app: Any = None) -> None:
         super().__init__(hooks=self, prefix="")
         self._app = app
-        self._table: dict[str, list[Hook]] = {}
+        self._table: dict[str, list[Registration]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
         # Sub-trees an extension brought at load time (see `extend`), by full path.
         self._extra = {}
@@ -205,7 +205,7 @@ class Hooks(Group):
                 f"hook {name!r} {reason} {first.ext or 'the app'!r}; refusing {ext or 'the app'!r}"
             )
 
-        registration = Hook(
+        registration = Registration(
             name=name,
             fn=fn,
             priority=priority,
@@ -238,7 +238,7 @@ class Hooks(Group):
         found = self._table.get(name)
         return found[0].fn if found else None
 
-    def handlers(self, name: str) -> tuple[Hook, ...]:
+    def handlers(self, name: str) -> tuple[Registration, ...]:
         """Every registration for `name`, in the order dispatch will run them."""
         return tuple(self._table.get(name, ()))
 
@@ -246,11 +246,11 @@ class Hooks(Group):
         """The points this table holds, sorted."""
         return sorted(self._table)
 
-    def snapshot(self) -> dict[str, tuple[Hook, ...]]:
+    def snapshot(self) -> dict[str, tuple[Registration, ...]]:
         """A copy of the table, for a caller that may have to undo registrations (the loader)."""
         return {name: tuple(handlers) for name, handlers in self._table.items()}
 
-    def restore(self, snapshot: dict[str, tuple[Hook, ...]]) -> None:
+    def restore(self, snapshot: dict[str, tuple[Registration, ...]]) -> None:
         """Put the table back: everything registered after the snapshot is gone."""
         self._table.clear()
         self._table.update({name: list(handlers) for name, handlers in snapshot.items()})
