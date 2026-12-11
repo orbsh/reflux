@@ -130,7 +130,7 @@
 机制（hook 注册表、dispatch、日志、配置分辨率、loader）从 reSKILL 搬到 reflux，扩展点的名字与契约留在各宿主，hook 名字带所有者前缀（`reflux.*` / `reskill.*`）。边界、rejected shape 与落地顺序在 `docs/adr/0008-extensions-in-reflux.md`。
 
 - [x] reflux：注册表 + dispatch + `logs`（stdout 彩色文本 / structlog JSON 两条通道，一份配置）；三个接缝改用注册表，重复注册从静默覆盖变成报错 — 2026-12-11，`tests/test_hook_table.py` 28 例 + `tests/test_logs.py` 18 例，全量 505 例
-- [ ] reflux：manifest + loader + `api.config(Model)`；roots / enabled / settings 由宿主传入，不读全局配置文件；`required` 名单（核心扩展失败即中止启动）
+- [x] reflux：manifest + loader + `api.config(Model)`；roots / enabled / settings 由宿主传入，不读全局配置文件；`required` 名单（核心扩展失败即中止启动）— 2026-12-11，`tests/test_extensions.py` 26 例，全量 531 例
 - [ ] reSKILL：删声明层与 `ext/` shim，扩展拿活的 app 注册；`core/ext` 只剩 agent 契约
 - [ ] reSKILL：`core` 收成一条扩展（agent 运行时 + `reskill.*` 点 + skill 作者 API），功能扩展依赖它；发布形态不变——入口、配置、wheel 仍归 reSKILL
 - [ ] reSKILL：ADR-0005 / 0007 重切，`DESIGN.md` 分层表改两行

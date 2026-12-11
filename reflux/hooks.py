@@ -161,6 +161,15 @@ class Hooks:
         """The points this table holds, sorted."""
         return sorted(self._table)
 
+    def snapshot(self) -> dict[str, tuple[Hook, ...]]:
+        """A copy of the table, for a caller that may have to undo registrations (the loader)."""
+        return {name: tuple(handlers) for name, handlers in self._table.items()}
+
+    def restore(self, snapshot: dict[str, tuple[Hook, ...]]) -> None:
+        """Put the table back: everything registered after the snapshot is gone."""
+        self._table.clear()
+        self._table.update({name: list(handlers) for name, handlers in snapshot.items()})
+
     def __contains__(self, name: object) -> bool:
         return name in self._table
 

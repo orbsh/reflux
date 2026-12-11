@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**第 1 步已落地**：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**第 1–2 步已落地**：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -61,10 +61,10 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 - 白名单顺序即加载顺序，不做目录发现；
 - 按包导入（`spec_from_file_location` 带 `submodule_search_locations`），扩展内部可 `from .page import ...`，不同扩展的同名模块互不覆盖；
 - namespace 独占，重复在加载时报错；
-- `register()` 抛异常时整体回滚该扩展已注册的 hook 与事件，`sys.modules` 一并清掉；
+- `register()` 抛异常时回滚该扩展注册过的 hook，`sys.modules` 里的模块一并清掉。回滚的边界写清楚：页面、mount 这类不是 hook 的注册不回滚——它们属于 app，半个都没注册上的 app 是要被看见的 bug，不是该被藏起来的状态；
 - `strict=True` 时启动中止，默认隔离（记 ERROR 跳过）；
 - **必选扩展**另有一档：`required` 名单（或按名字的 strict）。默认隔离对第三方扩展是对的，对产品核心是错的——一个能启动、什么都不服务的进程，比启动失败难查得多；
-- 每条 load_ms 进日志。
+- 每条 load_ms、每个扩展一条 `ext.loaded`，末尾一条 `ext.loads`（loaded / failed / skipped / 总耗时）；失败一条 `ext.load.failed`（ERROR）。
 
 ## 3. 不下沉的东西
 
@@ -112,7 +112,7 @@ B 的收益——核心也走同一套机制、没有特权层——A 全部拿�
 ## 6. 落地顺序
 
 1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。**已落地**（`reflux/hooks.py`、`reflux/logs.py`、`tests/test_hook_table.py` 28 例、`tests/test_logs.py` 18 例）。
-2. reflux：manifest + loader + `api.config(Model)` + 测试。
+2. reflux：manifest + loader + `api.config(Model)` + 测试。**已落地**（`reflux/extensions.py`、`tests/test_extensions.py` 26 例；`load()` 是函数不是单例，`required` 与 `strict` 两档，`app.extensions` 进 `/inspect`）。
 3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字加 `reskill.` 前缀。
 4. reSKILL：`core` 收成一条扩展（agent 运行时 + `reskill.*` 点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
 5. 文档：reSKILL ADR-0005 / 0007 重切（机制换层，裁决不变）；`DESIGN.md` 的分层表改两行。

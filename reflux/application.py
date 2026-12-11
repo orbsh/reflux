@@ -685,6 +685,9 @@ class App:
         self.root = Path(root) if root is not None else PAGE_ROOT
         self.dests = Registry(self.context)
         self.declared: set[str] = set()  # every name the app has used: slots, dests, host events
+        # What the loader did with each extension name (ADR 0008 §2.7): loaded, failed or skipped,
+        # with its load time. Empty until someone loads extensions into this app.
+        self.extensions: list[Any] = []
         # A slot's view: value in, node out, for slots that hold one value rather than a tree. It is
         # declared once (next to the page that owns the slot) so that writing values — `s.count.set(3)`
         # — is enough, and the node's id and variant are not repeated at every write.
@@ -1118,6 +1121,7 @@ class App:
             ],
             "slots": sorted(self.declared),
             "seams": sorted(set(self.hooks.names()) | ({"inspect"} if self._inspect else set())),
+            "extensions": [info.as_dict() for info in self.extensions],
             "http": sorted(self.mounts),
         }
 
