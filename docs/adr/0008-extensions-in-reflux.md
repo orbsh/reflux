@@ -65,6 +65,7 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 - `strict=True` 时启动中止，默认隔离（记 ERROR 跳过）；
 - **必选扩展**另有一档：`required` 名单（或按名字的 strict）。默认隔离对第三方扩展是对的，对产品核心是错的——一个能启动、什么都不服务的进程，比启动失败难查得多；
 - 每条 load_ms、每个扩展一条 `ext.loaded`，末尾一条 `ext.loads`（loaded / failed / skipped / 总耗时）；失败一条 `ext.load.failed`（ERROR）。
+- `api_factory(**kwargs)` 让应用交出自己那张扩展面：loader 用 `name / namespace / directory / manifest / app / config` 调用它，期望回来一个 `ExtensionAPI`。应用传 `functools.partial(MyAPI, …)`；机制一种形状，面上有什么是应用的事（reSKILL 因此能把页面、uplink、region、shell、login、`skill_format` 装进同一个对象）。
 
 ## 3. 不下沉的东西
 

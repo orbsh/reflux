@@ -347,6 +347,40 @@ def register(api):
         self.assertEqual([info.status for info in infos], ["loaded", "loaded"])
 
 
+class TheFactory(Tree):
+    def test_an_app_can_hand_extensions_its_own_api(self) -> None:
+        out = self.root / "extra.txt"
+
+        class Extra(extensions.ExtensionAPI):
+            @property
+            def extra(self) -> str:
+                return "mine"
+
+        seen: dict = {}
+
+        def factory(**kwargs):
+            seen.update(kwargs["config"])
+            return Extra(**kwargs)
+
+        write(
+            self.root,
+            "custom",
+            manifest='name = "custom"\nnamespace = "custom"\napi = 1\n\n[setting]\nlimit = 7\n',
+            entry="""
+from pathlib import Path
+
+def register(api):
+    Path(%r).write_text(api.extra)
+""" % str(out),
+        )
+
+        infos = extensions.load(self.app, roots=[self.root], enabled=["custom"], api_factory=factory)
+
+        self.assertEqual(infos[0].status, "loaded", infos[0].error)
+        self.assertEqual(out.read_text(), "mine")
+        self.assertEqual(seen, {"limit": 7}, "the factory sees the merged config")
+
+
 class TheAPI(Tree):
     def test_an_extension_can_register_a_page_on_the_live_app(self) -> None:
         write(

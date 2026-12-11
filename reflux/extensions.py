@@ -202,6 +202,7 @@ def load(
     strict: bool = False,
     settings: Mapping[str, Any] | None = None,
     read_config: Callable[[Path, ExtensionManifest], Mapping[str, Any]] | None = None,
+    api_factory: Callable[..., ExtensionAPI] | None = None,
 ) -> list[ExtensionInfo]:
     """Load `enabled` (in order) from `roots` into `app`, and say what happened.
 
@@ -209,6 +210,11 @@ def load(
     manifest's `[setting]` defaults, and `read_config(directory, manifest)` is how a host whose
     config files are KDL or YAML supplies one extension's own section. reflux parses exactly one
     file format — `ext.toml` — and nothing else.
+
+    `api_factory(**kwargs)` is how an app extends what an extension is handed: the loader calls it
+    with `name`, `namespace`, `directory`, `manifest`, `app` and `config`, and expects an
+    `ExtensionAPI` back. An app passes `functools.partial(MyAPI, extra=…)`; the mechanism stays one
+    shape while the surface stays the app's.
     """
     started = time.perf_counter()
     roots = tuple(Path(root) for root in roots)
@@ -237,6 +243,7 @@ def load(
                 namespaces=namespaces,
                 host_table=host_tables.get(name, {}),
                 read_config=read_config,
+                api_factory=api_factory,
             )
         except Exception as error:  # noqa: BLE001 - isolation is the point of the loader
             logs.event(
@@ -299,6 +306,7 @@ def _load_one(
     namespaces: dict[str, str],
     host_table: Mapping[str, Any],
     read_config: Callable[[Path, ExtensionManifest], Mapping[str, Any]] | None,
+    api_factory: Callable[..., ExtensionAPI] | None,
 ) -> ExtensionInfo:
     started = time.perf_counter()
     manifest = ExtensionManifest.from_dir(directory)
@@ -308,7 +316,7 @@ def _load_one(
         )
 
     raw = merge(manifest.setting, _read(manifest, read_config))
-    api = ExtensionAPI(
+    api = (api_factory or ExtensionAPI)(
         name=manifest.name,
         namespace=manifest.namespace,
         directory=directory,
