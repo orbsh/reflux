@@ -67,6 +67,26 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 - 每条 load_ms、每个扩展一条 `ext.loaded`，末尾一条 `ext.loads`（loaded / failed / skipped / 总耗时）；失败一条 `ext.load.failed`（ERROR）。
 - `api_factory(**kwargs)` 让应用交出自己那张扩展面：loader 用 `name / namespace / directory / manifest / app / config` 调用它，期望回来一个 `ExtensionAPI`。应用传 `functools.partial(MyAPI, …)`；机制一种形状，面上有什么是应用的事（reSKILL 因此能把页面、uplink、region、shell、login、`skill_format` 装进同一个对象）。
 
+### 2.8 点名是属性，约束是标注
+
+表（§2.1）只认字符串；一张表分不出"这个点该有一个实现"还是"可以有五个"，也分不出"这个名字拼错了"和"还没人注册"。所以表层之上还有一层形状，`reflux/points.py`：
+
+- 一个命名空间是一个 `Point` 子类，一个点是一个属性，约束是它的标注：`Annotated[Callable, Uniq]`、`Annotated[Callable, Uniq & Required]`，无约束就是 `Callable[..., Any]`。`Uniq`/`Required` 是 marker 的**实例**，`&` 才成立（`int & str` 不成立是因为它们是类）。
+- 约束在类创建时读一次（`__init_subclass__` + `get_type_hints(include_extras=True)`），不是每次派发。
+- 拼错点名是 `AttributeError`，消息带该节点已声明的名字；对命名空间调用是 `TypeError`。
+- 叶节点双用：`@app.hooks.skill.filter` 注册，`await app.hooks.skill.filter(ev)` 派发；另有 `.first()`、`.blocking()`、`.one()`。
+
+**谁声明**：reflux 的 `RefluxHook` 在 `reflux/hooks.py` 里内置（框架不能 import 应用）；应用在自己的文件里声明（reSKILL 是 `reskill/hooks.py` 的 `AppHook`），并通过 `create_app(hooks_cls=AppHook)` 交给 app；扩展自带的点用 `api.hooks.extend("pay", PayHook)` 在装载时挂到同一棵树。同名不同类、或遮蔽应用自己声明的名字，都是错误；同一个类重复声明幂等（loader 可能重跑）。
+
+**不做类级全局树**：`Hook.skill.llm.turn.complete(ev)` 需要"默认 app"这层指针，等于把已经删掉的 `reskill/current.py` 换个名字请回来，并且让同进程两个 app 的测试重新依赖全局状态。实例级 `app.hooks.skill...` 短一个点，隔离照旧。
+
+**什么时候检查**：
+- `Uniq` 在注册期拦截第二个实现（§2.3 的 exclusive 同一条机制，只是声明权从注册方移到派发点）；
+- `Required` 与 `require(name, by=...)` 在装载完成后由 `check()` 一次性对账。`require` 是**依赖**不是约束——`skill_rbac` 需要 `rbac.source`，但两个都不装的部署也合法，所以要求写在需要它的扩展里，`rbac.source` 自己只标 `Uniq`。`build_app` 拿到非空 `check()` 就中止启动："能启动、那一点永远空转"是最难查的故障。
+- `audit()` 给字符串派发上保险：引擎按名字派发它不拥有的点（`llm.tools`、`memory.open`），`audit` 比对"派发过的名字"与"树里声明的名字"，漏声明或拼错在 CI 里失败，而不是永远返回空列表。
+
+**一处改名**：`reflux.login.request` 变成 `reflux.login_request`。一个属性只能是叶或组；`login` 是叶（实现），`request` 只能另立一名。
+
 ## 3. 不下沉的东西
 
 - 扩展点的名字与事件族。`SessionEvent` / `ContextEvent` / `TurnEvent` 是 agent 的字段组合，属于提供 agent 能力的那条扩展（见 §4），从 `hooks.py` 里拆出去跟注册表分开。
