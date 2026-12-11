@@ -21,7 +21,6 @@ from reflux.points import Point, Required, Uniq
 class SkillHook(Point):
     filter: Callable[..., Any]
     execute: Annotated[Callable[..., Any], Uniq]
-    runner: Annotated[Callable[..., Any], Required]
 
 
 class AppHooks(Hooks):
@@ -126,6 +125,78 @@ class TestAudit(unittest.TestCase):
 
     async def _handler(self, event: Any) -> None:
         return None
+
+
+class PayHook(Point):
+    """A subtree a third-party extension brings at load time."""
+
+    charge: Annotated[Callable[..., Any], Required]
+
+
+class TestSubtrees(unittest.TestCase):
+    def test_an_app_can_declare_its_own_tree(self) -> None:
+        app = create_app(hooks_cls=AppHooks)
+        self.assertIsInstance(app.hooks, AppHooks)
+        self.assertIn("skill.execute", [path for path, _ in app.hooks._walk()])
+
+    def test_an_extension_brings_a_subtree(self) -> None:
+        app = create_app()
+        node = app.hooks.extend("pay", PayHook)
+        seen: list[str] = []
+
+        @node.charge
+        async def charge(event: Any) -> str:
+            seen.append("charged")
+            return "ok"
+
+        self.assertEqual(asyncio.run(app.hooks.pay.charge("ev")), ["ok"])
+        self.assertEqual(seen, ["charged"])
+
+    def test_extending_twice_with_the_same_class_is_idempotent(self) -> None:
+        app = create_app()
+        app.hooks.extend("pay", PayHook)
+        app.hooks.extend("pay", PayHook)
+        self.assertIn("pay.charge", app.hooks._extra)
+
+    def test_two_extensions_cannot_own_one_name(self) -> None:
+        class Other(Point):
+            charge: Callable[..., Any]
+
+        app = create_app()
+        app.hooks.extend("pay", PayHook)
+        with self.assertRaises(RuntimeError):
+            app.hooks.extend("pay", Other)
+
+    def test_an_extension_cannot_shadow_the_apps_own_group(self) -> None:
+        app = create_app(hooks_cls=AppHooks)
+        with self.assertRaises(RuntimeError):
+            app.hooks.extend("skill", PayHook)
+
+    def test_a_dependency_is_declared_by_who_needs_it(self) -> None:
+        tree = AppHooks()
+        tree.require("skill.execute", by="skill_rbac")
+        problems = tree.check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("skill.execute", problems[0])
+        self.assertIn("skill_rbac", problems[0])
+
+        @tree.skill.execute
+        async def execute(event: Any) -> None:
+            return None
+
+        self.assertEqual(tree.check(), [])
+
+    def test_requiring_a_name_that_does_not_exist_is_refused(self) -> None:
+        tree = AppHooks()
+        with self.assertRaises(KeyError):
+            tree.require("skill.excute", by="skill_rbac")
+
+    def test_check_sees_required_points_from_a_subtree(self) -> None:
+        app = create_app()
+        app.hooks.extend("pay", PayHook)
+        problems = app.hooks.check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("pay.charge", problems[0])
 
 
 class TestBinding(unittest.TestCase):

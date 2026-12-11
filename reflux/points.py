@@ -229,10 +229,17 @@ class Point:
         return self._dispatch(arg, **kwargs)
 
     def __getattr__(self, name: str) -> Any:
-        # Only reached for a name the class did not declare: say so, and say what it does have.
+        # A name the class did not declare: an extension may have brought it (see `Hooks.extend`).
+        hooks = self._hooks
+        extra = getattr(hooks, "_extra", None) if hooks is not None else None
+        if extra:
+            path = f"{self._prefix}.{name}" if self._prefix else name
+            spec = extra.get(path)
+            if spec is not None:
+                return self._bind(spec)
+        declared = sorted(type(self).__specs__)
         raise AttributeError(
-            f"{type(self).__name__} has no point {name!r}; "
-            f"declared: {', '.join(sorted(type(self).__specs__)) or 'none'}"
+            f"{type(self).__name__} has no point {name!r}; declared: {', '.join(declared) or 'none'}"
         )
 
     def _register(

@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 from . import logs
-from .points import Point, Uniq
+from .points import Point, Spec, Uniq
 
 Handler = Callable[[Any], Coroutine[Any, Any, Any]]
 
@@ -102,13 +102,17 @@ class Hooks(Point):
     reflux: RefluxHook
 
     # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
-    __slots__ = ("__weakref__", "_app", "_loop", "_table")
+    __slots__ = ("__weakref__", "_app", "_extra", "_loop", "_required_by", "_table")
 
     def __init__(self, app: Any = None) -> None:
         super().__init__(hooks=self, prefix="")
         self._app = app
         self._table: dict[str, list[Hook]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
+        # Sub-trees an extension brought at load time (see `extend`), by full path.
+        self._extra: dict[str, Spec] = {}
+        # Points a loaded extension said it needs: `{path: who}` (see `require`).
+        self._required_by: dict[str, str] = {}
 
     # --- registration ----------------------------------------------------------------
 
@@ -200,15 +204,53 @@ class Hooks(Point):
 
     # --- the gates -------------------------------------------------------------------
 
+    def require(self, name: str, by: str = "the app") -> None:
+        """Say a point must have an implementation once the extensions are loaded.
+
+        This is a dependency, not a constraint: `skill_rbac` needs `rbac.source`, but a deployment
+        with neither is legal, so the requirement belongs to the extension that needs it rather than
+        to the point. A name that is not in the tree is refused here — a typo must not become a
+        check that never runs.
+        """
+        declared = {path for path, _ in self._walk()}
+        if name not in declared:
+            raise KeyError(f"{name!r} is not a declared point; cannot require it")
+        self._required_by[name] = by
+
+    def extend(self, name: str, point_class: type[Point]) -> Point:
+        """Add a subtree this app's extensions own: `api.hooks.extend("pay", PayHook)`.
+
+        The class *is* the declaration: its annotations are the points and their constraints, and the
+        subtree joins this app's tree at `name`, beside `reflux` and the application's own groups.
+        The same class twice is idempotent (a loader may re-run); a different class under the same
+        name is an error, and so is shadowing a name the app declares itself.
+        """
+        if name in (getattr(type(self), "__specs__", {}) or {}):
+            raise RuntimeError(f"{name!r} is declared by the app itself; an extension cannot shadow it")
+        previous = self._extra.get(name)
+        if previous is not None and previous.child is not point_class:
+            owner = getattr(previous.child, "__name__", "another extension")
+            raise RuntimeError(f"{name!r} is already declared by {owner}")
+        group = Spec(name=name, kind="group", child=point_class)
+        self._extra[name] = group
+        for child, spec in (getattr(point_class, "__specs__", {}) or {}).items():
+            self._extra[f"{name}.{child}"] = spec
+        return self._bind(group)
+
     def _walk(self, cls: type | None = None, prefix: str = "") -> Any:
         """Every leaf in the tree, as `(path, spec)` — the declaration side of the table."""
-        cls = type(self) if cls is None else cls
+        top = cls is None
+        cls = type(self) if top else cls
         for name, spec in (getattr(cls, "__specs__", {}) or {}).items():
             path = f"{prefix}.{name}" if prefix else name
             if spec.kind == "group" and spec.child is not None:
                 yield from self._walk(spec.child, path)
             else:
                 yield path, spec
+        if top:  # subtrees hang off the root, so only the root's pass visits them
+            for path, spec in sorted(self._extra.items()):
+                if spec.kind != "group":
+                    yield path, spec
 
     def check(self) -> list[str]:
         """What a started app must not have: a `Required` point with nobody behind it.
@@ -223,6 +265,9 @@ class Hooks(Point):
                 problems.append(f"{path}: required, but nothing registered")
             if spec.unique and len(found) > 1:
                 problems.append(f"{path}: unique, but {len(found)} registered")
+        for path, by in self._required_by.items():
+            if not self._table.get(path):
+                problems.append(f"{path}: required by {by}, but nothing registered")
         return problems
 
     def audit(self) -> list[str]:

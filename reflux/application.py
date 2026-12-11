@@ -620,14 +620,17 @@ class Context:
             self.app._spawn(pending)
 
 
-def create_app(**settings: Any) -> "App":
+def create_app(*, hooks_cls: type[Hooks] | None = None, **settings: Any) -> App:
     """A fresh app — what a test wants, and what an app factory hands the CLI.
 
     The framework's own is `reflux.app`, built once at import. A second instance exists only when
     someone asks for one, and it shares nothing with the first: its own route table, its own dest
     registry, its own tokens.
+
+    `hooks_cls` is the application's point tree (`class AppHook(Hooks)`): the class that declares its
+    own namespaces beside reflux's. Absent, the tree holds only `reflux`.
     """
-    return App(**settings)
+    return App(hooks_cls=hooks_cls, **settings)
 
 
 class Seams(Hooks):
@@ -679,6 +682,7 @@ class App:
         outbox: int = 256,
         auth: Auth | None = None,
         store: Any = None,
+        hooks_cls: type[Hooks] | None = None,
     ) -> None:
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
@@ -753,7 +757,7 @@ class App:
         # The hook table (ADR 0008): every point this app holds, the framework's seams among them.
         # The seams are attributes (`@app.hooks.shell()`), the generic form is `add`/`dispatch`; both
         # write the same table, so there is one order, one isolation rule, one log of what ran.
-        self.hooks = Seams(self)
+        self.hooks: Hooks = (hooks_cls or Seams)(self)
         # The wire name a seam was renamed to (`@app.hooks.login("登录事件")`); absent, its own name.
         self._seam_events: dict[str, str] = {}
         # What `hooks.inspect` was registered with, if it was; the handler shapes the answer.
