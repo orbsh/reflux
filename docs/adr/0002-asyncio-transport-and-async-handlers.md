@@ -88,7 +88,7 @@ Status: **Accepted**（2026-11-25），**已落地**：P1–P5 全绿（§13 是
 
 ## 13. 五个阶段，各自的证明
 
-**一条硬约束**：`app.make_server(port)` 继续返回同形状的对象（`.server_address` / `.serve_forever()` / `.shutdown()` / `.close()`），内部是"后台线程跑 loop + `AppRunner`/`TCPSite`"。迁移当时的六个 harness 调用点（`tools/cdp.py`、`gate_t7`、`gate_demo`、`gate_ingest`、`tools/serve.py`、`tests/test_page.py`）一行不改——传输被换掉，门与探针的观测面不动，红了才分得清是谁的账。今天同一形状上的调用点是 `tools/cdp.py`、`gate_t7`、`gate_demo`、`gate_ingest`、`tools/measure.py`、`tests/test_page.py`；`tools/serve.py` 后来改成 `app.serve_forever()` 一行（§7）。
+**一条硬约束**：`app.make_server(port)` 继续返回同形状的对象（`.server_address` / `.serve_forever()` / `.shutdown()` / `.close()`），内部是"后台线程跑 loop + `AppRunner`/`TCPSite`"。迁移当时的六个 harness 调用点（`tools/cdp.py`、`gate_t7`、`gate_demo`、`gate_ingest`、`tools/serve.py`、`tests/test_page.py`）一行不改——传输被换掉，门与探针的观测面不动，红了才分得清是谁的账。今天同一形状上的调用点是 `reflux/testing/cdp.py`（`tools/cdp.py` 是它的转发壳）、`gate_t7`、`gate_demo`、`gate_ingest`、`tools/measure.py`、`tests/test_page.py`；`tools/serve.py` 后来改成 `app.serve_forever()` 一行（§7）。
 
 | 阶段 | 改什么 | 证明 |
 |:--|:--|:--|

@@ -594,7 +594,7 @@ def on_disconnect(device, frame):
 - **单飞与两道应用门**：流未结束时再来一条 → 状态行说「上一条还在流」，不静默丢；空消息与超 `MAX_CHARS` 在同一处拒。**长度是应用的事，不是协议的事**：`ingest` 只查帧形状，对提示词多长没有意见。
 - **模型失败变气泡**：异常在 worker 里被吞成回话槽里的文本 + 状态行（`出错：<类型>`），不往上抛——处理器抛了只会进日志，读者看到的是「话说一半停住」。
 - **模型是一条缝**：`Model.reply(context) -> AsyncIterator[str]`（异步迭代，ADR 0002 P4）。`Scripted` 离线确定性（默认；示例必须能裸跑），`OpenAI` 走 OpenAI 兼容的 SSE，读的是框架共享的 `app.http`（`demo_chat.share_http` 在启动钩子里把会话交给模型、在关闭钩子里收回，模型不拥有连接池）。**后者没有对着真端点跑过**（本机没有 key）：请求体与 SSE 读器（同步 `parse_sse` 与异步 `parse_sse_async` 共用一条 `sse_piece` 判据）用本地 stub 测，那部分能独立于厂商出错，其余是厂商的。
-- **仓里第一支通用 WS 客户端**（`tools/wire_probe.py`）：`reflux.channel` 只接升级，`tools/cdp.py` 那支对着 DevTools 说。walkthrough 与门都用它——演示不必开浏览器。
+- **仓里第一支通用 WS 客户端**（`tools/wire_probe.py`）：`reflux.channel` 只接升级，`reflux/testing/cdp.py` 那支对着 DevTools 说。walkthrough 与门都用它——演示不必开浏览器。
 
 `walkthrough.py` 的形状借自 fluxen 的 `examples/walkthrough.py`：编号步骤、一次 Enter、边跑边打帧；`--auto` 无人值守、`--delay` 控块间隔、`--attach` 连已在跑的应用。六步各对应上面一条，输出是后端的自述（状态行原文）。
 

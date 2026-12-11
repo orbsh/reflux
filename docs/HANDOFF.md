@@ -61,7 +61,7 @@ python3 tools/measure.py                         # 四段测量：帧字节 / DO
 python3 tools/measure.py --only bytes,cpu        #   只跑其中两段
 ```
 
-浏览器门共用 `tools/cdp.py`（stdlib CDP 夹具，真 chromium、真鼠标/按键、`open_page` 负责起服务与等启动）。
+浏览器门共用 `reflux/testing/cdp.py`（stdlib CDP 夹具，真 chromium、真鼠标/按键、`open_page` 负责起服务与等启动）。它住在包里而不是 `tools/`：托管应用（reSKILL）用自己的 app 起同一个夹具；`tools/cdp.py` 只是给本仓的门留的转发壳。
 门都由**门自己当生产者**：等设备出现、用 `wire`/`sdk.builders` 组帧、`device.send` 发出，再读 DOM。
 `gate_ingest.py` 只要那条 socket（`cdp.Ws`），不需要浏览器。
 
@@ -154,7 +154,7 @@ www/static/reflux.js           客户端 runtime：标记镜像、hello、popsta
 www/static/reflux.css          @layer reflux 的令牌规则 + 藏两个保留标记
 www/static/logo.svg            页面自己的图片资产（fixture 与示例都用它）
 www/static/vendor/fluxen/      装出来的渲染器包 + versions.json（gitignore，不入仓库；`tools/vendor.py fetch` 取最新 release）
-tools/cdp.py                   CDP 夹具：open_page（起服务、等启动、注入 error hook）、真鼠标/按键、Ws 客户端
+reflux/testing/cdp.py          CDP 夹具：open_page（起服务、等启动、注入 error hook）、真鼠标/按键、Ws 客户端（`tools/cdp.py` 转发）
 tools/vendor.py                装渲染器包：fetch（release）/ build（trunk 构建）/ install（已有 dist）
 tools/gate_ingest.py           入站门（真 socket，无 chromium）
 tools/probe_counter.py         计数器页的一次真实点击
