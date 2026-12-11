@@ -80,6 +80,8 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 
 **不做类级全局树**：`Hook.skill.llm.turn.complete(ev)` 需要"默认 app"这层指针，等于把已经删掉的 `reskill/current.py` 换个名字请回来，并且让同进程两个 app 的测试重新依赖全局状态。实例级 `app.hooks.skill...` 短一个点，隔离照旧。
 
+**接缝的副作用**：`shell`、`login` 注册之后不只是进表——渲染要读 `app.shell`，认证要开那三个动词。这些不再是 `_seam` 里的 `if name == "login"`，而是应用自己装的 watch：`Hooks.on_add("reflux.shell", …)`、`on_add("reflux.login", …)`。表只在某个点拿到第一个 handler 时调用它被指定的回调，仍然不认识名字的语义。
+
 **什么时候检查**：
 - `Uniq` 在注册期拦截第二个实现（§2.3 的 exclusive 同一条机制，只是声明权从注册方移到派发点）；
 - `Required` 与 `require(name, by=...)` 在装载完成后由 `check()` 一次性对账。`require` 是**依赖**不是约束——`skill_rbac` 需要 `rbac.source`，但两个都不装的部署也合法，所以要求写在需要它的扩展里，`rbac.source` 自己只标 `Uniq`。`build_app` 拿到非空 `check()` 就中止启动："能启动、那一点永远空转"是最难查的故障。
