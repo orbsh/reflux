@@ -125,7 +125,7 @@
 
 - [x] `requires-python` 从 `>=3.11` 抬到 `>=3.12`：`fjall` extra 装的是 `pyfjall`，它自己的下限就是 3.12（0.1.0 的元数据 `requires_python: >=3.12`），旧下限让这组 extras 解析不可能成立——`uv lock` 报 `No solution found … pyfjall==0.1.0 cannot be used … unsatisfiable`，并直接建议抬到 `>=3.12`；抬完 `uv lock` 17 个包全解、含 `pyfjall 0.1.0`。README 的 Requirements 同步成 ≥ 3.12；CI 本来就用 3.12，其余不动；443 例测试与 `gen_sdk.py --check` 仍是绿的
 
-## 扩展机制移层（ADR 0008，2026-12-11，未落地）
+## 扩展机制移层（ADR 0008，2026-12-11，已落地）
 
 机制（hook 注册表、dispatch、日志、配置分辨率、loader）从 reSKILL 搬到 reflux，扩展点的名字与契约留在各宿主。前缀只给共享的表：reflux 自己的点带 `reflux.`，应用自己的点不加前缀。边界、rejected shape 与落地顺序在 `docs/adr/0008-extensions-in-reflux.md`。
 
@@ -135,5 +135,5 @@
 - [x] reSKILL：引擎、`visible_names`、`rbac.source` 改为传表，`reskill/current.py` 与 `ext/dispatch.py` 删除 — 2026-12-11，`9e996e4`。`core` 仍不是清单里的一条（没有可注册的内容，理由见 ADR §4.2），发布形态不变
 - [x] reSKILL：ADR-0005 / 0007 订正，`DESIGN.md` 与 `zh-CN` 分层表改两行 — 2026-12-11
 - [x] 点树（ADR-0008 §2.8）：`reflux/points.py`、`app.hooks.<path>` 以 `@` 注册、以 `[...]` 点火，点类声明 `uniq`/`required`/`mode`，`Hooks.extend`/`require`/`check`/`audit`；reSKILL 的 `reskill/hooks.py` 收下全部点，`build_app` 的 `check()` 让"缺 `rbac.source`"中止启动 — 2026-12-11（`75aff5c` 改为类形态）
-- [ ] reSKILL 的 handler 去掉 event 参数包：派发点传位置参数，`core/ext` 里只服务参数包的 event 类删除
+- [x] reSKILL 的 handler 去掉 event 参数包：派发点传位置参数，`core/ext` 里只服务参数包的 event 类删除 — 2026-12-11，reSKILL `bff8153`（13 个点改位置参数，删 12 个载荷类，110 例绿）+ `a227bd9`（多参过桥走 reflux 的 `dispatch_blocking(name, *args)`，不另起桥）
 - [x] `Seams` 的工厂收进点树 — 2026-12-11，`55fa3eb`：`_seam`/`_seam_events`/`hook_event`/改名能力删除，`on_add` 承担 `shell` 的采纳与 `login` 开门的副作用
