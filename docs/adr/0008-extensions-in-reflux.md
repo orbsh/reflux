@@ -61,6 +61,7 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 - namespace 独占，重复在加载时报错；
 - `register()` 抛异常时整体回滚该扩展已注册的 hook 与事件，`sys.modules` 一并清掉；
 - `strict=True` 时启动中止，默认隔离（记 ERROR 跳过）；
+- **必选扩展**另有一档：`required` 名单（或按名字的 strict）。默认隔离对第三方扩展是对的，对产品核心是错的——一个能启动、什么都不服务的进程，比启动失败难查得多；
 - 每条 load_ms 进日志。
 
 ## 3. 不下沉的东西
@@ -86,6 +87,18 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 入口只剩一份清单。`reskill.core` 既是扩展也是库——skill 作者写 `from reskill.skills import Skill, entry, island`，这条导入面在扩展目录里继续可导入；扩展本来就是"一个包 + 一个 `register(api)`"，两件事不矛盾。
 
 仍然不成立的是另一种收法：把十个功能收成一条扩展。那会消灭 `skills` / `skills_tree` 的互斥、`skill_rbac` 与 `rbac_sql` 的策略与数据源分居、`layout` 独占 shell、`auth` 独占 login、项目同名覆盖内置这些"至少有两个可能注册者"的位置，替换退化成整包替换，ADR-0005 的方向被反向。这条作为 rejected shape 记在这里，不作为决定。
+
+### 4.1 发布形态是应用，运行时才是扩展
+
+"reSKILL 是一条扩展"会被读成两件不同的事，必须分开：**运行时拓扑**是进程内怎么组装（核心是清单里的一条扩展，功能扩展依赖它）；**发布形态**是进程怎么被装进来、谁启动、谁持有配置与兼容契约。前者取扩展形态，后者仍取应用形态——reSKILL 还是一个"使用 reflux 的应用"。
+
+- **入口归产品。** `reskill` 这个 console script 创建 app、加载自己的扩展清单、决定端口与认证模式。reflux 的 CLI 不承担"运行一个产品"。
+- **配置归产品。** 谁解析配置文件，谁就拥有入口（见 2.6）。reSKILL 的 KDL 里有 model、skills、rbac、channel 这些段，它们不属于框架。
+- **兼容契约归产品。** path 依赖时上游 API 变化立刻跟得上；反过来一旦是"reflux 跑 reSKILL"，要冻结的就不只是扩展 API，还有 Slot、island、ctx、wire 这些扩展必然会碰到的面——冻结面比机制本身大得多。
+- **发现机制。** 装进 reflux 的扩展靠什么被找到？现决定是目录加白名单，没有 entry-point 发现（reSKILL ADR-0007）。pip 安装物不在部署者的目录里：B 要么给框架加 entry-point 发现，要么要求部署者知道 wheel 装到哪。
+- **失败语义。** 核心扩展不可缺省，加载失败必须中止启动；默认隔离（记 ERROR 跳过）在 B 里会得到一个能启动、什么都不服务的进程。
+
+B 的收益——核心也走同一套机制、没有特权层——A 全部拿得到：核心照样是清单第一项，照样过 loader，照样可被项目同名扩展覆盖。反过来 A 的收益在 B 里拿不到，除非 reflux 长出 app runner（配置格式、serve CLI、扩展发现、部署目录约定）。同样的运行时换来更多框架面，不划算。
 
 ## 5. 代价与风险
 
