@@ -121,7 +121,7 @@ def rows_of(ctx: Context) -> signals.Signal:
 
 
 @app.hooks.shell()
-def shell(ctx: Context) -> Accrete:
+async def shell(ctx: Context) -> Accrete:
     """The frame every page is drawn into: a header, and the `routes` reader.
 
     The header says where you are and carries the three nav looms; a page turn replaces only the
@@ -160,7 +160,7 @@ def shell(ctx: Context) -> Accrete:
 
 
 @app.hooks.login_request()
-def demo_view(ctx, state):
+async def demo_view(ctx, state):
     """The demo's own login surface — the `login.request` seam, with the field names its page also uses."""
     lines = [h.text("Demo sign-in", variant="heading-1")]
     if state == "refused":
@@ -185,7 +185,7 @@ def inspect(data):
 
 
 @app.hooks.login()
-def demo_verify(ctx, credentials, mode):
+async def demo_verify(ctx, credentials, mode):
     """The demo's verifier: one account, in memory, and the framework does the rest.
 
     This is the entire authentication a deployment writes — `mode` is `login` or `signup`, so an

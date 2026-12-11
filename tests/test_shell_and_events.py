@@ -28,7 +28,7 @@ def page_for(ctx, match):
     ctx.page(h.text(f"page:{match.path}"))
 
 
-def shell(ctx) -> object:
+async def shell(ctx) -> object:
     """A frame with one nav line and the routes reader — the shape the slot is written into."""
     return h.frame(h.text("shell"), h.frame(source=ctx.slot(ROUTES_SLOT), id="routes"), id="shell")
 

@@ -17,9 +17,11 @@ Four rules, and they are the whole of the mechanism:
   which captures the loop, refuses to run on it, and has a timeout. No call site writes its own
   `run_coroutine_threadsafe`.
 
-A handler may be `async def` or a plain function: dispatch calls it through `reflux.settle.maybe`,
-the same rule the rest of the framework uses — an `async def` is awaited on the loop, a plain
-function runs on a worker thread, so neither kind can block the loop by being the wrong kind.
+A handler is `async def` — one execution context, the loop. A hook is a lifecycle point, and its
+handler very often touches something that belongs to the loop (a session, a device, a contextvar); a
+plain function would run on a worker thread, where those are the wrong thread's, so the table refuses
+one at registration instead of discovering it at three in the morning. `app.on` and pages keep
+reflex's `maybe` convention (plain functions run off the loop); a hook does not need it.
 
 Two access patterns follow from the point's declared shape, and they are not two mechanisms:
 
@@ -35,15 +37,15 @@ failed registration is undone by the app it was made for.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import time
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Coroutine
 
 from . import logs
-from .settle import maybe
 
-Handler = Callable[..., Any]
+Handler = Callable[[Any], Coroutine[Any, Any, Any]]
 
 
 class HookRejected(Exception):
@@ -120,6 +122,8 @@ class Hooks:
             return decorator
         if not callable(fn):
             raise TypeError(f"hook {name!r}: handler must be callable")
+        if not inspect.iscoroutinefunction(fn):
+            raise TypeError(f"hook {name!r}: handler must be async def: {fn!r}")
 
         current = self._table.get(name, ())
         if current and (exclusive or any(h.exclusive for h in current)):
@@ -207,7 +211,7 @@ class Hooks:
             for field in handler.log_fields:
                 detail[field] = _short(getattr(event, field, None))
             try:
-                result = await maybe(handler.fn, event)
+                result = await handler.fn(event)
             except HookRejected as refusal:
                 detail["duration_ms"] = _ms(started)
                 logs.event(
@@ -259,7 +263,7 @@ class Hooks:
             for field in handler.log_fields:
                 detail[field] = _short(getattr(event, field, None))
             try:
-                result = await maybe(handler.fn, event)
+                result = await handler.fn(event)
             except HookRejected as refusal:
                 detail["duration_ms"] = _ms(started)
                 logs.event(

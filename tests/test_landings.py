@@ -191,7 +191,7 @@ class GatedLandings(unittest.TestCase):
     def test_an_anonymous_click_never_reaches_the_closure(self) -> None:
         # The two lines the server runs for every uplink frame: the gate, then the dispatch.
         frame = {"dest": "/.secret", "data": "x"}
-        refused = self.app._refuse_gated(self.device, frame)
+        refused = run_sync(self.app._refuse_gated(self.device, frame))
         if not refused:
             run_sync(self.app.dests.dispatch(self.device, frame))
         self.assertTrue(refused)

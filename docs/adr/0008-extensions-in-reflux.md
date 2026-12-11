@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**第 1–2 步已落地**：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**第 1–2 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -26,7 +26,7 @@ reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)
 
 ### 2.3 dispatch 的语义原样搬过去
 
-- handler 可以是 `async def`，也可以是普通函数：dispatch 统一经 `reflux.settle.maybe` 调用——`async def` 在 loop 上 await，普通函数走 `asyncio.to_thread`，与 `app.on` 同一套约定（ADR 0002），所以"哪种都能写"不会变成"哪种都能堵住 loop"；
+- handler 必须是 `async def`，注册时校验，不留同步兼容路径。hook 是生命周期点，处理它的时候手里常常是 loop 绑定的东西（`ctx`、设备、contextvar）；普通函数会被 `maybe` 甩到 worker 线程，那里这些对象是别人的，错误也会在别处出现。统一异步 = 一种执行上下文，`app.on` 与页面继续用 `maybe`（普通函数走 worker 线程），hook 不需要那条路；`login_request` 这个接缝因此让解析器本身变成协程（`_surface` / `_open_auth` / `_refuse_gated` 都是 async）；
 - 按 `priority` 升序，同优先级按加载顺序，串行 `await`；
 - 普通 hook 里抛异常：记 ERROR 后跳过，继续下一个（一个扩展不能弄坏整轮）；
 - veto hook 抛 `HookRejected(code, message)`：立即中断，把拒绝交给调用方；

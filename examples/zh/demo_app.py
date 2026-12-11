@@ -106,7 +106,7 @@ def rows_of(ctx: Context) -> signals.Signal:
 
 
 @app.hooks.shell()
-def shell(ctx: Context) -> Accrete:
+async def shell(ctx: Context) -> Accrete:
     """每一页都画在里面的那个 frame：一个页头，和 `routes` 这个读槽。
 
     页头说明你在哪里，并带着五个导航 loom；翻页只替换那个槽，所以导航在每次翻页后都还在。读槽是
@@ -144,7 +144,7 @@ def shell(ctx: Context) -> Accrete:
 
 
 @app.hooks.login_request()
-def demo_view(ctx, state):
+async def demo_view(ctx, state):
     """演示自己的登录面 —— `login.request` 这个接缝，字段名与它的页面用的是同一套。
     """
     lines = [h.text("演示登录", variant="heading-1")]
@@ -170,7 +170,7 @@ def inspect(data):
 
 
 @app.hooks.login()
-def demo_verify(ctx, credentials, mode):
+async def demo_verify(ctx, credentials, mode):
     """演示的验证器：一个账号，在内存里，其余都交给框架。
 
     这就是一次部署要写的全部认证 —— `mode` 是 `login` 或 `signup`，所以创建账号的应用在这里决定这件事。

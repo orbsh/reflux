@@ -809,26 +809,29 @@ class App:
         device.data["user"] = user
         device.data["token"] = token
 
-    def _surface(self, ctx: Context, state: str) -> Accrete:
+    async def _surface(self, ctx: Context, state: str) -> Accrete:
         """The login surface for this moment — the app's hook, its `Auth` view, or the framework's own.
 
         One resolver for every place the framework has to draw it: opening the door on a refused
-        click, and putting it back after a logout. An app that declares `@app.hooks.login_request()`
-        has no `Auth` object at all, so a caller reaching for `self.auth.screen` finds None.
+        click, and putting it back after a logout. The seam handler is `async def` (ADR 0008 §2.3), so
+        this resolver is a coroutine too — and the framework's own views go through `maybe`, so a
+        deployment that supplied a plain function is not asked to rewrite it.
         """
         from .auth import default_view
 
         view = self.hook("login.request")
-        if view is None and self.auth is not None:
-            view = self.auth.screen
-        return (view or default_view)(ctx, state)
+        if view is not None:
+            return await view(ctx, state)
+        if self.auth is not None and self.auth.screen is not None:
+            return await maybe(self.auth.screen, ctx, state)
+        return await maybe(default_view, ctx, state)
 
-    def _open_auth(self, device: Device, state: str, note: str = "") -> None:
+    async def _open_auth(self, device: Device, state: str, note: str = "") -> None:
         """Draw the login surface into the reserved slot, with the refusal's words when there are some."""
         if self.tokens is None:  # no login seam: there is no surface to open
             return
         ctx = self.context(device)
-        surface = self._surface(ctx, state)
+        surface = await self._surface(ctx, state)
         ctx.slot(AUTH_SLOT).set(
             h.frame(surface, h.text(note, variant="muted")) if note else surface
         )
@@ -866,7 +869,7 @@ class App:
             answer = (False, "登录时出错，请稍后再试")
         ok, rest = _verdict(answer, device.id, self.dests.log)
         if not ok:
-            self._open_auth(device, "refused", note=rest)
+            await self._open_auth(device, "refused", note=rest)
             return
         user, info = rest
         previous = device.data.get("token")
@@ -897,12 +900,12 @@ class App:
         device.data.pop("user", None)
         # An EMPTY marker is how the browser's storage hears about it — leaving the node out would
         # say nothing, and the next hello would present a dead token.
-        ctx.slot(AUTH_SLOT).set(h.frame(token_marker(""), self._surface(ctx, "login")))
+        ctx.slot(AUTH_SLOT).set(h.frame(token_marker(""), await self._surface(ctx, "login")))
         pending = self.request_draw(device)
         if pending is not None:
             await pending
 
-    def _refuse_gated(self, device: Device, frame: dict) -> bool:
+    async def _refuse_gated(self, device: Device, frame: dict) -> bool:
         """True when this frame was refused: its landing point needs a user and this device has none.
 
         The gate asks the DECLARATION (the registry row that already had to be looked up to dispatch
@@ -925,7 +928,7 @@ class App:
         self.dests.log.append(
             f"refused gated event {name!r} from {device.id} on {device.path}: no user bound"
         )
-        self._open_auth(device, "login")
+        await self._open_auth(device, "login")
         return True
 
     async def _on_nav(self, ctx: Context, frame: dict) -> None:
@@ -1228,7 +1231,7 @@ class App:
                     # The page is the app's, so it still draws — it is context, not a secret. The surface
                     # opens beside it, which is where a person needs it; a page that must not be seen at
                     # all is the app's own 404 to write.
-                    self._open_auth(device, "login")
+                    await self._open_auth(device, "login")
                 drawn = None
                 if match is not None:
                     ctx = self.context(device, match=match)
@@ -1554,7 +1557,7 @@ class App:
                         f"refused uplink from {device.id} on {device.path}: {bad}"
                     )
                     continue
-                if self._refuse_gated(device, frame):
+                if await self._refuse_gated(device, frame):
                     continue
                 try:
                     async with asyncio.timeout(self.handler_timeout):

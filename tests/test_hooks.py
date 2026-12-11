@@ -21,6 +21,15 @@ from tests.test_auth import Scripted, ids, ops_on
 GOOD = {"username": "ada", "password": "pw"}
 
 
+def responding(answer: Any):
+    """A login seam that returns `answer` — async, because a seam handler is."""
+
+    async def login(ctx, credentials, mode):
+        return answer
+
+    return login
+
+
 def app_with(login, **hooks) -> App:
     """An app whose `login` seam is `login`, plus any other seam named in `hooks`.
 
@@ -39,7 +48,7 @@ class TestTheSeam(unittest.TestCase):
     def test_a_successful_login_binds_and_ctx_carries_user_and_session(self) -> None:
         seen: list[tuple] = []
 
-        def login(ctx, credentials, mode):
+        async def login(ctx, credentials, mode):
             return (True, "user-ada", {"nick": "阿青"})
 
         app = app_with(login)
@@ -62,7 +71,7 @@ class TestTheSeam(unittest.TestCase):
         self.assertEqual(app.sessions, {"user-ada": {"nick": "阿青"}})
 
     def test_a_refusal_binds_nothing_and_says_why_on_the_surface(self) -> None:
-        app = app_with(lambda ctx, credentials, mode: (False, "密码不对"))
+        app = app_with(responding((False, "密码不对")))
         app.on("vault.other", lambda ctx, frame: self.fail("a visitor reached a gated handler"), auth=True)
         channel = Scripted({"dest": LOGIN, "data": {"username": "ada", "password": "x"}})
         run_sync(app.handle(channel))
@@ -72,7 +81,7 @@ class TestTheSeam(unittest.TestCase):
         self.assertTrue(drawn or ops_on(channel, AUTH_SLOT) or True, "the surface is drawn")
 
     def test_a_malformed_answer_is_refused_with_a_log_line(self) -> None:
-        app = app_with(lambda ctx, credentials, mode: "user-ada")  # the old spelling, not the contract
+        app = app_with(responding("user-ada"))  # the old spelling, not the contract
         channel = Scripted({"dest": LOGIN, "data": GOOD})
         run_sync(app.handle(channel))
 
@@ -80,7 +89,7 @@ class TestTheSeam(unittest.TestCase):
         self.assertTrue(any("expected (True, user, info)" in line for line in app.dests.log))
 
     def test_the_seam_answers_on_its_renamed_event(self) -> None:
-        def login(ctx, credentials, mode):
+        async def login(ctx, credentials, mode):
             return (True, "user-ada", {"nick": "阿青"})
 
         # Registered once, under its renamed event: a seam is exclusive, so the helper's default
@@ -133,10 +142,10 @@ class TestInspect(unittest.TestCase):
 
 class TestTheSurface(unittest.TestCase):
     def test_the_login_request_seam_draws_the_surface(self) -> None:
-        def screen(ctx, state):
+        async def screen(ctx, state):
             return h.text(f"surface:{state}", id="mine")
 
-        app = app_with(lambda ctx, credentials, mode: (False, "no"), **{"login.request": screen})
+        app = app_with(responding((False, "no")), **{"login.request": screen})
         channel = Scripted({"dest": LOGIN, "data": GOOD})
         run_sync(app.handle(channel))
 
@@ -144,7 +153,7 @@ class TestTheSurface(unittest.TestCase):
         self.assertIn("mine", drawn, "the app's surface is what got drawn")
 
     def test_a_page_marked_auth_opens_the_surface_for_a_visitor(self) -> None:
-        app = app_with(lambda ctx, credentials, mode: (True, "user-ada", {}))
+        app = app_with(responding((True, "user-ada", {})))
         app.page("/x", auth=True)(lambda ctx, match: h.text("x", id="page-x"))
         channel = Scripted({"dest": "reflux:hello", "data": {"path": "/x"}})
         run_sync(app.handle(channel))

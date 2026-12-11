@@ -32,7 +32,7 @@ def with_login(verify: Any) -> App:
     adapter is where the two spellings meet and nothing else in this file has to change.
     """
 
-    def login(ctx: Any, credentials: dict, mode: str) -> tuple:
+    async def login(ctx: Any, credentials: dict, mode: str) -> tuple:
         user = verify(ctx, credentials, mode)
         return (True, user, {}) if user else (False, "登录失败")
 
