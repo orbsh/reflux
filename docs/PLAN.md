@@ -124,3 +124,12 @@
 ## 运行时的下限：3.12（2026-12-02）
 
 - [x] `requires-python` 从 `>=3.11` 抬到 `>=3.12`：`fjall` extra 装的是 `pyfjall`，它自己的下限就是 3.12（0.1.0 的元数据 `requires_python: >=3.12`），旧下限让这组 extras 解析不可能成立——`uv lock` 报 `No solution found … pyfjall==0.1.0 cannot be used … unsatisfiable`，并直接建议抬到 `>=3.12`；抬完 `uv lock` 17 个包全解、含 `pyfjall 0.1.0`。README 的 Requirements 同步成 ≥ 3.12；CI 本来就用 3.12，其余不动；443 例测试与 `gen_sdk.py --check` 仍是绿的
+
+## 扩展机制移层（ADR 0008，2026-12-11，未落地）
+
+机制（hook 注册表、dispatch、日志、配置分辨率、loader）从 reSKILL 搬到 reflux，扩展点的名字与契约留在各宿主。边界、rejected shape 与落地顺序在 `docs/adr/0008-extensions-in-reflux.md`。
+
+- [ ] reflux：注册表 + dispatch + 日志；`shell` / `login` / `login.request` 改用注册表，重复注册从静默覆盖变成报错
+- [ ] reflux：manifest + loader + `api.config(Model)`；roots / enabled / settings 由宿主传入，不读全局配置文件
+- [ ] reSKILL：删声明层与 `ext/` shim，扩展拿活的 app 注册；`core/ext` 只剩 agent 契约
+- [ ] reSKILL：ADR-0005 / 0007 重切，`DESIGN.md` 分层表改两行
