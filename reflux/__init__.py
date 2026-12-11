@@ -35,9 +35,10 @@ whatever else the app mounts.
     device.emit(wire.set("greeting", h.text("你好")))
 """
 
-from . import sdk, signals, wire
+from . import hooks, logs, sdk, signals, wire
 from .application import App, Context, Device, Landing, create_app, gated
 from .auth import Auth, Tokens
+from .hooks import HookRejected, Hooks
 from .dests import Registry, RegistryError
 from .islands import IslandScope
 from .protocol import (
@@ -79,6 +80,8 @@ __all__ = [
     "Registry",
     "RegistryError",
     "create_app",
+    "Hooks",
+    "HookRejected",
     "Route",
     "Match",
     "Routes",

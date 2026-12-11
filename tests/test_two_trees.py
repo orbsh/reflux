@@ -142,7 +142,9 @@ class SameShape(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, timeout=120,
         )
         self.assertNotEqual(both.returncode, 0)
-        self.assertIn("already", both.stderr, "the collision has to name itself")
+        # Which name collides first depends on how far the second tree gets — the shell seam is
+        # registered before the pages are — but the message names the point either way.
+        self.assertRegex(both.stderr, r"already|is exclusive", "the collision has to name itself")
 
 
 class Sources(unittest.TestCase):

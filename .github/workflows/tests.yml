@@ -27,7 +27,7 @@ jobs:
         # pyproject's own list: the generated type layer is pydantic models, the transport is
         # aiohttp. `pip install -e .` would run the wheel hook and fetch a bundle it does not
         # need, so the two names are installed directly.
-        run: python3 -m pip install --quiet "pydantic>=2" "aiohttp>=3.9"
+        run: python3 -m pip install --quiet "pydantic>=2" "aiohttp>=3.9" "structlog>=24"
 
       - name: Install the newest renderer release
         env:

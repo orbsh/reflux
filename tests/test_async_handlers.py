@@ -8,6 +8,7 @@ never returns is cancelled and the device survives. One device's two deliveries 
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import threading
 import time
@@ -26,8 +27,10 @@ def with_login(verify: Any) -> App:
     adapter is where the two spellings meet and nothing else in this file has to change.
     """
 
-    def login(ctx: Any, credentials: dict, mode: str) -> tuple:
+    async def login(ctx: Any, credentials: dict, mode: str) -> tuple:
         user = verify(ctx, credentials, mode)
+        if inspect.isawaitable(user):
+            user = await user
         return (True, user, {}) if user else (False, "登录失败")
 
     app = create_app()
@@ -155,6 +158,11 @@ class TestAwaitableHandlers(unittest.TestCase):
         )
         run_sync(app.handle(channel))
         self.assertEqual(len(app.tokens), 1)
+        self.assertEqual(
+            [row["user"] for row in app.tokens._rows.values()],
+            ["user-ada"],
+            "the awaited verifier's id is the user, not a coroutine object",
+        )
 
 
 class TestTheBudget(unittest.TestCase):

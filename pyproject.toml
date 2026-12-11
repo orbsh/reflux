@@ -14,6 +14,10 @@ dependencies = [
     # The transport (ADR 0002): HTTP, the WebSocket handshake, and the outbound client a handler
     # awaits. One dependency replaces a hand-written codec and an `http.server` special case.
     "aiohttp>=3.9",
+    # The structured half of the log surface (ADR 0008 §2.5): the record shape, the timestamps and
+    # the JSON renderer. Pure Python with no runtime dependencies on 3.12; the alternative is a
+    # hand-written subset of it.
+    "structlog>=24",
 ]
 
 [project.optional-dependencies]

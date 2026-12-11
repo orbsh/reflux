@@ -74,6 +74,7 @@ from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
 from .settle import maybe
 from .dests import Registry
+from .hooks import Hooks
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
@@ -629,18 +630,19 @@ def create_app(**settings: Any) -> "App":
     return App(**settings)
 
 
-class Seams:
-    """The framework's seams, one attribute per name — autocompletion instead of a string argument.
+class Seams(Hooks):
+    """The hook table, with the framework's own points spelled as attributes.
 
     `@app.hooks.login()`, `@app.hooks.login("登录事件")`, `@app.hooks.login_request()`,
     `@app.hooks.shell()`, and `@app.hooks.inspect("/v1/inspect")`. Each returns a decorator, so a seam
-    is registered where its handler is written.
+    is registered where its handler is written. What an extension registers goes into the same table
+    through `add` — a seam is a name in it, not a second mechanism (ADR 0008).
     """
 
-    __slots__ = ("_app",)
+    __slots__ = ()
 
     def __init__(self, app: "App") -> None:
-        self._app = app
+        super().__init__(app)
 
     def login(self, event: str | None = None) -> Callable[[Callable], Callable]:
         """Prove a credential: `(ctx, credentials, mode) -> (True, user_id, info) | (False, reason)`."""
@@ -664,8 +666,6 @@ class Seams:
         """
         return self._app._describe_at(path)
 
-    def __repr__(self) -> str:
-        return f"<seams: {', '.join(sorted(self._app._hooks)) or 'none'}>"
 
 
 class App:
@@ -747,12 +747,12 @@ class App:
         self.tokens = (
             Tokens(idle_window=auth.idle_window, store=auth.store) if auth is not None else None
         )
-        # The extension points the app takes over, and the facts it keeps about an account. `hooks`
-        # name a seam ("login", "login.request", "shell"); a handler registered for one replaces the
-        # framework's default, and a second argument renames the event the seam answers on.
-        self._hooks: dict[str, tuple[Callable, str | None]] = {}
-        # The seams, as attributes: `@app.hooks.shell()` completes, a string does not.
+        # The hook table (ADR 0008): every point this app holds, the framework's seams among them.
+        # The seams are attributes (`@app.hooks.shell()`), the generic form is `add`/`dispatch`; both
+        # write the same table, so there is one order, one isolation rule, one log of what ran.
         self.hooks = Seams(self)
+        # The wire name a seam was renamed to (`@app.hooks.login("登录事件")`); absent, its own name.
+        self._seam_events: dict[str, str] = {}
         # What `hooks.inspect` was registered with, if it was; the handler shapes the answer.
         self._inspect: Callable[[dict], Any] | None = None
         # `login` turns the three auth verbs on once, however many times the seam is registered.
@@ -763,7 +763,7 @@ class App:
         if auth is not None and getattr(auth, "verify", None) is not None:
             # The short form lands in the same table the decorator writes to, so there is one seam at
             # runtime no matter which spelling a deployment used.
-            self._hooks["login"] = (_legacy(auth.verify), None)
+            self.hooks.add("reflux.login", _legacy(auth.verify), exclusive=True)
         if auth is not None:
             self.dests.builtin(LOGIN, self._login)
             self.dests.builtin(SIGNUP, self._signup)
@@ -1074,7 +1074,10 @@ class App:
         def register(handler: Callable) -> Callable:
             if not callable(handler):
                 raise TypeError(f"hooks({name!r}): handler must be callable")
-            self._hooks[name] = (handler, event)
+            # One table: a seam is a point like any other, and `exclusive` is what says a second
+            # registration is a mistake rather than a second handler (ADR 0008 §2.2).
+            self.hooks.add(f"reflux.{name}", handler, exclusive=True)
+            self._seam_events[name] = event or ""
             if name == "login":
                 self._enable_auth()
                 # A renamed login answers on the name the page says, so that name has to be a dest too.
@@ -1083,17 +1086,20 @@ class App:
                     self.dests.builtin(event, self._login)
                     self._login_aliases.add(event)
             elif name == "shell":
-                # Rendering reads `self.shell`, so the seam has to land there too — a name in `_hooks`
-                # that nothing consults is the kind of seam that looks registered and never runs.
+                # Rendering reads `self.shell`, so the seam has to land there too — a name in the
+                # table that nothing consults is the kind of seam that looks registered and never runs.
                 self.shell = handler
             return handler
 
         return register
 
     def hook(self, name: str) -> Callable | None:
-        """The handler registered for a seam, if the app registered one."""
-        found = self._hooks.get(name)
-        return found[0] if found else None
+        """The handler registered for a point, if there is one.
+
+        A short name is the framework's own (`hook("login")` is `hook("reflux.login")`); an extension's
+        point is read from the table itself (`app.hooks.hook("reskill.skill.filter")`).
+        """
+        return self.hooks.hook(name if name.startswith("reflux.") else f"reflux.{name}")
 
     def describe(self) -> dict[str, Any]:
         """What this app declares, as plain data — the answer `hooks.inspect` serves.
@@ -1111,7 +1117,7 @@ class App:
                 for name, kind, source in self.dests.table()
             ],
             "slots": sorted(self.declared),
-            "seams": sorted(set(self._hooks) | ({"inspect"} if self._inspect else set())),
+            "seams": sorted(set(self.hooks.names()) | ({"inspect"} if self._inspect else set())),
             "http": sorted(self.mounts),
         }
 
@@ -1150,8 +1156,7 @@ class App:
 
     def hook_event(self, name: str) -> str:
         """The wire name a seam answers on: the app's rename, else the seam's own name."""
-        found = self._hooks.get(name)
-        return (found[1] or name) if found else name
+        return self._seam_events.get(name) or name
 
     def _enable_auth(self) -> None:
         """A `login` seam is what turns authentication on; `auth=Auth(...)` only carries settings.
@@ -1160,8 +1165,8 @@ class App:
         verbs are registered here rather than in `__init__`: an app with no `login` seam has no door,
         not a locked one — a frame naming `login` is refused as unregistered.
         """
-        # Twice is not an error: a seam can be re-registered (a rename, a later decorator), and the
-        # verbs are already in the table from the first time.
+        # The verbs are registered once; a second `login` seam is refused at registration (the point
+        # is exclusive), so the guard is belt-and-braces rather than a supported second spelling.
         if self._auth_enabled:
             return
         self._auth_enabled = True

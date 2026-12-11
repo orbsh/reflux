@@ -1,0 +1,326 @@
+"""The hook table: one registry per app, and the dispatch that runs it.
+
+A hook is a name and a list of handlers. Nothing here knows what a name means — `reflux.login`
+belongs to reflux, `reskill.skill.filter` belongs to the application that declares it, and the table
+treats both as strings. The owner of the name documents its event and its return value; the registry
+only guarantees the order, the isolation, and the record of what ran.
+
+Four rules, and they are the whole of the mechanism:
+
+- **order**: handlers run by ascending `priority`, and registration order within a priority;
+- **isolation**: an ordinary handler that raises is logged and skipped — one extension cannot break
+  the round. A `HookRejected` is different: it stops the round and reaches the caller, because a
+  refusal is an answer, not an accident;
+- **exclusivity**: a point that replaces an implementation is declared `exclusive` by its FIRST
+  registration; after that, any second registration fails at the point of registration.
+- **one bridge**: a synchronous thread reaches an async handler only through `dispatch_blocking`,
+  which captures the loop, refuses to run on it, and has a timeout. No call site writes its own
+  `run_coroutine_threadsafe`.
+
+A handler may be `async def` or a plain function: dispatch calls it through `reflux.settle.maybe`,
+the same rule the rest of the framework uses — an `async def` is awaited on the loop, a plain
+function runs on a worker thread, so neither kind can block the loop by being the wrong kind.
+
+Two access patterns follow from the point's declared shape, and they are not two mechanisms:
+
+- an **exclusive** point is a replacement — one implementation, read it with `hook(name)` and call
+  it (reflux's own `login` / `shell` / `login_request` are read this way, on every request);
+- a **round** — any point with more than one handler — is `dispatch`ed: order, isolation and the log
+  record are what the caller needs, and the point's owner decides whether anything came back.
+
+The table belongs to the app, not to the module: two apps in one process share no handlers, and a
+failed registration is undone by the app it was made for.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from concurrent.futures import TimeoutError as FutureTimeout
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from . import logs
+from .settle import maybe
+
+Handler = Callable[..., Any]
+
+
+class HookRejected(Exception):
+    """A veto: the point refuses what it was asked to do, with a code and a sentence.
+
+    Raised by a handler, it stops the round and is re-raised to the caller, which turns it into the
+    protocol's answer (a refusal frame, a 404, a 403). Names the point, not the handler: what was
+    refused is the act.
+    """
+
+    def __init__(self, code: int | str = 400, message: str = "hook rejected") -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(slots=True)
+class Hook:
+    """One registration: who, in what order, and what the host may write into the log about it."""
+
+    name: str
+    fn: Handler
+    priority: int = 100
+    ext: str | None = None
+    fn_name: str = ""
+    log_fields: tuple[str, ...] = ()
+    log_result: bool = False
+    exclusive: bool = False
+
+
+class Hooks:
+    """The table and its dispatch. `app.hooks` is one of these (with the seams spelled as attributes)."""
+
+    __slots__ = ("_app", "_table", "_loop")
+
+    def __init__(self, app: Any = None) -> None:
+        self._app = app
+        self._table: dict[str, list[Hook]] = {}
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    # --- registration ----------------------------------------------------------------
+
+    def add(
+        self,
+        name: str,
+        fn: Handler | None = None,
+        *,
+        priority: int = 100,
+        ext: str | None = None,
+        exclusive: bool = False,
+        log_fields: tuple[str, ...] | list[str] = (),
+        log_result: bool = False,
+    ) -> Any:
+        """Register a handler for `name` (or return the decorator that will).
+
+        `ext` is the name of the extension doing the registering, `None` for the app itself — it is
+        what the log says and what a refused duplicate names back. `log_fields` are event attributes
+        the host may record; `log_result` says the return value may be recorded too.
+        """
+        if fn is None:
+
+            def decorator(handler: Handler) -> Handler:
+                self.add(
+                    name,
+                    handler,
+                    priority=priority,
+                    ext=ext,
+                    exclusive=exclusive,
+                    log_fields=log_fields,
+                    log_result=log_result,
+                )
+                return handler
+
+            return decorator
+        if not callable(fn):
+            raise TypeError(f"hook {name!r}: handler must be callable")
+
+        current = self._table.get(name, ())
+        if current and (exclusive or any(h.exclusive for h in current)):
+            first = current[0]
+            reason = (
+                "is exclusive, declared by"
+                if first.exclusive
+                else "cannot become exclusive — that is declared by the first registration,"
+            )
+            raise RuntimeError(
+                f"hook {name!r} {reason} {first.ext or 'the app'!r}; refusing {ext or 'the app'!r}"
+            )
+
+        registration = Hook(
+            name=name,
+            fn=fn,
+            priority=priority,
+            ext=ext,
+            fn_name=getattr(fn, "__qualname__", getattr(fn, "__name__", repr(fn))),
+            log_fields=tuple(log_fields),
+            log_result=log_result,
+            exclusive=exclusive,
+        )
+        handlers = self._table.setdefault(name, [])
+        handlers.append(registration)
+        handlers.sort(key=lambda h: h.priority)  # stable: same priority keeps registration order
+        return fn
+
+    def hook(self, name: str) -> Handler | None:
+        """The handler a caller would run for `name` — the first by priority, or None."""
+        found = self._table.get(name)
+        return found[0].fn if found else None
+
+    def handlers(self, name: str) -> tuple[Hook, ...]:
+        """Every registration for `name`, in the order dispatch will run them."""
+        return tuple(self._table.get(name, ()))
+
+    def names(self) -> list[str]:
+        """The points this table holds, sorted."""
+        return sorted(self._table)
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._table
+
+    def __len__(self) -> int:
+        return len(self._table)
+
+    def __repr__(self) -> str:
+        return f"<hooks: {', '.join(self.names()) or 'none'}>"
+
+    # --- dispatch --------------------------------------------------------------------
+
+    async def dispatch(
+        self,
+        name: str,
+        event: Any,
+        *,
+        propagate: tuple[type[BaseException], ...] = (),
+    ) -> list[Any]:
+        """Run every handler for `name` in order; return the values that came back.
+
+        A handler that raises is logged and skipped, and the round continues — unless the failure is
+        in `propagate` (the caller maps it itself) or is a `HookRejected` (a refusal ends the round).
+        Successes are recorded as one line per point, with a per-handler array inside it: one round,
+        one record, however many handlers ran.
+        """
+        self._loop = asyncio.get_running_loop()
+        handlers = tuple(self._table.get(name, ()))
+        results: list[Any] = []
+        details: list[dict[str, Any]] = []
+        round_started = time.perf_counter()
+
+        for handler in handlers:
+            started = time.perf_counter()
+            detail: dict[str, Any] = {"ext": handler.ext or "app", "fn": handler.fn_name}
+            for field in handler.log_fields:
+                detail[field] = _short(getattr(event, field, None))
+            try:
+                result = await maybe(handler.fn, event)
+            except HookRejected as refusal:
+                detail["duration_ms"] = _ms(started)
+                logs.event(
+                    "ext.dispatch.failed",
+                    level="warning",
+                    hook=name,
+                    code=refusal.code,
+                    message=refusal.message,
+                    **detail,
+                )
+                raise
+            except Exception as error:  # noqa: BLE001 - one extension cannot break the round
+                if propagate and isinstance(error, propagate):
+                    raise
+                detail["duration_ms"] = _ms(started)
+                logs.event("ext.dispatch.failed", level="warning", hook=name, error=str(error), **detail)
+                continue
+            detail["duration_ms"] = _ms(started)
+            if handler.log_result:
+                detail["result"] = _short(result)
+            details.append(detail)
+            results.append(result)
+
+        if handlers:
+            logs.event(
+                "ext.dispatch",
+                hook=name,
+                handlers=details,
+                duration_ms=_ms(round_started),
+            )
+        return results
+
+    async def dispatch_first(self, name: str, event: Any) -> Any | None:
+        """Run in order and stop at the first non-`None` answer — the "who claims this" round.
+
+        Same isolation as `dispatch`, and for the same reason: a broken candidate must not stop the
+        next one from being asked. An empty answer is None, which is what a caller that reached the
+        end of the list has anyway.
+        """
+        self._loop = asyncio.get_running_loop()
+        handlers = tuple(self._table.get(name, ()))
+        details: list[dict[str, Any]] = []
+        round_started = time.perf_counter()
+        winner: Any = None
+
+        for handler in handlers:
+            started = time.perf_counter()
+            detail: dict[str, Any] = {"ext": handler.ext or "app", "fn": handler.fn_name}
+            for field in handler.log_fields:
+                detail[field] = _short(getattr(event, field, None))
+            try:
+                result = await maybe(handler.fn, event)
+            except HookRejected as refusal:
+                detail["duration_ms"] = _ms(started)
+                logs.event(
+                    "ext.dispatch.failed",
+                    level="warning",
+                    hook=name,
+                    code=refusal.code,
+                    message=refusal.message,
+                    **detail,
+                )
+                raise
+            except Exception as error:  # noqa: BLE001 - the next candidate is still worth asking
+                detail["duration_ms"] = _ms(started)
+                logs.event("ext.dispatch.failed", level="warning", hook=name, error=str(error), **detail)
+                details.append(detail)
+                continue
+            detail["duration_ms"] = _ms(started)
+            if handler.log_result:
+                detail["result"] = _short(result)
+            details.append(detail)
+            if result is not None:
+                winner = result
+                break
+
+        if handlers:
+            logs.event(
+                "ext.dispatch",
+                hook=name,
+                hit=None if winner is None else details[-1]["ext"],
+                handlers=details,
+                duration_ms=_ms(round_started),
+            )
+        return winner
+
+    def dispatch_blocking(self, name: str, event: Any, timeout: float = 30.0) -> list[Any]:
+        """The one bridge from a synchronous thread into an async handler.
+
+        Refuses to run on the loop thread (there `await dispatch` is the answer), refuses silently
+        before any dispatch has happened (there is no loop to hand the work to), and gives up after
+        `timeout` with an empty answer — a worker thread waiting on the host must not hang forever.
+        """
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("on the event loop thread: use `await dispatch(...)`")
+
+        if self._loop is None:
+            logs.event("ext.dispatch.failed", level="warning", hook=name, error="no loop captured yet")
+            return []
+        try:
+            future = asyncio.run_coroutine_threadsafe(self.dispatch(name, event), self._loop)
+            return future.result(timeout)
+        except FutureTimeout:
+            logs.event("ext.dispatch.failed", level="warning", hook=name, error=f"timed out after {timeout}s")
+            return []
+        except Exception as error:  # noqa: BLE001 - a hook cannot take the calling thread down
+            logs.event("ext.dispatch.failed", level="warning", hook=name, error=str(error))
+            return []
+
+
+def _ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 3)
+
+
+def _short(value: Any, limit: int = 200) -> Any:
+    """A field value fit for a log line: short strings, and an ellipsis for the rest."""
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    text = value if isinstance(value, str) else repr(value)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else f"{text[:limit]}…"

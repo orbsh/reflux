@@ -83,7 +83,9 @@ class TestTheSeam(unittest.TestCase):
         def login(ctx, credentials, mode):
             return (True, "user-ada", {"nick": "阿青"})
 
-        app = app_with(login)
+        # Registered once, under its renamed event: a seam is exclusive, so the helper's default
+        # registration would be the duplicate this test would be measuring instead (ADR 0008 §2.2).
+        app = create_app()
         app.hooks.login("登录事件")(login)   # the page says this name, the seam keeps `login`
         channel = Scripted({"dest": "登录事件", "data": GOOD})
         run_sync(app.handle(channel))

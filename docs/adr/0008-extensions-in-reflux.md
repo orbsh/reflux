@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），未落地。机制当前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**第 1 步已落地**：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -22,9 +22,11 @@ reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)
 
 `app.hooks.login()` / `login_request()` / `shell()` 保留属性写法（自动补全优于字符串参数），背后走注册表并标 `exclusive=True`；重复注册在注册那一刻报错，取代 `Contributions.apply` 里的事后检查。`inspect` 保持"一个路径一个处理器"。
 
+排他点只有一个实现，所以框架自己读 `app.hook("login")` 直接调用（每次请求都走，没有理由每次都过一遍 dispatch 与它的记录）；非排他的点是"一轮"，宿主 `await dispatch(...)`。两种读法来自点自己声明的形状，不是两套机制。
+
 ### 2.3 dispatch 的语义原样搬过去
 
-- handler 必须 `async def`，注册时校验，不留同步兼容路径；
+- handler 可以是 `async def`，也可以是普通函数：dispatch 统一经 `reflux.settle.maybe` 调用——`async def` 在 loop 上 await，普通函数走 `asyncio.to_thread`，与 `app.on` 同一套约定（ADR 0002），所以"哪种都能写"不会变成"哪种都能堵住 loop"；
 - 按 `priority` 升序，同优先级按加载顺序，串行 `await`；
 - 普通 hook 里抛异常：记 ERROR 后跳过，继续下一个（一个扩展不能弄坏整轮）；
 - veto hook 抛 `HookRejected(code, message)`：立即中断，把拒绝交给调用方；
@@ -43,7 +45,7 @@ reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)
 
 - **两条输出通道，各自可选、各自有级别。** stdout 是彩色文本（ANSI 转义，遵守 `NO_COLOR` 与非 tty）；文件或其它数据后端是 structlog 的 JSON（落路径，或交给一个写入函数，由部署决定往哪写）。
 - **一条记录一个形状。** 事件名加字段字典，事件名是固定词表：`app.start`、`app.stop`、`device.connect`、`page.draw`、`uplink.received`、`ext.loaded`、`ext.dispatch`、`ext.dispatch.failed`。文本通道排成一行，JSON 通道交给处理器链；两条通道读同一个事件，不各写一套。
-- **扩展点的记录由宿主写。** 一个点一条：点名字、扩展名、handler `__qualname__`、duration_ms；一个点多 handler 时逐条加一条总计；每个扩展一条 `load_ms` 加一条总计；失败按 warning/error 记同一组名字与耗时。不做成 hook：扩展加载前无法记录、dispatch 里再 dispatch 会递归、日志扩展能静默关掉观测性。扩展只能用 `log_fields` / `log_result` 声明额外字段与返回值，宿主截断长值。
+- **扩展点的记录由宿主写。** 每轮一条 INFO：点名字、总耗时，和一个 handler 数组（扩展名、`__qualname__`、各自 duration_ms）；失败另记一条 warning（同一组名字、错误或拒绝码）。每个扩展加载时一条 `load_ms`，另加总计。不做成 hook：扩展加载前无法记录、dispatch 里再 dispatch 会递归、日志扩展能静默关掉观测性。扩展只能用 `log_fields` / `log_result` 声明额外字段与返回值，宿主截断长值。`NO_COLOR` 与是否 tty 在建立通道时读一次——环境是启动事实。
 - **入口一次。** `configure(level, console, json, sink)`，或 `configure_from(section)` 吃部署配置里的一个日志段；应用不调用。
 
 structlog 因此成为 reflux 的依赖。它在 3.12 上是零运行时依赖的纯 Python 包，比手写 JSON 格式器划算——处理器链、contextvars、时间与异常格式都在里面，自己写只会写出一个更差的子集。
@@ -109,7 +111,7 @@ B 的收益——核心也走同一套机制、没有特权层——A 全部拿�
 
 ## 6. 落地顺序
 
-1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。
+1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。**已落地**（`reflux/hooks.py`、`reflux/logs.py`、`tests/test_hook_table.py` 28 例、`tests/test_logs.py` 18 例）。
 2. reflux：manifest + loader + `api.config(Model)` + 测试。
 3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字加 `reskill.` 前缀。
 4. reSKILL：`core` 收成一条扩展（agent 运行时 + `reskill.*` 点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
