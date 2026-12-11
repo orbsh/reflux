@@ -2,7 +2,9 @@
 
 A hook is a name and a list of handlers. Nothing here knows what a name means — `reflux.login`
 belongs to reflux, `skill.filter` belongs to the application that declares it, and the table treats
-both as strings. A prefix says whose table a name lives in: reflux prefixes its own because its table
+both as strings. The *shape* of those names is `points.py`: a class per namespace, an annotation per
+constraint, and `app.hooks.skill.filter` as the way to say it without a string. This module stays the
+mechanism — order, isolation, the record, the bridge — and the tree binds to it. A prefix says whose table a name lives in: reflux prefixes its own because its table
 is shared with every app's extensions; an application does not, because the process is its own. The
 owner of the name documents its event and its return value; the registry only guarantees the order,
 the isolation, and the record of what ran.
@@ -41,11 +43,13 @@ from __future__ import annotations
 import asyncio
 import inspect
 import time
+from collections.abc import Callable, Coroutine
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from typing import Any, Callable, Coroutine
+from typing import Annotated, Any
 
 from . import logs
+from .points import Point, Uniq
 
 Handler = Callable[[Any], Coroutine[Any, Any, Any]]
 
@@ -78,13 +82,30 @@ class Hook:
     exclusive: bool = False
 
 
-class Hooks:
-    """The table and its dispatch. `app.hooks` is one of these (with the seams spelled as attributes)."""
+class RefluxHook(Point):
+    """reflux's own points. Prefixed in the table (`reflux.*`) because the table is shared."""
+
+    login: Annotated[Callable[..., Any], Uniq]
+    login_request: Annotated[Callable[..., Any], Uniq]
+    shell: Annotated[Callable[..., Any], Uniq]
+
+
+class Hooks(Point):
+    """The tree's root and the app's table: `app.hooks.reflux.login`, `app.hooks.skill.filter`.
+
+    Every name is an attribute of `Point` subclasses, so a misspelt point is an `AttributeError`
+    rather than a name nobody happens to have registered. `check()` is the startup gate (a `Required`
+    point with no handler); `audit()` is the test-time gate (a name the table holds that no class
+    declares).
+    """
+
+    reflux: RefluxHook
 
     # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
-    __slots__ = ("_app", "_table", "_loop", "__weakref__")
+    __slots__ = ("__weakref__", "_app", "_loop", "_table")
 
     def __init__(self, app: Any = None) -> None:
+        super().__init__(hooks=self, prefix="")
         self._app = app
         self._table: dict[str, list[Hook]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -177,6 +198,38 @@ class Hooks:
         self._table.clear()
         self._table.update({name: list(handlers) for name, handlers in snapshot.items()})
 
+    # --- the gates -------------------------------------------------------------------
+
+    def _walk(self, cls: type | None = None, prefix: str = "") -> Any:
+        """Every leaf in the tree, as `(path, spec)` — the declaration side of the table."""
+        cls = type(self) if cls is None else cls
+        for name, spec in (getattr(cls, "__specs__", {}) or {}).items():
+            path = f"{prefix}.{name}" if prefix else name
+            if spec.kind == "group" and spec.child is not None:
+                yield from self._walk(spec.child, path)
+            else:
+                yield path, spec
+
+    def check(self) -> list[str]:
+        """What a started app must not have: a `Required` point with nobody behind it.
+
+        Run once after the extensions are loaded. A failure here is a configuration error, not a runtime one:
+        the app would start and silently do nothing at that point.
+        """
+        problems: list[str] = []
+        for path, spec in self._walk():
+            found = self._table.get(path, ())
+            if spec.required and not found:
+                problems.append(f"{path}: required, but nothing registered")
+            if spec.unique and len(found) > 1:
+                problems.append(f"{path}: unique, but {len(found)} registered")
+        return problems
+
+    def audit(self) -> list[str]:
+        """Names the table holds that no point class declares — a bare `dispatch("...")`."""
+        declared = {path for path, _ in self._walk()}
+        return sorted(name for name in self._table if name not in declared)
+
     def __contains__(self, name: object) -> bool:
         return name in self._table
 
@@ -226,7 +279,7 @@ class Hooks:
                     **detail,
                 )
                 raise
-            except Exception as error:  # noqa: BLE001 - one extension cannot break the round
+            except Exception as error:
                 if propagate and isinstance(error, propagate):
                     raise
                 detail["duration_ms"] = _ms(started)
