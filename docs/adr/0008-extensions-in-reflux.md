@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），未落地。机制当前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约仍由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），未落地。机制当前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -8,7 +8,7 @@ reflux 已经有接缝：`login`、`login.request`、`shell`、`inspect`、`star
 
 填这些接缝的机制却住在产品层：注册表、manifest、白名单加载器、失败回滚、配置合并。于是每加一个 reflux 表面（一个 region、一条新接缝），reSKILL 就要配一个 dataclass 加一行 `apply`——`Page`、`Island`、`Region`、`Uplink`、`Shell`、`AuthGate` 全是 reSKILL 对 reflux 声明的二次描述，只因为 reflux 的注册 API 需要一个已经存在的 app，而扩展在 `create_app()` 之前加载。
 
-结果是同一个机制存在两份：`core/ext/`（通用底座，SkillForge 退役期的临时形态）与 `ext/`（宿主桥）。接缝的所有者是 reflux，填接缝的机制在上一层。
+结果是同一个机制存在两份：`core/ext/`（通用底座，SkillForge 退役期的临时形态）与 `ext/`（宿主桥）。接缝的所有者是 reflux，填接缝的机制在上一层。日志同样如此：reflux 今天零日志，reSKILL 自己接了一遍 structlog，另一个应用再自己接一遍，多应用共用一个部署时格式与字段名必然对不上。
 
 ## 2. 决定
 
@@ -16,7 +16,7 @@ reflux 已经有接缝：`login`、`login.request`、`shell`、`inspect`、`star
 
 reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)` 与 `dispatch(name, event)`。名字是任意字符串，事件是任意对象；机制不校验名字是否存在，不定义事件类型，不维护名字清单（reSKILL 删掉 `PROVIDER_HOOKS` 的那次裁决照搬到 reflux：没有核心拥有的名字表）。
 
-扩展点是宿主自己的事。reflux 的：`shell`、`login`、`login.request`、`inspect`；reSKILL 的：`skill.catalog`、`skill.filter`、`rbac.source`。两边的名字活在各自主体的代码里。
+扩展点是宿主自己的事，名字带所有者前缀：reflux 的是 `reflux.shell`、`reflux.login`、`reflux.login.request`、`reflux.inspect`；reSKILL 的是 `reskill.skill.catalog`、`reskill.skill.filter`、`reskill.rbac.source`。前缀取代保留名清单——归属靠前缀，不靠校验。
 
 ### 2.2 现有接缝成为注册表的第一个用户
 
@@ -37,17 +37,16 @@ reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)
 
 代价是顺序契约从隐式变显式：凡是必须在 app 构造前生效的注册（skill 格式登记、配置加载）要单列成"构造前阶段"，不能再靠"loader 先跑"这件事顺带成立。
 
-### 2.5 日志机制在 reflux
+### 2.5 日志在 reflux：一份配置，两条输出
 
-宿主记录每一次扩展点完成，不把观测性做成 hook：扩展加载前无法记录、dispatch 里再 dispatch 会递归、日志扩展本身能静默关掉观测性。
+日志的集成麻烦，可配置的面却很小：级别、输出目标、格式。每个应用各定义一遍没有意义，而且多应用共用一个部署时各配一份必然不统一。所以这一层收到 reflux：配置只有一份、属于宿主，应用不参与、不覆盖。
 
-- 每个点一条：点名字、扩展名、handler `__qualname__`、duration_ms；
-- 一个点多个 handler 时逐条记录，另加一条总计；
-- loader 每个扩展一条 `load_ms`，另加一条总计；
-- 失败按 warning/error 记同一组名字与耗时；
-- 扩展只能通过 `log_fields` / `log_result` 声明额外字段与返回值，宿主截断长值。
+- **两条输出通道，各自可选、各自有级别。** stdout 是彩色文本（ANSI 转义，遵守 `NO_COLOR` 与非 tty）；文件或其它数据后端是 structlog 的 JSON（落路径，或交给一个写入函数，由部署决定往哪写）。
+- **一条记录一个形状。** 事件名加字段字典，事件名是固定词表：`app.start`、`app.stop`、`device.connect`、`page.draw`、`uplink.received`、`ext.loaded`、`ext.dispatch`、`ext.dispatch.failed`。文本通道排成一行，JSON 通道交给处理器链；两条通道读同一个事件，不各写一套。
+- **扩展点的记录由宿主写。** 一个点一条：点名字、扩展名、handler `__qualname__`、duration_ms；一个点多 handler 时逐条加一条总计；每个扩展一条 `load_ms` 加一条总计；失败按 warning/error 记同一组名字与耗时。不做成 hook：扩展加载前无法记录、dispatch 里再 dispatch 会递归、日志扩展能静默关掉观测性。扩展只能用 `log_fields` / `log_result` 声明额外字段与返回值，宿主截断长值。
+- **入口一次。** `configure(level, console, json, sink)`，或 `configure_from(section)` 吃部署配置里的一个日志段；应用不调用。
 
-输出走 stdlib `logging`：固定的事件名（`ext.loaded`、`ext.dispatch`、`ext.dispatch.failed` 等）加 `extra` 字典。不引 structlog——reflux 今天是零日志，加一整套日志库是它自己不该背的依赖；要 structlog 的部署用标准 logging 集成接上去。
+structlog 因此成为 reflux 的依赖。它在 3.12 上是零运行时依赖的纯 Python 包，比手写 JSON 格式器划算——处理器链、contextvars、时间与异常格式都在里面，自己写只会写出一个更差的子集。
 
 ### 2.6 配置分辨率在 reflux，配置的语法与位置留在 app
 
@@ -66,33 +65,39 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 
 ## 3. 不下沉的东西
 
-- 扩展点的名字与事件族。`SessionEvent` / `ContextEvent` / `TurnEvent` 是 agent 的字段组合，留在 reSKILL，从 `hooks.py` 里拆出去跟注册表分开。
+- 扩展点的名字与事件族。`SessionEvent` / `ContextEvent` / `TurnEvent` 是 agent 的字段组合，属于提供 agent 能力的那条扩展（见 §4），从 `hooks.py` 里拆出去跟注册表分开。
 - skill / tools / memory / user 契约：LLM 工具循环不是渲染层的事。
-- `skill_format` 注册表：它是 provider 槽（`detect` + `load`，格式互斥），不是 hook，属于应用。
+- `skill_format` 注册表：它是 provider 槽（`detect` + `load`，格式互斥），不是 hook。
 - 具体扩展与它们的实现。
 - `bus.py` 与 `api.on`：reSKILL 里 `dispatch_event` 没有任何调用方（唯一引用是 `__init__` 的再导出），客户端请求在 reflux 里已经是 uplink。没有派发方的机制搬进框架，只是把死代码固化。
 
-## 4. reSKILL 不整体做成一个扩展
+## 4. reSKILL 的落法：核心是一条扩展，不是一条大扩展
 
-可以做，但做出来是个坏形状，理由三条：
+扩展依赖扩展、扩展依赖应用的库，这个方向今天就已经成立：`skill_rbac` 的策略在 `reskill/skills/rbac.py`，provider 在 `reskill/skills/`；`skill_rbac` 之所以有意义，是因为 `skills` / `skills_tree` 广播 `skill.filter`，它才当得上第二个注册者。所以"谁依赖谁"不是问题，问题只有一个——**扩展点归谁声明**。
 
-1. **扩展点是可替换单位的集合，不是"功能清单"。** `skills` 与 `skills_tree` 互斥选一、`skill_rbac` 的策略与 `rbac_sql` 的数据源分居两个扩展、`layout` 独占 shell、`auth` 独占 login。收成一个扩展，这些接缝就只剩一个注册者，替换退化成"替换整个产品"，而"项目同名扩展覆盖内置"这条也没了。ADR-0005（功能即扩展，core 只装配）会被反向。
-2. **加载清单本身不是扩展。** 谁决定加载哪些扩展、以什么顺序，是入口的职责；把它塞进被加载的对象里，等于让一个扩展拥有 app。
-3. **agent 运行时是被扩展 import 的库，不是扩展点。** LLM 循环、技能执行、turn 生命周期没有第二个注册者的位置。
+答案按能力归属：agent 运行时声明 `reskill.skill.catalog`、`reskill.skill.filter`、`reskill.tools`、`reskill.prompt.fragment`，它就属于承载这项能力的那条扩展；provider 注册进它的点，`skill_rbac` 注册 `reskill.skill.filter`，`rbac_sql` 提供 `reskill.rbac.source`。换 agent 实现就是换那条扩展，点跟着它走。
 
-可以做的收敛是另一件：reSKILL 从"宿主"退成"发行包"——一个 wheel 里放 runtime 库、内置扩展集、一份加载清单和 CLI，入口只剩 `create_app()` + 清单 + serve。宿主代码归零，扩展的数量与边界不变。
+于是终态是三层：
+
+1. reflux：机制（注册表、dispatch、日志、配置分辨率、loader）与它自己的接缝；
+2. `reskill.core` 扩展：agent 运行时、`reskill.*` 扩展点、skill 作者 API（`Skill`、`entry`、`island`、`ctx`）；
+3. 功能扩展：`chat`、`channel`、`auth`、`layout`、`settings`、`skills`、`skills_tree`、`skill_rbac`、`rbac_sql`、`cgi`。
+
+入口只剩一份清单。`reskill.core` 既是扩展也是库——skill 作者写 `from reskill.skills import Skill, entry, island`，这条导入面在扩展目录里继续可导入；扩展本来就是"一个包 + 一个 `register(api)`"，两件事不矛盾。
+
+仍然不成立的是另一种收法：把十个功能收成一条扩展。那会消灭 `skills` / `skills_tree` 的互斥、`skill_rbac` 与 `rbac_sql` 的策略与数据源分居、`layout` 独占 shell、`auth` 独占 login、项目同名覆盖内置这些"至少有两个可能注册者"的位置，替换退化成整包替换，ADR-0005 的方向被反向。这条作为 rejected shape 记在这里，不作为决定。
 
 ## 5. 代价与风险
 
-- `api = 1` 从 reSKILL 的内部常量变成 reflux 的公开契约，会约束 reflux 自己的演进。ADR 里要写明它是 Python SDK 的便利（加载器导入的就是 Python 包），不是协议能力；其他语言的 SDK 不适用。
-- reflux 目前零日志、没有配置文件的概念，这两处都是新增面。守住三条：stdlib、零新依赖、参数注入。否则框架会慢慢拖进 structlog / pydantic-settings。
-- 顺序契约要显式化（见 2.4），reSKILL 的 skill 格式登记要挪到构造前阶段。
-- 迁移面：reflux 约 600–700 行加测试；reSKILL 删 `core/ext` 的通用部分与 `ext/` 的声明层（约 700–900 行），十个内置扩展的注册调用按新 API 过一遍，`ReskillAPI` 只留 `skill_format` 与 agent 契约。
+- `api = 1` 从 reSKILL 的内部常量变成 reflux 的公开契约，会约束 reflux 自己的演进。要写明它是 Python SDK 的便利（加载器导入的就是 Python 包），不是协议能力；其他语言的 SDK 不适用。
+- 日志的事件名词表与字段名成为公开面：改一次，所有部署的采集规则跟着改。词表按"一个点一个名字"收敛，不按调用点随手加。
+- 顺序契约要显式化（见 2.4），skill 格式登记要挪到构造前阶段。
+- 迁移面：reflux 约 600–700 行（含日志）加测试；reSKILL 删 `core/ext` 的通用部分与 `ext/` 的声明层（约 700–900 行），十个内置扩展的注册调用按新 API 过一遍，hook 名字加前缀。
 
 ## 6. 落地顺序
 
-1. reflux：注册表 + dispatch + 日志 + 测试。把 reflux 自己的三个接缝改用注册表，行为不变（`shell` / `login` 的重复注册从静默覆盖变成报错）。
+1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。
 2. reflux：manifest + loader + `api.config(Model)` + 测试。
-3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；`ReskillAPI` 收窄。
-4. reSKILL：删 `core/ext` 通用部分，配置改成"解析成 dict 交给 loader"；事件族与 `skills`/`tools`/`memory` 契约搬进 `reskill/ext`。
-5. 文档：reSKILL ADR-0005 / 0007 重切（机制换层，裁决不变）；`DESIGN.md` 的分层表从三行改两行。
+3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字加 `reskill.` 前缀。
+4. reSKILL：`core` 收成一条扩展（agent 运行时 + `reskill.*` 点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
+5. 文档：reSKILL ADR-0005 / 0007 重切（机制换层，裁决不变）；`DESIGN.md` 的分层表改两行。
