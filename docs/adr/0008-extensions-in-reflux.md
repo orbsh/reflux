@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**全部落地**：`reflux/hooks.py`（表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`、`on_add`）、`reflux/points.py`（点类树：`Group`/`Point`、`uniq`/`required`/`mode`、`[...]` 点火）、`reflux/logs.py`（一份配置、两条通道）、`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）；reSKILL 只剩领域契约，点树在 `src/reskill/hooks.py`。560 例测试绿。演化过程与判据另见 wiki：[扩展系统的四次重写](https://github.com/orbsh/wiki/blob/main/projects/reflux-extension-case-study.md)。
+Status: **Proposed**（2026-12-11），**全部落地**：`reflux/hooks.py`（表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`、`on_add`）、`reflux/points.py`（点类树：`Group`/`Point`、`uniq`/`required`/`mode`、`[...]` 点火）、`reflux/logs.py`（一份配置、两条通道）、`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）；reSKILL 只剩领域契约，点树在 `src/reskill/hooks.py`。560 例测试绿。演化过程与判据另见 wiki：[扩展系统的四次重写](https://github.com/orbsh/wiki/blob/main/reflux-extension-case-study.md)。
 
 ## 1. 背景
 
