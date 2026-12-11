@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**第 1–2 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）与 `tests/test_extensions.py` 26 例一并落地；530 例测试与 `gen_sdk.py --check` 绿。第 3–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**第 1–4 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）与 `tests/test_extensions.py` 26 例一并落地；530 例测试与 `gen_sdk.py --check` 绿。第 3–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -103,6 +103,12 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 
 B 的收益——核心也走同一套机制、没有特权层——A 全部拿得到：核心照样是清单第一项，照样过 loader，照样可被项目同名扩展覆盖。反过来 A 的收益在 B 里拿不到，除非 reflux 长出 app runner（配置格式、serve CLI、扩展发现、部署目录约定）。同样的运行时换来更多框架面，不划算。
 
+### 4.2 `core` 还没有内容，所以还不是清单里的一条
+
+落地时发现 `core` 没有 `register(api)` 要做的事：扩展点由派发它的那段代码拥有（引擎派发 `llm.*`，provider 派发 `skill.*`），而 agent 运行时是每条会话构造的对象，chat 页面建它的时候把 `ctx.app.hooks` 交给它——表随对象走，不需要一个进程级指针，也就没有"核心扩展"要登记的东西。给 `core` 一个只写 `pass` 的 `register` 就是刚删掉的那种声明层。
+
+所以第 4 步落的是它真正的内容：引擎与 `visible_names`、`rbac.source` 都改成由调用方传表（`LLMAgent(hooks=…)`、`visible_names(…, hooks=…)`、`source(hooks)`），`reskill/current.py` 与 `reskill/ext/dispatch.py` 删除。哪天运行时需要一个 app 级实例（连接池、后台任务、每 app 一份的缓存），`core` 才有可注册的东西，届时按 §4 建它并放进 `required`。
+
 ## 5. 代价与风险
 
 - `api = 1` 从 reSKILL 的内部常量变成 reflux 的公开契约，会约束 reflux 自己的演进。要写明它是 Python SDK 的便利（加载器导入的就是 Python 包），不是协议能力；其他语言的 SDK 不适用。
@@ -115,5 +121,5 @@ B 的收益——核心也走同一套机制、没有特权层——A 全部拿�
 1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。**已落地**（`reflux/hooks.py`、`reflux/logs.py`、`tests/test_hook_table.py` 28 例、`tests/test_logs.py` 18 例）。
 2. reflux：manifest + loader + `api.config(Model)` + 测试。**已落地**（`reflux/extensions.py`、`tests/test_extensions.py` 26 例；`load()` 是函数不是单例，`required` 与 `strict` 两档，`app.extensions` 进 `/inspect`）。
 3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字沿用应用自己的（不加前缀）。
-4. reSKILL：`core` 收成一条扩展（agent 运行时 + 应用自己的扩展点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
+4. reSKILL：`core` 收成一条扩展（agent 运行时 + 应用自己的扩展点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。**部分落地**：`core/ext` 的通用部分已删；`core` 尚未成为清单里的一条，理由见 §4.2。引擎、`visible_names`、`rbac.source` 改为传表，`reskill/current.py` 与 `reskill/ext/dispatch.py` 删除。
 5. 文档：reSKILL ADR-0005 / 0007 重切（机制换层，裁决不变）；`DESIGN.md` 的分层表改两行。

@@ -131,6 +131,6 @@
 
 - [x] reflux：注册表 + dispatch + `logs`（stdout 彩色文本 / structlog JSON 两条通道，一份配置）；三个接缝改用注册表，重复注册从静默覆盖变成报错 — 2026-12-11，`tests/test_hook_table.py` 28 例 + `tests/test_logs.py` 18 例，全量 505 例
 - [x] reflux：manifest + loader + `api.config(Model)`；roots / enabled / settings 由宿主传入，不读全局配置文件；`required` 名单（核心扩展失败即中止启动）— 2026-12-11，`tests/test_extensions.py` 26 例，全量 531 例
-- [ ] reSKILL：删声明层与 `ext/` shim，扩展拿活的 app 注册；`core/ext` 只剩 agent 契约
-- [ ] reSKILL：`core` 收成一条扩展（agent 运行时 + 应用自己的扩展点 + skill 作者 API），功能扩展依赖它；发布形态不变——入口、配置、wheel 仍归 reSKILL
-- [ ] reSKILL：ADR-0005 / 0007 重切，`DESIGN.md` 分层表改两行
+- [x] reSKILL：删声明层与 `ext/` shim，扩展拿活的 app 注册；`core/ext` 只剩 agent 契约 — 2026-12-11，`4ab44dc`（107 例绿）
+- [x] reSKILL：引擎、`visible_names`、`rbac.source` 改为传表，`reskill/current.py` 与 `ext/dispatch.py` 删除 — 2026-12-11，`9e996e4`。`core` 仍不是清单里的一条（没有可注册的内容，理由见 ADR §4.2），发布形态不变
+- [x] reSKILL：ADR-0005 / 0007 订正，`DESIGN.md` 与 `zh-CN` 分层表改两行 — 2026-12-11

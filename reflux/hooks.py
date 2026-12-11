@@ -81,7 +81,8 @@ class Hook:
 class Hooks:
     """The table and its dispatch. `app.hooks` is one of these (with the seams spelled as attributes)."""
 
-    __slots__ = ("_app", "_table", "_loop")
+    # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
+    __slots__ = ("_app", "_table", "_loop", "__weakref__")
 
     def __init__(self, app: Any = None) -> None:
         self._app = app
