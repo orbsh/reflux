@@ -134,5 +134,6 @@
 - [x] reSKILL：删声明层与 `ext/` shim，扩展拿活的 app 注册；`core/ext` 只剩 agent 契约 — 2026-12-11，`4ab44dc`（107 例绿）
 - [x] reSKILL：引擎、`visible_names`、`rbac.source` 改为传表，`reskill/current.py` 与 `ext/dispatch.py` 删除 — 2026-12-11，`9e996e4`。`core` 仍不是清单里的一条（没有可注册的内容，理由见 ADR §4.2），发布形态不变
 - [x] reSKILL：ADR-0005 / 0007 订正，`DESIGN.md` 与 `zh-CN` 分层表改两行 — 2026-12-11
-- [x] 点树（ADR-0008 §2.8）：`reflux/points.py`、`app.hooks.<path>` 注册/派发、`Uniq`/`Required` 标注、`Hooks.extend`/`require`/`check`/`audit`；reSKILL 的 `reskill/hooks.py` 收十四个点，`build_app` 的 `check()` 让"缺 `rbac.source`"中止启动 — 2026-12-11
+- [x] 点树（ADR-0008 §2.8）：`reflux/points.py`、`app.hooks.<path>` 以 `@` 注册、以 `[...]` 点火，点类声明 `uniq`/`required`/`mode`，`Hooks.extend`/`require`/`check`/`audit`；reSKILL 的 `reskill/hooks.py` 收下全部点，`build_app` 的 `check()` 让"缺 `rbac.source`"中止启动 — 2026-12-11（`75aff5c` 改为类形态）
+- [ ] reSKILL 的 handler 去掉 event 参数包：派发点传位置参数，`core/ext` 里只服务参数包的 event 类删除
 - [x] `Seams` 的工厂收进点树 — 2026-12-11，`55fa3eb`：`_seam`/`_seam_events`/`hook_event`/改名能力删除，`on_add` 承担 `shell` 的采纳与 `login` 开门的副作用
