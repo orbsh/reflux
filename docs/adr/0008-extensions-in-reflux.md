@@ -1,10 +1,10 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**第 1–4 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）与 `tests/test_extensions.py` 26 例一并落地；530 例测试与 `gen_sdk.py --check` 绿。第 3–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**全部落地**：`reflux/hooks.py`（表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`、`on_add`）、`reflux/points.py`（点类树：`Group`/`Point`、`uniq`/`required`/`mode`、`[...]` 点火）、`reflux/logs.py`（一份配置、两条通道）、`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）；reSKILL 只剩领域契约，点树在 `src/reskill/hooks.py`。560 例测试绿。演化过程与判据另见 `docs/extension-system-case-study.md`。
 
 ## 1. 背景
 
-reflux 已经有接缝：`login`、`login.request`、`shell`、`inspect`、`startup`、`shutdown`。它们背后是一条单槽表——`App._seam` 直接 `self._hooks[name] = (handler, event)`，第二个注册者静默覆盖第一个（`reflux/application.py:1077`）。"只允许一个 shell、一个 login"的检查不在 reflux 里，在 reSKILL 的 `Contributions.apply` 里事后做。
+reflux 已经有接缝：`login`、`login_request`、`shell`、`inspect`、`startup`、`shutdown`。它们背后是一条单槽表——`App._seam` 直接 `self._hooks[name] = (handler, event)`，第二个注册者静默覆盖第一个（`reflux/application.py:1077`）。"只允许一个 shell、一个 login"的检查不在 reflux 里，在 reSKILL 的 `Contributions.apply` 里事后做。
 
 填这些接缝的机制却住在产品层：注册表、manifest、白名单加载器、失败回滚、配置合并。于是每加一个 reflux 表面（一个 region、一条新接缝），reSKILL 就要配一个 dataclass 加一行 `apply`——`Page`、`Island`、`Region`、`Uplink`、`Shell`、`AuthGate` 全是 reSKILL 对 reflux 声明的二次描述，只因为 reflux 的注册 API 需要一个已经存在的 app，而扩展在 `create_app()` 之前加载。
 
@@ -16,11 +16,11 @@ reflux 已经有接缝：`login`、`login.request`、`shell`、`inspect`、`star
 
 reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)` 与 `dispatch(name, event)`。名字是任意字符串，事件是任意对象；机制不校验名字是否存在，不定义事件类型，不维护名字清单（reSKILL 删掉 `PROVIDER_HOOKS` 的那次裁决照搬到 reflux：没有核心拥有的名字表）。
 
-扩展点是宿主自己的事。名字要不要前缀，取决于这张表是谁的：**reflux 的表是共享的**——每个应用的扩展都往同一张表里注册，所以 reflux 自己的点带 `reflux.` 前缀（`reflux.shell`、`reflux.login`、`reflux.login.request`、`reflux.inspect`），别的应用或扩展才不会无意中撞上；**应用拥有自己的进程和自己的表**，名字就是这个进程里的全局，不加前缀（reSKILL 的点是 `skill.catalog`、`skill.filter`、`rbac.source`）。只有当一个应用被当成扩展装进别人的进程时，它的点才挂上自己的前缀——那时它是 `reskill.*`。前缀取代保留名清单：归属靠前缀，不靠校验。
+扩展点是宿主自己的事。名字要不要前缀，取决于这张表是谁的：**reflux 的表是共享的**——每个应用的扩展都往同一张表里注册，所以 reflux 自己的点带 `reflux.` 前缀（`reflux.shell`、`reflux.login`、`reflux.login_request`、`reflux.inspect`），别的应用或扩展才不会无意中撞上；**应用拥有自己的进程和自己的表**，名字就是这个进程里的全局，不加前缀（reSKILL 的点是 `skill.catalog`、`skill.filter`、`rbac.source`）。只有当一个应用被当成扩展装进别人的进程时，它的点才挂上自己的前缀——那时它是 `reskill.*`。前缀取代保留名清单：归属靠前缀，不靠校验。
 
 ### 2.2 现有接缝成为注册表的第一个用户
 
-`app.hooks.login()` / `login_request()` / `shell()` 保留属性写法（自动补全优于字符串参数），背后走注册表并标 `exclusive=True`；重复注册在注册那一刻报错，取代 `Contributions.apply` 里的事后检查。`inspect` 保持"一个路径一个处理器"。
+`app.hooks.reflux.login` / `login_request` / `shell` 是点（`mode = "read"`、`uniq = True`）：注册是 `@app.hooks.reflux.login`，读取是 `app.hook("reflux.login")`，两者都走同一张表；重复注册在注册那一刻报错，取代 `Contributions.apply` 里的事后检查。`inspect` 保持"一个路径一个处理器"。
 
 排他点只有一个实现，所以框架自己读 `app.hook("login")` 直接调用（每次请求都走，没有理由每次都过一遍 dispatch 与它的记录）；非排他的点是"一轮"，宿主 `await dispatch(...)`。两种读法来自点自己声明的形状，不是两套机制。
 
