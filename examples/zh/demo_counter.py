@@ -24,6 +24,7 @@ from typing import Any
 
 from reflux import Context, signals
 from reflux.sdk import h
+from reflux.sdk.types import Accrete
 
 __all__ = ["HISTORY", "PAGE", "register", "step_line"]
 
@@ -53,7 +54,7 @@ def register(app: Any) -> None:
         app.declare(f"counter.{name}")
 
     @app.page(PAGE, title="计数器")
-    def counter_page(ctx: Context, match) -> None:
+    def counter_page(ctx: Context, match) -> Accrete:
         """一次计数页的绘制：状态声明在头部，处理器是它下面的闭包。"""
         slots = ctx.slot
         # 不上线的三条：只有 `.store(key)`，没有槽。匿名连接存在这条连接的数据里（session），

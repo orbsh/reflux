@@ -105,7 +105,7 @@ def rows_of(ctx: Context) -> signals.Signal:
     return held
 
 
-@app.hooks.shell()
+@app.hooks.reflux.shell
 async def shell(ctx: Context) -> Accrete:
     """每一页都画在里面的那个 frame：一个页头，和 `routes` 这个读槽。
 
@@ -143,7 +143,7 @@ async def shell(ctx: Context) -> Accrete:
     )
 
 
-@app.hooks.login_request()
+@app.hooks.reflux.login_request
 async def demo_view(ctx, state):
     """演示自己的登录面 —— `login.request` 这个接缝，字段名与它的页面用的是同一套。
     """
@@ -169,7 +169,7 @@ def inspect(data):
     return data
 
 
-@app.hooks.login()
+@app.hooks.reflux.login
 async def demo_verify(ctx, credentials, mode):
     """演示的验证器：一个账号，在内存里，其余都交给框架。
 
@@ -434,13 +434,14 @@ def status(request: Request) -> Response:
 
 # 住在各自模块里的两页：导入它们就是在这个应用上声明它们的路由（它们需要
 # `app` 已存在，所以这两行 import 放在这里而不是文件顶部）。
-from . import demo_chat, demo_counter, demo_settings  # noqa: E402
+from . import demo_chat, demo_controls, demo_counter, demo_settings  # noqa: E402
 from .demo import page as walkthrough  # noqa: E402
 
 # 走查页自带四条上行和它画图用的模块宿主；对话页在它声明页面的地方声明它那两条。
 walkthrough.register(app)
 walkthrough.install(app)
 demo_chat.register(app, slots)
+demo_controls.register(app)
 demo_counter.register(app)
 demo_settings.register(app)
 

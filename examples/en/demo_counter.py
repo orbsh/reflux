@@ -27,6 +27,7 @@ from typing import Any
 
 from reflux import Context, signals
 from reflux.sdk import h
+from reflux.sdk.types import Accrete
 
 __all__ = ["HISTORY", "PAGE", "register", "step_line"]
 
@@ -58,7 +59,7 @@ def register(app: Any) -> None:
         app.declare(f"counter.{name}")
 
     @app.page(PAGE, title="Counter")
-    def counter_page(ctx: Context, match) -> None:
+    def counter_page(ctx: Context, match) -> Accrete:
         """One draw of the counter: the state is declared at the top, the handlers below are closures."""
         slots = ctx.slot
         # Three that never reach the wire: only `.store(key)`, no slot. An anonymous connection keeps

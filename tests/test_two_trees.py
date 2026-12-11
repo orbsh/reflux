@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CJK = re.compile(r"[\u4e00-\u9fff]")
 ANY = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")  # CJK text or punctuation
 WORD = re.compile(r"[A-Za-z]{3,}")  # a run of letters, i.e. an English word
-PAGES = ("/", "/about", "/chat", "/counter", "/demo", "/settings")
+PAGES = ("/", "/about", "/chat", "/controls", "/counter", "/demo", "/settings")
 
 
 @functools.cache

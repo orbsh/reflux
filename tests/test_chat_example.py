@@ -275,7 +275,7 @@ class Frames(unittest.TestCase):
 
     def test_the_page_is_one_route_of_the_application(self):
         """A second address is the table's business now, not this page's: `/chat` or nothing."""
-        self.assertEqual([route.path for route in demo_app.app.routes], ["/", "/about", "/chat", "/counter", "/demo", "/settings"])
+        self.assertEqual([route.path for route in demo_app.app.routes], ["/", "/about", "/chat", "/controls", "/counter", "/demo", "/settings"])
         self.assertIsNone(demo_app.app.routes.match("/nope"))
 
     def test_prompt_reads_the_packed_value(self):
