@@ -59,10 +59,15 @@ PROBE = """(() => {
   const picks = card ? [...card.querySelectorAll('.notch.pick')] : [];
   const at = e => e ? [Math.round(e.getBoundingClientRect().left * 10) / 10,
                        Math.round(e.getBoundingClientRect().top * 10) / 10] : null;
-  // The minus is drawn beside the sign, not inside the number: it has no room there.
+  // The minus is drawn beside the sign, not inside the number: it has no room there. Both the
+  // digit and the minus are always in the box (a box that is rebuilt while the hand moves can
+  // swallow a click), so "carries a number" is a question about visibility, not presence.
+  const shown = e => !!e && getComputedStyle(e).display !== 'none';
   const digit = e => {
-    if (!e || !e.querySelector('b')) return null;
-    return (e.querySelector('.sign') ? '-' : '') + e.querySelector('b').textContent;
+    if (!e) return null;
+    const b = e.querySelector('b');
+    if (!shown(b)) return null;
+    return (shown(e.querySelector('.sign')) ? '-' : '') + b.textContent;
   };
   return JSON.stringify({
     open: !!card,
@@ -217,12 +222,58 @@ def main() -> int:
         run = read(cdp, UNSIGNED)
         checks.append(("the pointer lights the run it is on", run["lit"] == 5, f"lit={run['lit']}"))
 
-        # 3 — the same number again is the way back to nothing
+        # 2c — the chip is the placeholder the ladder replaces: while the pointer is on a
+        # candidate it reads THAT number, so "how much" (the lit run) and "which" (the digit)
+        # can never disagree. The pointer is on the top rung from 2b, and 3 was chosen in 2.
+        on_top = read(cdp, UNSIGNED)
+        checks.append(
+            (
+                "the chip reads the candidate under the pointer, not the stored value",
+                on_top["chipDigit"] == "5",
+                f"chip={on_top['chipDigit']} (stored 3)",
+            )
+        )
+        x, y = centre(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[0]")
+        cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
+        time.sleep(0.4)
+        on_bottom = read(cdp, UNSIGNED)
+        checks.append(
+            (
+                "the number follows the pointer down the ladder",
+                on_bottom["chipDigit"] == "1" and on_bottom["lit"] == 1,
+                f"chip={on_bottom['chipDigit']} lit={on_bottom['lit']}",
+            )
+        )
+        # Back on the chip is off the ladder: nothing was chosen, so the stored value returns.
+        x, y = centre(cdp, UNSIGNED + ".querySelector('.picker-chip')")
+        cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="none")
+        time.sleep(0.4)
+        restored = read(cdp, UNSIGNED)
+        checks.append(
+            (
+                "off the ladder, the stored value is back",
+                restored["chipDigit"] == "3" and restored["lit"] == 3,
+                f"chip={restored['chipDigit']} lit={restored['lit']}",
+            )
+        )
+        # Park the pointer: the next section enters a different control, and an enter that
+        # starts where the pointer already stands never fires.
+        leave(cdp)
+
+        # 3 — the same number again is the way back to nothing. The pointer is moved off the
+        # ladder first: while it stands on a notch the chip says THAT number (2c), so "nothing is
+        # stored" is a question asked from off the ladder.
+        hover(cdp, UNSIGNED + ".querySelector('.picker-chip')")
         press(cdp, UNSIGNED + ".querySelectorAll('.picker-card .notch.pick')[2]")
+        leave(cdp)
+        hover(cdp, UNSIGNED + ".querySelector('.picker-chip')")
         cleared = read(cdp, UNSIGNED)
         checks.append(
             ("the same number again clears", cleared["chipDigit"] is None, f"chip={cleared['chipDigit']}")
         )
+        # Closed again before the next widget is entered: an open card lies over the two chips
+        # below it, so "hover the quick chip" would have hovered this card instead.
+        leave(cdp)
 
         # 3a — quick: the head puts the value away and brings it back, and the value it brings
         # back is the one it just dropped (a filter out of the way in one click, back where it was)
