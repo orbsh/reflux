@@ -1,6 +1,6 @@
 # 0008 — 扩展机制住在 reflux：注册表、dispatch、日志、配置分辨率
 
-Status: **Proposed**（2026-12-11），**第 1–2 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；505 例测试与 `gen_sdk.py --check` 绿。第 2–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
+Status: **Proposed**（2026-12-11），**第 1–2 步已落地**（handler 一律 `async def`）：`reflux/hooks.py`（注册表、dispatch、`dispatch_first`、`dispatch_blocking`、`HookRejected`）、`reflux/logs.py`（一份配置、stdout 彩色文本与 structlog JSON 两条通道）、`app.hooks` 从单槽接缝表换成 `Hooks`，三个接缝挂 `reflux.` 前缀并排他；`reflux/extensions.py`（manifest、loader、`ExtensionAPI`、`api.config(Model)`、`required`）与 `tests/test_extensions.py` 26 例一并落地；530 例测试与 `gen_sdk.py --check` 绿。第 3–5 步未落地。机制此前在 `~/world/reSKILL/src/reskill/core/ext/`（`hooks.py` 387 行、`manifest.py` 83、`loader.py` 223、`api.py` 147，从 SkillForge 复制），本决定把它搬到 reflux；扩展点的名字与契约由各宿主自己声明，reSKILL 只留扩展点与实现。
 
 ## 1. 背景
 
@@ -16,7 +16,7 @@ reflux 已经有接缝：`login`、`login.request`、`shell`、`inspect`、`star
 
 reflux 只提供 `hook(name, fn, *, priority, exclusive, log_fields, log_result)` 与 `dispatch(name, event)`。名字是任意字符串，事件是任意对象；机制不校验名字是否存在，不定义事件类型，不维护名字清单（reSKILL 删掉 `PROVIDER_HOOKS` 的那次裁决照搬到 reflux：没有核心拥有的名字表）。
 
-扩展点是宿主自己的事，名字带所有者前缀：reflux 的是 `reflux.shell`、`reflux.login`、`reflux.login.request`、`reflux.inspect`；reSKILL 的是 `reskill.skill.catalog`、`reskill.skill.filter`、`reskill.rbac.source`。前缀取代保留名清单——归属靠前缀，不靠校验。
+扩展点是宿主自己的事。名字要不要前缀，取决于这张表是谁的：**reflux 的表是共享的**——每个应用的扩展都往同一张表里注册，所以 reflux 自己的点带 `reflux.` 前缀（`reflux.shell`、`reflux.login`、`reflux.login.request`、`reflux.inspect`），别的应用或扩展才不会无意中撞上；**应用拥有自己的进程和自己的表**，名字就是这个进程里的全局，不加前缀（reSKILL 的点是 `skill.catalog`、`skill.filter`、`rbac.source`）。只有当一个应用被当成扩展装进别人的进程时，它的点才挂上自己的前缀——那时它是 `reskill.*`。前缀取代保留名清单：归属靠前缀，不靠校验。
 
 ### 2.2 现有接缝成为注册表的第一个用户
 
@@ -78,15 +78,15 @@ reflux 不接管文件格式：KDL、TOML、YAML 是应用的约定。loader 收
 
 扩展依赖扩展、扩展依赖应用的库，这个方向今天就已经成立：`skill_rbac` 的策略在 `reskill/skills/rbac.py`，provider 在 `reskill/skills/`；`skill_rbac` 之所以有意义，是因为 `skills` / `skills_tree` 广播 `skill.filter`，它才当得上第二个注册者。所以"谁依赖谁"不是问题，问题只有一个——**扩展点归谁声明**。
 
-答案按能力归属：agent 运行时声明 `reskill.skill.catalog`、`reskill.skill.filter`、`reskill.tools`、`reskill.prompt.fragment`，它就属于承载这项能力的那条扩展；provider 注册进它的点，`skill_rbac` 注册 `reskill.skill.filter`，`rbac_sql` 提供 `reskill.rbac.source`。换 agent 实现就是换那条扩展，点跟着它走。
+答案按能力归属：agent 运行时声明 `skill.catalog`、`skill.filter`、`tools`、`prompt.fragment`（在它自己的进程里，这些名字就是全局，不加前缀），它就属于承载这项能力的那条扩展；provider 注册进它的点，`skill_rbac` 注册 `skill.filter`，`rbac_sql` 提供 `rbac.source`。换 agent 实现就是换那条扩展，点跟着它走。
 
 于是终态是三层：
 
 1. reflux：机制（注册表、dispatch、日志、配置分辨率、loader）与它自己的接缝；
-2. `reskill.core` 扩展：agent 运行时、`reskill.*` 扩展点、skill 作者 API（`Skill`、`entry`、`island`、`ctx`）；
+2. `core` 扩展：agent 运行时、上面那些扩展点、skill 作者 API（`Skill`、`entry`、`island`、`ctx`）；
 3. 功能扩展：`chat`、`channel`、`auth`、`layout`、`settings`、`skills`、`skills_tree`、`skill_rbac`、`rbac_sql`、`cgi`。
 
-入口只剩一份清单。`reskill.core` 既是扩展也是库——skill 作者写 `from reskill.skills import Skill, entry, island`，这条导入面在扩展目录里继续可导入；扩展本来就是"一个包 + 一个 `register(api)`"，两件事不矛盾。
+入口只剩一份清单。`core` 既是扩展也是库——skill 作者写 `from reskill.skills import Skill, entry, island`，这条导入面在扩展目录里继续可导入；扩展本来就是"一个包 + 一个 `register(api)`"，两件事不矛盾。
 
 仍然不成立的是另一种收法：把十个功能收成一条扩展。那会消灭 `skills` / `skills_tree` 的互斥、`skill_rbac` 与 `rbac_sql` 的策略与数据源分居、`layout` 独占 shell、`auth` 独占 login、项目同名覆盖内置这些"至少有两个可能注册者"的位置，替换退化成整包替换，ADR-0005 的方向被反向。这条作为 rejected shape 记在这里，不作为决定。
 
@@ -113,6 +113,6 @@ B 的收益——核心也走同一套机制、没有特权层——A 全部拿�
 
 1. reflux：注册表 + dispatch + `logs`（两条通道）+ 测试；三个接缝改用注册表并挂 `reflux.` 前缀，重复注册从静默覆盖变成报错。**已落地**（`reflux/hooks.py`、`reflux/logs.py`、`tests/test_hook_table.py` 28 例、`tests/test_logs.py` 18 例）。
 2. reflux：manifest + loader + `api.config(Model)` + 测试。**已落地**（`reflux/extensions.py`、`tests/test_extensions.py` 26 例；`load()` 是函数不是单例，`required` 与 `strict` 两档，`app.extensions` 进 `/inspect`）。
-3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字加 `reskill.` 前缀。
-4. reSKILL：`core` 收成一条扩展（agent 运行时 + `reskill.*` 点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
+3. reSKILL：删 `ext/contributions.py` 的声明层，扩展拿活的 app 注册；hook 名字沿用应用自己的（不加前缀）。
+4. reSKILL：`core` 收成一条扩展（agent 运行时 + 应用自己的扩展点 + skill 作者 API），功能扩展依赖它；`core/ext` 通用部分删除。
 5. 文档：reSKILL ADR-0005 / 0007 重切（机制换层，裁决不变）；`DESIGN.md` 的分层表改两行。

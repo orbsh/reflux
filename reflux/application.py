@@ -1103,7 +1103,7 @@ class App:
         """The handler registered for a point, if there is one.
 
         A short name is the framework's own (`hook("login")` is `hook("reflux.login")`); an extension's
-        point is read from the table itself (`app.hooks.hook("reskill.skill.filter")`).
+        point is read from the table itself (`app.hooks.hook("skill.filter")`).
         """
         return self.hooks.hook(name if name.startswith("reflux.") else f"reflux.{name}")
 

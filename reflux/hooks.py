@@ -1,9 +1,11 @@
 """The hook table: one registry per app, and the dispatch that runs it.
 
 A hook is a name and a list of handlers. Nothing here knows what a name means — `reflux.login`
-belongs to reflux, `reskill.skill.filter` belongs to the application that declares it, and the table
-treats both as strings. The owner of the name documents its event and its return value; the registry
-only guarantees the order, the isolation, and the record of what ran.
+belongs to reflux, `skill.filter` belongs to the application that declares it, and the table treats
+both as strings. A prefix says whose table a name lives in: reflux prefixes its own because its table
+is shared with every app's extensions; an application does not, because the process is its own. The
+owner of the name documents its event and its return value; the registry only guarantees the order,
+the isolation, and the record of what ran.
 
 Four rules, and they are the whole of the mechanism:
 
