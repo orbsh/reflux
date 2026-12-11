@@ -51,3 +51,12 @@ include = [
     "/pyproject.toml",
     "/README.md",
 ]
+
+[tool.ruff]
+# Two files are codegen output (`tools/gen_sdk.py`): `types.py` the type layer, `builders.py` its
+# builders. Rewriting them — import order, `__all__` sorting, a newer decorator — is exactly what
+# makes `gen_sdk.py --check` drift, so the linter leaves them to the generator.
+extend-exclude = [
+    "reflux/sdk/types.py",
+    "reflux/sdk/builders.py",
+]
