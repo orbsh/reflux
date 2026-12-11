@@ -453,7 +453,7 @@ class Hooks(Group):
             )
         return winner
 
-    def dispatch_blocking(self, name: str, event: Any, timeout: float = 30.0) -> list[Any]:
+    def dispatch_blocking(self, name: str, *args: Any, timeout: float = 30.0) -> list[Any]:
         """The one bridge from a synchronous thread into an async handler.
 
         Refuses to run on the loop thread (there `await dispatch` is the answer), refuses silently
@@ -471,7 +471,7 @@ class Hooks(Group):
             logs.event("ext.dispatch.failed", level="warning", hook=name, error="no loop captured yet")
             return []
         try:
-            future = asyncio.run_coroutine_threadsafe(self.dispatch(name, event), self._loop)
+            future = asyncio.run_coroutine_threadsafe(self.dispatch(name, *args), self._loop)
             return future.result(timeout)
         except FutureTimeout:
             logs.event("ext.dispatch.failed", level="warning", hook=name, error=f"timed out after {timeout}s")
