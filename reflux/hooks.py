@@ -46,12 +46,13 @@ import time
 from collections.abc import Callable, Coroutine
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Any, TypeVar
 
 from . import logs
-from .points import Point, Spec, Uniq
+from .points import Group, Node, Point
 
-Handler = Callable[[Any], Coroutine[Any, Any, Any]]
+Handler = Callable[..., Coroutine[Any, Any, Any]]
+N = TypeVar("N", bound=Node)
 
 
 class HookRejected(Exception):
@@ -82,15 +83,36 @@ class Hook:
     exclusive: bool = False
 
 
-class RefluxHook(Point):
+class Login(Point):
+    """`(ctx, credentials, mode) -> (ok, user, info)`: prove a credential."""
+
+    uniq = True
+    mode = "read"
+
+
+class LoginRequest(Point):
+    """`(ctx, state) -> node`: the surface the login form is drawn in."""
+
+    uniq = True
+    mode = "read"
+
+
+class Shell(Point):
+    """`(ctx) -> node`: the frame around every page."""
+
+    uniq = True
+    mode = "read"
+
+
+class RefluxHook(Group):
     """reflux's own points. Prefixed in the table (`reflux.*`) because the table is shared."""
 
-    login: Annotated[Callable[..., Any], Uniq]
-    login_request: Annotated[Callable[..., Any], Uniq]
-    shell: Annotated[Callable[..., Any], Uniq]
+    login: Login
+    login_request: LoginRequest
+    shell: Shell
 
 
-class Hooks(Point):
+class Hooks(Group):
     """The tree's root and the app's table: `app.hooks.reflux.login`, `app.hooks.skill.filter`.
 
     Every name is an attribute of `Point` subclasses, so a misspelt point is an `AttributeError`
@@ -103,7 +125,6 @@ class Hooks(Point):
 
     # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
     __slots__ = (
-        "__weakref__",
         "_app",
         "_extra",
         "_loop",
@@ -113,13 +134,16 @@ class Hooks(Point):
         "_table",
     )
 
+    # An extension's subtree joins at its root name (see `extend`), by full path.
+    _extra: dict[str, type[Node]]
+
     def __init__(self, app: Any = None) -> None:
         super().__init__(hooks=self, prefix="")
         self._app = app
         self._table: dict[str, list[Hook]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
         # Sub-trees an extension brought at load time (see `extend`), by full path.
-        self._extra: dict[str, Spec] = {}
+        self._extra = {}
         # Points a loaded extension said it needs: `{path: who}` (see `require`).
         self._required_by: dict[str, str] = {}
         # Every name a dispatch actually asked for, so `audit` can catch a typo that nobody
@@ -241,12 +265,12 @@ class Hooks(Point):
         to the point. A name that is not in the tree is refused here — a typo must not become a
         check that never runs.
         """
-        declared = {path for path, _ in self._walk()}
+        declared = {path for path, _ in self._declared()}
         if name not in declared:
             raise KeyError(f"{name!r} is not a declared point; cannot require it")
         self._required_by[name] = by
 
-    def extend(self, name: str, point_class: type[Point]) -> Point:
+    def extend(self, name: str, point_class: type[N]) -> N:
         """Add a subtree this app's extensions own: `api.hooks.extend("pay", PayHook)`.
 
         The class *is* the declaration: its annotations are the points and their constraints, and the
@@ -254,32 +278,22 @@ class Hooks(Point):
         The same class twice is idempotent (a loader may re-run); a different class under the same
         name is an error, and so is shadowing a name the app declares itself.
         """
-        if name in (getattr(type(self), "__specs__", {}) or {}):
+        if name in (getattr(type(self), "__children__", {}) or {}):
             raise RuntimeError(f"{name!r} is declared by the app itself; an extension cannot shadow it")
         previous = self._extra.get(name)
-        if previous is not None and previous.child is not point_class:
-            owner = getattr(previous.child, "__name__", "another extension")
+        if previous is not None and previous is not point_class:
+            owner = getattr(previous, "__name__", "another extension")
             raise RuntimeError(f"{name!r} is already declared by {owner}")
-        group = Spec(name=name, kind="group", child=point_class)
-        self._extra[name] = group
-        for child, spec in (getattr(point_class, "__specs__", {}) or {}).items():
-            self._extra[f"{name}.{child}"] = spec
-        return self._bind(group)
+        self._extra[name] = point_class
+        return point_class(hooks=self, prefix=name)
 
-    def _walk(self, cls: type | None = None, prefix: str = "") -> Any:
-        """Every leaf in the tree, as `(path, spec)` — the declaration side of the table."""
-        top = cls is None
-        cls = type(self) if top else cls
-        for name, spec in (getattr(cls, "__specs__", {}) or {}).items():
-            path = f"{prefix}.{name}" if prefix else name
-            if spec.kind == "group" and spec.child is not None:
-                yield from self._walk(spec.child, path)
-            else:
-                yield path, spec
-        if top:  # subtrees hang off the root, so only the root's pass visits them
-            for path, spec in sorted(self._extra.items()):
-                if spec.kind != "group":
-                    yield path, spec
+    def _declared(self) -> Any:
+        """Every declared node, as `(path, class)` — the app's own tree plus extension subtrees."""
+        yield from type(self)._walk()
+        for path, cls in sorted(self._extra.items()):
+            yield path, cls
+            if issubclass(cls, Group):
+                yield from cls._walk(path)
 
     def check(self) -> list[str]:
         """What a started app must not have: a `Required` point with nobody behind it.
@@ -288,11 +302,13 @@ class Hooks(Point):
         the app would start and silently do nothing at that point.
         """
         problems: list[str] = []
-        for path, spec in self._walk():
+        for path, cls in self._declared():
+            if not (isinstance(cls, type) and issubclass(cls, Point)):
+                continue
             found = self._table.get(path, ())
-            if spec.required and not found:
+            if cls.required and not found:
                 problems.append(f"{path}: required, but nothing registered")
-            if spec.unique and len(found) > 1:
+            if cls.uniq and len(found) > 1:
                 problems.append(f"{path}: unique, but {len(found)} registered")
         for path, by in self._required_by.items():
             if not self._table.get(path):
@@ -306,7 +322,7 @@ class Hooks(Point):
         registered by hand, and a name dispatched that nobody registered, are the same mistake seen
         from two sides.
         """
-        declared = {path for path, _ in self._walk()}
+        declared = {path for path, _ in self._declared()}
         used = set(self._table) | self._seen
         return sorted(name for name in used if name not in declared)
 
@@ -324,8 +340,7 @@ class Hooks(Point):
     async def dispatch(
         self,
         name: str,
-        event: Any,
-        *,
+        *args: Any,
         propagate: tuple[type[BaseException], ...] = (),
     ) -> list[Any]:
         """Run every handler for `name` in order; return the values that came back.
@@ -337,6 +352,7 @@ class Hooks(Point):
         """
         self._loop = asyncio.get_running_loop()
         self._seen.add(name)
+        event = args[0] if len(args) == 1 else args
         handlers = tuple(self._table.get(name, ()))
         results: list[Any] = []
         details: list[dict[str, Any]] = []
@@ -348,7 +364,7 @@ class Hooks(Point):
             for field in handler.log_fields:
                 detail[field] = _short(getattr(event, field, None))
             try:
-                result = await handler.fn(event)
+                result = await handler.fn(*args)
             except HookRejected as refusal:
                 detail["duration_ms"] = _ms(started)
                 logs.event(
@@ -381,7 +397,7 @@ class Hooks(Point):
             )
         return results
 
-    async def dispatch_first(self, name: str, event: Any) -> Any | None:
+    async def dispatch_first(self, name: str, *args: Any) -> Any | None:
         """Run in order and stop at the first non-`None` answer — the "who claims this" round.
 
         Same isolation as `dispatch`, and for the same reason: a broken candidate must not stop the
@@ -390,6 +406,7 @@ class Hooks(Point):
         """
         self._loop = asyncio.get_running_loop()
         self._seen.add(name)
+        event = args[0] if len(args) == 1 else args
         handlers = tuple(self._table.get(name, ()))
         details: list[dict[str, Any]] = []
         round_started = time.perf_counter()
@@ -401,7 +418,7 @@ class Hooks(Point):
             for field in handler.log_fields:
                 detail[field] = _short(getattr(event, field, None))
             try:
-                result = await handler.fn(event)
+                result = await handler.fn(*args)
             except HookRejected as refusal:
                 detail["duration_ms"] = _ms(started)
                 logs.event(

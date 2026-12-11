@@ -1,296 +1,167 @@
-"""Points as attributes: the tree an app declares, and the binding to its table.
+"""Points as classes: a namespace holds points, a point is an interface.
 
-The table in `hooks.py` is a dict keyed by name; this module is the *shape* of those names. A point
-is an attribute (`app.hooks.skill.filter`), a namespace is a class (`class SkillHook(Point)`), and a
-constraint is an annotation (`Annotated[Callable, Uniq & Required]`). Three consequences, and they are
-the reason it exists:
+A namespace is a `Group` subclass with annotated children; a point is a `Point` subclass whose class
+attributes say what it promises. Registering and firing are different syntaxes, so nothing has to
+guess whether an argument is a handler or an event:
 
-- a misspelt point is an `AttributeError`, at import or first call, never a name nobody registered;
-- a constraint sits next to the point it constrains, so the two cannot drift;
-- the name's namespace is the class hierarchy, so no textual prefix rule is needed to say whose table
-  a name lives in.
+    class Complete(Point):
+        uniq = True
+        mode = "read"
+        async def __getitem__(self, args: tuple[TurnCtx, Turn]) -> bool: ...   # the interface
 
-The binding is per app: `app.hooks` is the root, and `app.hooks.skill` is that app's `SkillHook`
-instance, not a class-level singleton. Two apps in one process are two trees over two tables.
+    class Turn(Group):
+        complete: Complete
 
-`check()` is the startup gate: every `Required` point must have a handler once the extensions are
-loaded, and every `Uniq` point must still have at most one. `audit()` is the test-time gate: a name
-the table holds but the tree never declared is a point someone dispatched bare, and it should fail CI
-rather than show up as a silent no-op.
+    class Skill(Group):
+        turn: Turn
+
+    @app.hooks.skill.turn.complete            # register: the point is a decorator
+    async def complete(ctx, turn) -> bool: ...
+
+    await app.hooks.skill.turn.complete[ctx, turn]   # fire: arguments, not an event object
+
+The handler's parameters are the caller's parameters, so Python checks the call. Wrapping them in an
+event dataclass would hide the real signature and turn a wrong argument into a `KeyError` three frames
+down; the old `dispatch("skill.filter", ev)` could not check anything at all.
+
+`mode` says how a point consumes its handlers: `all` collects the results, `first` stops at the first
+non-`None` answer (`"who claims this"`), `read` calls the single implementation and returns its own
+answer (`read` therefore requires `uniq`). Contracts are checked when the class is created and again
+after loading (`Hooks.check`); firing adds no checks to the round.
+
+The binding is per app: `app.hooks` is the root and `app.hooks.skill` is that app's `Skill` instance,
+not a class-level singleton. Two apps in one process are two trees over two tables.
 """
 
 from __future__ import annotations
 
-import functools
-import inspect
-from dataclasses import dataclass
-from typing import Annotated, Any, ClassVar, get_args, get_origin, get_type_hints
+from typing import Any, ClassVar, get_type_hints
 
-__all__ = [
-    "Marker",
-    "Point",
-    "Required",
-    "Spec",
-    "Uniq",
-]
+__all__ = ["Group", "Node", "Point"]
 
 
-class Marker:
-    """A constraint on a point, combinable with `&`: `Uniq & Required`.
+class Node:
+    """Anything in the tree: a namespace or a point. Knows its table and its own path."""
 
-    Instances, not classes: `int & str` is a TypeError, but two marker objects can define `__and__`
-    and the annotation reads as written.
-    """
+    __slots__ = ("__weakref__", "_hooks", "_prefix")
 
-    __slots__ = ("parts",)
-
-    def __init__(self, *parts: str) -> None:
-        self.parts = parts
-
-    def __and__(self, other: Marker) -> Marker:
-        if not isinstance(other, Marker):
-            return NotImplemented
-        return Marker(*self.parts, *other.parts)
-
-    def __or__(self, other: Marker) -> Marker:
-        return self.__and__(other)
-
-    def __repr__(self) -> str:
-        return " & ".join(self.parts)
-
-
-Uniq = Marker("unique")
-Required = Marker("required")
-
-
-@dataclass(frozen=True, slots=True)
-class Spec:
-    """What one attribute of a point class declares."""
-
-    name: str
-    kind: str  # "group" or "leaf"
-    marks: frozenset[str] = frozenset()
-    child: type | None = None
+    def __init__(self, hooks: Any = None, prefix: str = "") -> None:
+        self._hooks = hooks
+        self._prefix = prefix
 
     @property
-    def unique(self) -> bool:
-        return "unique" in self.marks
-
-    @property
-    def required(self) -> bool:
-        return "required" in self.marks
+    def path(self) -> str:
+        return self._prefix
 
     def __repr__(self) -> str:
-        mark = f" [{', '.join(sorted(self.marks))}]" if self.marks else ""
-        target = self.child.__name__ if self.child else "Callable"
-        return f"<{self.kind} {self.name}: {target}{mark}>"
+        return f"<{type(self).__name__} {self._prefix or '/'}>"
 
 
-def _split(annotation: Any) -> tuple[Any, frozenset[str]]:
-    if get_origin(annotation) is not Annotated:
-        return annotation, frozenset()
-    args = get_args(annotation)
-    marks = frozenset(
-        part for meta in args[1:] for part in getattr(meta, "parts", ())
-    )
-    return args[0], marks
+class _Child:
+    """A declared child, as a descriptor: the class itself on class access, a bound node on a tree.
 
-
-def _is_handler(value: Any) -> bool:
-    """A decorated function, not an event.
-
-    Deliberately narrower than `callable()`: an event dataclass is never a routine, and a mistake
-    here would register an event as a handler instead of failing.
-    """
-    return inspect.isroutine(value) or isinstance(value, functools.partial)
-
-
-class _Contract:
-    """The readonly view behind a class-level access: `SkillHook.filter.unique`.
-
-    Reading the contract needs no app: a linter, a doc test or `check()` can ask what a point is
-    without building one. Attribute access walks the child specs, so `AppHooks.skill.execute` reads
-    like the instance access it mirrors.
+    Class access returns the child class, so a linter or a doc test can ask what a point promises
+    (`SkillHook.filter.uniq`) without an app.
     """
 
-    __slots__ = ("spec",)
+    __slots__ = ("child", "name")
 
-    def __init__(self, spec: Spec) -> None:
-        self.spec = spec
-
-    def __getattr__(self, name: str) -> Any:
-        child = self.spec.child
-        specs = getattr(child, "__specs__", {}) if child is not None else {}
-        if name in specs:
-            return _Contract(specs[name])
-        try:
-            return getattr(self.spec, name)
-        except AttributeError:
-            raise AttributeError(
-                f"{self.spec.name!r} has no point or attribute {name!r}"
-            ) from None
-
-    def __repr__(self) -> str:
-        return repr(self.spec)
-
-
-class _Field:
-    """One attribute of a point class, as a descriptor.
-
-    Class access yields the contract (readable without an app); instance access binds the spec to
-    that tree's table and returns the next node.
-    """
-
-    __slots__ = ("spec",)
-
-    def __init__(self, spec: Spec) -> None:
-        self.spec = spec
+    def __init__(self, name: str, child: type[Node]) -> None:
+        self.name = name
+        self.child = child
 
     def __get__(self, obj: Any, owner: type | None = None) -> Any:
         if obj is None:
-            return _Contract(self.spec)
-        return obj._bind(self.spec)
-
-    def __repr__(self) -> str:
-        return f"<field {self.spec!r}>"
+            return self.child
+        path = f"{obj._prefix}.{self.name}" if obj._prefix else self.name
+        return self.child(hooks=obj._hooks, prefix=path)
 
 
-class Point:
-    """A node of the tree: a namespace, a point, or both.
+class Group(Node):
+    """A namespace: its annotated attributes are its children."""
 
-    `app.hooks` is the root (`Hooks` in `hooks.py`); every attribute is either another `Point` or a
-    leaf. A leaf registers when handed a routine and dispatches when handed anything else, so
-
-        @app.hooks.skill.filter
-        async def filter_skills(event): ...
-
-        await app.hooks.skill.filter(event)
-
-    are the same object, the way `@app.shell` and `app.shell()` are for reflux's own seams.
-    """
-
-    __specs__: ClassVar[dict[str, Spec]] = {}
-    __slots__ = ("_hooks", "_prefix", "_spec")
+    __children__: ClassVar[dict[str, type[Node]]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        inherited = dict(getattr(cls, "__specs__", {}) or {})
-        raw = inspect.get_annotations(cls)
-        if not raw:
-            cls.__specs__ = inherited
-            return
-        hints = get_type_hints(cls, include_extras=True)
-        specs = inherited
-        for name in raw:
-            try:
-                base, marks = _split(hints[name])
-            except KeyError:
+        children = dict(getattr(cls, "__children__", {}) or {})
+        for name, child in get_type_hints(cls).items():
+            if name.startswith("_") or not (isinstance(child, type) and issubclass(child, Node)):
                 continue
-            kind = "group" if isinstance(base, type) and issubclass(base, Point) else "leaf"
-            specs[name] = Spec(
-                name=name,
-                kind=kind,
-                marks=marks,
-                child=base if kind == "group" else None,
-            )
-            setattr(cls, name, _Field(specs[name]))
-        cls.__specs__ = specs
-
-    def __init__(
-        self,
-        hooks: Any = None,
-        prefix: str = "",
-        spec: Spec | None = None,
-    ) -> None:
-        self._hooks = hooks
-        self._prefix = prefix
-        self._spec = spec
-
-    # --- binding ----------------------------------------------------------------------
-
-    def _bind(self, spec: Spec) -> Point:
-        path = f"{self._prefix}.{spec.name}" if self._prefix else spec.name
-        if spec.kind == "group":
-            assert spec.child is not None
-            return spec.child(hooks=self._hooks, prefix=path)
-        return Point(hooks=self._hooks, prefix=path, spec=spec)
-
-    @property
-    def _path(self) -> str:
-        return self._prefix
-
-    # --- register / dispatch ----------------------------------------------------------
-
-    def __call__(self, arg: Any = None, **kwargs: Any) -> Any:
-        if not self._prefix or self._spec is None:
-            raise TypeError(f"{self._prefix or 'the root'} is a namespace, not a point")
-        if arg is not None and _is_handler(arg):
-            return self._register(arg, **kwargs)
-        return self._dispatch(arg, **kwargs)
+            children[name] = child
+            setattr(cls, name, _Child(name, child))
+        cls.__children__ = children
 
     def __getattr__(self, name: str) -> Any:
-        # A name the class did not declare: an extension may have brought it (see `Hooks.extend`).
+        # A name no class declared: an extension may have brought a subtree (see `Hooks.extend`).
         hooks = self._hooks
         extra = getattr(hooks, "_extra", None) if hooks is not None else None
         if extra:
             path = f"{self._prefix}.{name}" if self._prefix else name
-            spec = extra.get(path)
-            if spec is not None:
-                return self._bind(spec)
-        declared = sorted(type(self).__specs__)
+            child = extra.get(path)
+            if child is not None:
+                return child(hooks=hooks, prefix=path)
+        declared = sorted(type(self).__children__)
         raise AttributeError(
             f"{type(self).__name__} has no point {name!r}; declared: {', '.join(declared) or 'none'}"
         )
 
-    def _register(
-        self,
-        fn: Any,
-        *,
-        priority: int = 100,
-        ext: str | None = None,
-        log_fields: tuple[str, ...] | list[str] = (),
-        log_result: bool = False,
-    ) -> Any:
+    @classmethod
+    def _walk(cls, prefix: str = "") -> Any:
+        """Every declared point and namespace under this class, as `(path, class)`."""
+        for name, child in getattr(cls, "__children__", {}).items():
+            path = f"{prefix}.{name}" if prefix else name
+            yield path, child
+            if issubclass(child, Group):
+                yield from child._walk(path)
+
+
+class Point(Node):
+    """A point: a leaf that registers with `@` and fires with `[...]`."""
+
+    mode: ClassVar[str] = "all"
+    uniq: ClassVar[bool] = False
+    required: ClassVar[bool] = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.mode not in ("all", "first", "read"):
+            raise TypeError(f"{cls.__name__}.mode must be all, first or read, not {cls.mode!r}")
+        if cls.mode == "read" and not cls.uniq:
+            raise TypeError(f"{cls.__name__} reads its one handler, so it must set uniq = True")
+
+    # --- register ---------------------------------------------------------------------
+
+    def __call__(self, fn: Any) -> Any:
+        """Register a handler: `@app.hooks.skill.filter`."""
+        if not callable(fn):
+            raise TypeError(
+                f"{self._prefix!r} registers a handler; fire it with `{self._prefix}[...]`"
+            )
         if self._hooks is None:  # pragma: no cover - class-level access
             raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        self._hooks.add(
-            self._prefix,
-            fn,
-            priority=priority,
-            ext=ext,
-            exclusive=bool(self._spec and self._spec.unique),
-            log_fields=log_fields,
-            log_result=log_result,
-        )
+        self._hooks.add(self._prefix, fn, exclusive=self.uniq)
         return fn
 
-    def _dispatch(
-        self,
-        event: Any,
-        *,
-        propagate: tuple[type[BaseException], ...] = (),
-    ) -> Any:
+    # --- fire -------------------------------------------------------------------------
+
+    def __getitem__(self, args: Any) -> Any:
+        """Fire the point: `await app.hooks.skill.filter[ctx, user, skills]`.
+
+        Returns a coroutine; `read` resolves to the handler's own answer (`None` when absent).
+        """
         if self._hooks is None:  # pragma: no cover - class-level access
             raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        return self._hooks.dispatch(self._prefix, event, propagate=propagate)
+        if not isinstance(args, tuple):
+            args = (args,)
+        if self.mode == "read":
+            return self._read(args)
+        if self.mode == "first":
+            return self._hooks.dispatch_first(self._prefix, *args)
+        return self._hooks.dispatch(self._prefix, *args)
 
-    def first(self, event: Any) -> Any:
-        """The first non-`None` answer — for a point designed as "who claims this"."""
-        if self._hooks is None:  # pragma: no cover
-            raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        return self._hooks.dispatch_first(self._prefix, event)
-
-    def blocking(self, event: Any, timeout: float = 30.0) -> Any:
-        """The one bridge from a synchronous thread (see `Hooks.dispatch_blocking`)."""
-        if self._hooks is None:  # pragma: no cover
-            raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        return self._hooks.dispatch_blocking(self._prefix, event, timeout)
-
-    def one(self) -> Any:
-        """The handler this point has, if it has exactly one (a `Uniq` seam)."""
-        if self._hooks is None:  # pragma: no cover
-            raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        return self._hooks.hook(self._prefix)
-
-    def __repr__(self) -> str:
-        return f"<point {self._prefix or '/'}>"
+    async def _read(self, args: tuple[Any, ...]) -> Any:
+        handler = self._hooks.hook(self._prefix)
+        if handler is None:
+            return None
+        return await handler(*args)
