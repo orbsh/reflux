@@ -26,12 +26,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Cdp, console_errors, report, open_page  # noqa: E402
-from reflux import wire  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.sdk import h  # noqa: E402
-from reflux.sdk._parse import dump  # noqa: E402
-from tests.types_fixture import ASSET_BACKED, NODES, text  # noqa: E402
+from cdp import Cdp, console_errors, open_page, report
+
+from reflux import wire
+from reflux.application import App
+from reflux.sdk import h
+from reflux.sdk._parse import dump
+from tests.types_fixture import ASSET_BACKED, NODES, text
 
 PAGE = "/"
 PANEL = "t3-panel"  # the fixture's id: an inline panel is only observable by clicking it open
@@ -147,7 +148,7 @@ def main() -> int:
         "%COUNTS%", "\n  ".join(f"counts[{tag!r}] = all({sel!r}).length;" for tag, sel in ROLE.items())
     )
 
-    with open_page(path=PAGE, app=app, settle=0.5) as (cdp, base):
+    with open_page(path=PAGE, app=app, settle=0.5) as (cdp, _base):
         device = next(iter(app.live()), None)
         if device is None:
             print("no device: the page never connected")

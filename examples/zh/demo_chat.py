@@ -224,7 +224,7 @@ async def stream(ctx: Context, chat: Chat, reply: Slot, context: list[Turn]) -> 
                 await asyncio.sleep(chat.delay)
     except asyncio.CancelledError:  # 关机或设备消失：不是模型的失败，也不是一条气泡
         raise
-    except Exception as exc:  # 模型是远端系统：它的失败是数据，不是控制流
+    except Exception as exc:  # noqa: BLE001 — 模型是远端系统：它的失败是数据，不是控制流
         failure = exc
     finally:
         chat.busy = False

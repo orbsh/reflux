@@ -27,11 +27,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Ws, report, open_page  # noqa: E402
+from cdp import Ws, open_page, report
 
-from examples.zh import demo_app as demo  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.routes import Routes  # noqa: E402
+from examples.zh import demo_app as demo
+from reflux.application import App
 
 
 def wait_for(condition, timeout: float = 5.0) -> bool:
@@ -47,7 +46,7 @@ def wait_for(condition, timeout: float = 5.0) -> bool:
 def browser_phase() -> list[tuple[str, bool, str]]:
     app = demo.app
     checks: list[tuple[str, bool, str]] = []
-    with open_page(app=app) as (cdp, base):
+    with open_page(app=app) as (cdp, _base):
         opened = wait_for(lambda: app.stats["issued"] == 1 and len(app.live()) == 1)
         device = next(iter(app.live()), None)
         checks.append(

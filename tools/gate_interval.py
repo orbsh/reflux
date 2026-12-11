@@ -28,11 +28,12 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Cdp, console_errors, open_page, report  # noqa: E402
-from reflux import Slot, wire  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.sdk import h  # noqa: E402
-from reflux.sdk._parse import dump  # noqa: E402
+from cdp import Cdp, console_errors, open_page, report
+
+from reflux import Slot, wire
+from reflux.application import App
+from reflux.sdk import h
+from reflux.sdk._parse import dump
 
 PAGE = "/"
 
@@ -110,8 +111,8 @@ def tree() -> Any:
 def centre(cdp: Cdp, expr: str) -> tuple[float, float]:
     box = json.loads(
         cdp.eval(
-            "(() => { const r = (%s).getBoundingClientRect();"
-            " return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()" % expr
+            f"(() => {{ const r = ({expr}).getBoundingClientRect();"
+            " return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()"
         )
     )
     return box[0], box[1]
@@ -150,7 +151,7 @@ def main() -> int:
     app.on("gate.interval", lambda ctx, frame: frames.append(frame))
     checks: list[tuple[str, bool, str]] = []
 
-    with open_page(path=PAGE, app=app, settle=0.8) as (cdp, base):
+    with open_page(path=PAGE, app=app, settle=0.8) as (cdp, _base):
         device = next(iter(app.live()), None)
         if device is None:
             print("no device: the page never connected")
@@ -198,12 +199,12 @@ def main() -> int:
         # 2a — one colour: the chip holding the value and the rung it lights are the same tint
         seen_colour = json.loads(
             cdp.eval(
-                "(() => { const w = %s;"
+                f"(() => {{ const w = {UNSIGNED};"
                 " const rungs = [...w.querySelectorAll('.picker-card .notch.pick')];"
                 " const at = e => e ? getComputedStyle(e).color : null;"
                 " return JSON.stringify({chip: at(w.querySelector('.picker-chip')),"
                 "  lit: at(rungs.filter(r => r.classList.contains('lit'))[0]),"
-                "  unlit: at(rungs.filter(r => !r.classList.contains('lit'))[0])}); })()" % UNSIGNED
+                "  unlit: at(rungs.filter(r => !r.classList.contains('lit'))[0])}); })()"
             )
         )
         checks.append(

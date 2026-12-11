@@ -35,9 +35,10 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
@@ -562,7 +563,7 @@ def beat_focus(ctx: Context, run: Run, s: Slots) -> None:
     run.graph_updates.add("graph-focus")
 
 
-BEATS: tuple[tuple[str, Callable[[Context, Run, Demo], None]], ...] = (
+BEATS: tuple[tuple[str, Callable[[Context, Run, Slots], None]], ...] = (
     ("消息入场", beat_row),
     ("分析引言", beat_analytics),
     ("图表落位", beat_charts),
@@ -598,7 +599,7 @@ def play(ctx: Context) -> None:
             step(ctx, run, s)
             grow(run, s, label)
             hold(run, settings.hold)
-    except Exception as failure:  # 演示里的缺陷是屏幕上的一行字，不是一条死掉的线程
+    except Exception as failure:  # noqa: BLE001 — 演示里的缺陷是屏幕上的一行字，不是一条死掉的线程
         run.phase = "done"
         (s / "control").set(control("↻ 重播"))
         (s / "beat").set(h.text(f"出错：{type(failure).__name__} · {failure}"))

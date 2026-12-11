@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import console_errors, external_requests, report, open_page  # noqa: E402
+from cdp import console_errors, external_requests, open_page, report
 
 REPO = Path(__file__).resolve().parent.parent
 WWW = REPO / "www"

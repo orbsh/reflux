@@ -22,13 +22,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cdp fixture
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the example package
 
-from cdp import console_errors, open_page, report  # noqa: E402
+from cdp import console_errors, open_page, report
 
-from examples.zh import demo_app as example  # noqa: E402
-from examples.zh.demo import page as demo  # noqa: E402
-from examples.zh.demo import scene  # noqa: E402
-from examples.zh.demo import page as assets  # the module hosts live with the page that draws them
-from tools.wire_probe import Socket  # noqa: E402
+from examples.zh import demo_app as example
+from examples.zh.demo import (
+    page as assets,  # the module hosts live with the page that draws them
+)
+from examples.zh.demo import page as demo
+from examples.zh.demo import scene
+from tools.wire_probe import Socket
 
 # The story is ~500 frames; this pace leaves room to pause inside it and still ends in seconds.
 demo.settings.pace = 0.008

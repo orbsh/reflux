@@ -27,7 +27,7 @@ from typing import Any
 from reflux.application import Context
 from reflux.slots import Slot, Slots
 
-__all__ = ["DemoSlots", "GO", "GO_ABOUT", "GO_CHAT", "GO_COUNTER", "GO_DEMO", "GO_SETTINGS", "GO_HOME", "slots_of", "table"]
+__all__ = ["GO", "GO_ABOUT", "GO_CHAT", "GO_COUNTER", "GO_DEMO", "GO_HOME", "GO_SETTINGS", "DemoSlots", "slots_of", "table"]
 
 DemoSlots = Slots
 

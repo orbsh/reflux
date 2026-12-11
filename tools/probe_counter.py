@@ -18,9 +18,9 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from cdp import console_errors, open_page  # noqa: E402
+from cdp import console_errors, open_page
 
-from examples.zh import demo_app as example  # noqa: E402
+from examples.zh import demo_app as example
 
 # The renderer drops `id` on a text or input leaf, so the number is read where it lands: the first line of
 # the page that is nothing but digits.

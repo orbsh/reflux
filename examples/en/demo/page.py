@@ -40,9 +40,10 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
@@ -573,7 +574,7 @@ def beat_focus(ctx: Context, run: Run, s: Slots) -> None:
     run.graph_updates.add("graph-focus")
 
 
-BEATS: tuple[tuple[str, Callable[[Context, Run, Demo], None]], ...] = (
+BEATS: tuple[tuple[str, Callable[[Context, Run, Slots], None]], ...] = (
     ("message in", beat_row),
     ("analytics intro", beat_analytics),
     ("charts arrive", beat_charts),
@@ -607,7 +608,7 @@ def play(ctx: Context) -> None:
             step(ctx, run, s)
             grow(run, s, label)
             hold(run, settings.hold)
-    except Exception as failure:  # a demo's defect is a line on screen, not a dead thread
+    except Exception as failure:  # noqa: BLE001 — a demo's defect is a line on screen, not a dead thread
         run.phase = "done"
         (s / "control").set(control("↻ Replay"))
         (s / "beat").set(h.text(f"error: {type(failure).__name__} · {failure}"))

@@ -22,6 +22,7 @@ import os
 import socket
 import struct
 import time
+from typing import Self
 
 __all__ = ["Socket"]
 
@@ -127,7 +128,7 @@ class Socket:
         finally:
             self.sock.close()
 
-    def __enter__(self) -> "Socket":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc_info) -> None:

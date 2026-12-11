@@ -19,6 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: The code is clean
+        # One step, before anything is installed: the package, the gates and the examples answer to
+        # the same rule set the developer machine runs (a pinned ruff, so a release cannot turn main
+        # red on its own).
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.17.4"
+          args: check reflux tools examples
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

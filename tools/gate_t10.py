@@ -100,8 +100,8 @@ def rust_frames() -> list[bytes]:
     out = subprocess.run(
         ["cargo", "run", "--quiet", "--bin", "frames"],
         cwd=CRATE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
+        check=False,
     )
     if out.returncode != 0:
         tail = out.stderr.decode(errors="replace").strip().splitlines()[-12:]

@@ -31,9 +31,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Cdp, console_errors, report, open_page  # noqa: E402
+from cdp import Cdp, console_errors, open_page, report
 
-from examples.zh import demo_app as demo  # noqa: E402
+from examples.zh import demo_app as demo
 
 PAGE = "/"
 
@@ -190,8 +190,8 @@ def main() -> int:
             (
                 "a row dragged onto the archive frame is archived by the landing frame's uplink",
                 bool(archived) and len(frames(app, "row.archive")) == before + 1,
-                f"rows={rows(cdp)} frames+{len(frames(app, 'row.archive')) - before} "
-                f"line={'已归档' in body(cdp)}",
+                (f"rows={rows(cdp)} frames+{len(frames(app, 'row.archive')) - before} "
+                f"line={'已归档' in body(cdp)}"),
             )
         )
 
@@ -298,7 +298,7 @@ def main() -> int:
         )
 
         # 12 — the browser's own back is one `reflux:nav`, and the producer answers it.
-        before_back = len(frames(app, "reflux:nav"))
+        len(frames(app, "reflux:nav"))
         cdp.eval("history.back()")
         navs = wait_for(lambda: frames(app, "reflux:nav")[before_nav:] or None)
         nav = (navs or [{}])[0]

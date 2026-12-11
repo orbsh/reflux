@@ -126,15 +126,18 @@ def tarball(out_dir: pathlib.Path, tag: str, rev: str) -> pathlib.Path:
     name = f"fluxen-renderer-{rev}.tar.gz"
     target = out_dir / name
     entries = sorted([VENDOR / "versions.json", *VENDOR.glob("ui_leptos-*"), *(VENDOR / rel for rel in CORE)])
-    with target.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
-            with tarfile.open(fileobj=gz, mode="w") as tar:
-                for p in entries:
-                    info = tar.gettarinfo(str(p), arcname=p.relative_to(VENDOR).as_posix())
-                    info.uid = info.gid = 0
-                    info.uname = info.gname = ""
-                    info.mtime = 0
-                    with p.open("rb") as f:
-                        tar.addfile(info, f)
+    with (
+        target.open("wb") as raw,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz,
+        tarfile.open(fileobj=gz, mode="w") as tar,
+    ):
+        for p in entries:
+            info = tar.gettarinfo(str(p), arcname=p.relative_to(VENDOR).as_posix())
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            info.mtime = 0
+            with p.open("rb") as f:
+                tar.addfile(info, f)
     sums = out_dir / "SHA256SUMS"
     line = f"{sha256(target)}  {name}\n"
     with sums.open("a") as f:
@@ -173,7 +176,7 @@ def unpack(blob: bytes, rev: str) -> dict:
             files_only.append(member)
         # Only the payload: the producer's manifest is read for its `entry`, not installed — this tree's
         # contract with its readers is `versions.json`, and two manifests side by side is two answers.
-        tar.extractall(VENDOR, members=files_only)  # noqa: S202 — member names checked just above
+        tar.extractall(VENDOR, members=files_only)
     if manifest_bytes is None:
         die("the bundle carries no manifest.json")
     shipped = json.loads(manifest_bytes)
@@ -216,9 +219,9 @@ def _api(path: str) -> dict:
         url, headers={"Accept": "application/vnd.github+json", **_auth()}
     )
     try:
-        with urllib.request.urlopen(request, timeout=60) as r:  # noqa: S310 — https, api.github.com
+        with urllib.request.urlopen(request, timeout=60) as r:
             return json.loads(r.read())
-    except Exception as e:  # urllib raises a zoo; the message is what matters
+    except Exception as e:  # noqa: BLE001 — urllib raises a zoo; the message is what matters
         die(f"GitHub API failed for {path} ({e})")
 
 
@@ -253,9 +256,9 @@ def fetch(repo: str, tag: str | None = None) -> dict:
     print(f"GET {tag} ({rev}): {url}")
     try:
         request = urllib.request.Request(url, headers=_auth())
-        with urllib.request.urlopen(request, timeout=120) as r:  # noqa: S310 — https, the release itself
+        with urllib.request.urlopen(request, timeout=120) as r:
             blob = r.read()
-    except Exception as e:  # urllib raises a zoo; the message is what matters
+    except Exception as e:  # noqa: BLE001 — urllib raises a zoo; the message is what matters
         die(f"download failed ({e}) — build locally with `build --fluxen <path>` if offline")
     return unpack(blob, rev)
 

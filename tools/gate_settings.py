@@ -28,10 +28,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cdp fixture
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the example package
 
-from cdp import console_errors, open_page, report  # noqa: E402
+from cdp import console_errors, open_page, report
 
-import examples.zh.demo_app as example  # noqa: E402
-from examples.zh import demo_settings  # noqa: E402
+import examples.zh.demo_app as example
+from examples.zh import demo_settings
 
 PAGE = "/settings"
 
@@ -210,7 +210,7 @@ def main() -> int:
         demo_settings.settings.state = dict(START)
         app = example.app
 
-        with open_page(app=app, path=PAGE, settle=0.7) as (cdp, base):
+        with open_page(app=app, path=PAGE, settle=0.7) as (cdp, _base):
             drawn = wait_for(lambda: "设置" in (cdp.eval("document.body.innerText") or ""))
             shown = controls(cdp)
             checks.append(
@@ -321,8 +321,8 @@ def main() -> int:
             # so a heading created inside the region answers with the region's token, not the stylesheet's
             heading = (
                 cdp.eval(
-                    """(() => {
-                      const m = %s;
+                    f"""(() => {{
+                      const m = {REGION};
                       const probe = document.createElement('span');
                       // `.text.heading-3` is the rule that reads `var(--font-size)`; the variant class
                       // rides with the base one
@@ -332,7 +332,7 @@ def main() -> int:
                       const size = getComputedStyle(probe).fontSize;
                       probe.remove();
                       return size;
-                    })()""" % REGION
+                    }})()"""
                 )
                 or ""
             )

@@ -164,7 +164,7 @@ def attrs_def_name(defn: dict) -> str | None:
 class Param:
     """One keyword of a builder: what it is called, what it may hold, where it lands."""
 
-    __slots__ = ("kwarg", "annotation", "default", "rkind", "lane", "wire")
+    __slots__ = ("annotation", "default", "kwarg", "lane", "rkind", "wire")
 
     def __init__(self, kwarg: str, annotation: str, default: str | None, rkind: str, lane: str, wire: str):
         self.kwarg, self.annotation, self.default = kwarg, annotation, default
@@ -178,15 +178,27 @@ class Channel:
     constant is `{default: …}`, a write with one is a slot name, so only a read can have it.
     """
 
-    __slots__ = ("name", "default")
+    __slots__ = ("default", "name")
 
     def __init__(self, name: str, default: bool):
         self.name, self.default = name, default
 
 
 class TypeModel:
-    __slots__ = ("wire", "cls", "positional", "params", "attrs", "extras", "channels", "values",
-                 "item", "variants", "node_order", "attrs_order")
+    __slots__ = (
+        "attrs",
+        "attrs_order",
+        "channels",
+        "cls",
+        "extras",
+        "item",
+        "node_order",
+        "params",
+        "positional",
+        "values",
+        "variants",
+        "wire",
+    )
 
     def __init__(self, wire: str, cls: str, positional: str | None):
         self.wire, self.cls, self.positional = wire, cls, positional

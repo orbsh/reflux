@@ -51,15 +51,26 @@ from pathlib import Path
 from reflux import signals
 from reflux.application import Context, gated
 from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT
-from reflux.server import Request, Response
 from reflux.sdk import h
-from reflux.sdk.types import Accrete, Source
-from reflux.site import app  # this process's site: declarations hang on it, the demo builds nothing
+from reflux.sdk.types import Accrete
+from reflux.server import Request, Response
+from reflux.site import (
+    app,  # this process's site: declarations hang on it, the demo builds nothing
+)
 from reflux.slots import Slot
 
 from . import demo_slots
-from .demo_slots import GO, GO_ABOUT, GO_CHAT, GO_COUNTER, GO_DEMO, GO_HOME, GO_SETTINGS, DemoSlots, slots_of
-
+from .demo_slots import (
+    GO,
+    GO_ABOUT,
+    GO_CHAT,
+    GO_COUNTER,
+    GO_DEMO,
+    GO_HOME,
+    GO_SETTINGS,
+    DemoSlots,
+    slots_of,
+)
 
 # A card: a frame with the profile's `card` variant, its children stacked and its own height.
 CARD = {"grid-auto-rows": "auto", "gap": "10px", "align-content": "start"}
@@ -459,8 +470,8 @@ def status(request: Request) -> Response:
 
 # The two pages that live in their own modules: importing them is what declares their routes on this
 # app (they need `app` to exist, which is why the imports are here and not at the top).
-from . import demo_chat, demo_controls, demo_counter, demo_settings  # noqa: E402
-from .demo import page as walkthrough  # noqa: E402
+from . import demo_chat, demo_controls, demo_counter, demo_settings
+from .demo import page as walkthrough
 
 # Each page declares its own route and uplinks in its own `register`: the module is the page, and the
 # app only says where on it to hang them. (`app.page(...)(page)` rather than a decorator, because a

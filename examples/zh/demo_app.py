@@ -41,15 +41,24 @@ from pathlib import Path
 from reflux import signals
 from reflux.application import Context, gated
 from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT
-from reflux.server import Request, Response
 from reflux.sdk import h
-from reflux.sdk.types import Accrete, Source
+from reflux.sdk.types import Accrete
+from reflux.server import Request, Response
 from reflux.site import app  # 本进程的站点：声明都挂在它上面，演示不建 app
 from reflux.slots import Slot
 
 from . import demo_slots
-from .demo_slots import GO, GO_ABOUT, GO_CHAT, GO_COUNTER, GO_DEMO, GO_HOME, GO_SETTINGS, DemoSlots, slots_of
-
+from .demo_slots import (
+    GO,
+    GO_ABOUT,
+    GO_CHAT,
+    GO_COUNTER,
+    GO_DEMO,
+    GO_HOME,
+    GO_SETTINGS,
+    DemoSlots,
+    slots_of,
+)
 
 # 一张卡片：带 profile `card` 变体的 frame，子节点竖排，高度由自己撑。
 CARD = {"grid-auto-rows": "auto", "gap": "10px", "align-content": "start"}
@@ -434,8 +443,8 @@ def status(request: Request) -> Response:
 
 # 住在各自模块里的两页：导入它们就是在这个应用上声明它们的路由（它们需要
 # `app` 已存在，所以这两行 import 放在这里而不是文件顶部）。
-from . import demo_chat, demo_controls, demo_counter, demo_settings  # noqa: E402
-from .demo import page as walkthrough  # noqa: E402
+from . import demo_chat, demo_controls, demo_counter, demo_settings
+from .demo import page as walkthrough
 
 # 走查页自带四条上行和它画图用的模块宿主；对话页在它声明页面的地方声明它那两条。
 walkthrough.register(app)

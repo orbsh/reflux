@@ -27,12 +27,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cdp fixture
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the example package
 
-from cdp import console_errors, open_page, report  # noqa: E402
+from cdp import console_errors, open_page, report
 
-import examples.zh.demo_app as example  # noqa: E402
-from examples.zh import demo_chat as chat_page  # noqa: E402
-from examples.zh.chat_model import Scripted  # noqa: E402
-from tools.wire_probe import Socket  # noqa: E402
+import examples.zh.demo_app as example
+from examples.zh import demo_chat as chat_page
+from examples.zh.chat_model import Scripted
+from tools.wire_probe import Socket
 
 MAX_CHARS = chat_page.MAX_CHARS
 PAGE = "/chat"  # the chat is one page of the application; `/` is the dashboard

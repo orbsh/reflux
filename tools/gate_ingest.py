@@ -24,7 +24,6 @@ the same shape with the same words, so passing it through would be a hole, not c
 from __future__ import annotations
 
 import json
-import socket
 import sys
 import threading
 import time
@@ -32,11 +31,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Ws, free_port, report  # noqa: E402
-from reflux import wire  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.sdk import h  # noqa: E402
-from reflux.protocol import MAX_OPS_PER_FRAME  # noqa: E402
+from cdp import Ws, free_port, report
+
+from reflux import wire
+from reflux.application import App
+from reflux.protocol import MAX_OPS_PER_FRAME
+from reflux.sdk import h
 
 APP = App()
 SEEN: list[dict] = []          # what reached a handler (a refused uplink must not show up here)
@@ -120,7 +120,7 @@ def recv(ws: Ws, timeout: float = 3.0) -> dict | None:
     ws.sock.settimeout(timeout)
     try:
         return ws.recv()
-    except (socket.timeout, TimeoutError):
+    except TimeoutError:
         return None
 
 
@@ -177,8 +177,8 @@ def main() -> int:
             (
                 label,
                 got is None and counted and logged,
-                f"wire={'silent' if got is None else 'FRAME'} refused+{APP.stats['refused'] - before} "
-                f"logged={logged}",
+                (f"wire={'silent' if got is None else 'FRAME'} refused+{APP.stats['refused'] - before} "
+                f"logged={logged}"),
             )
         )
 
@@ -213,8 +213,8 @@ def main() -> int:
         (
             "a bad uplink never reaches a handler",
             silent is None and not SEEN and APP.stats["refused"] == before + 1,
-            f"wire={'silent' if silent is None else 'FRAME'} handler_calls={len(SEEN)} "
-            f"refused+{APP.stats['refused'] - before}",
+            (f"wire={'silent' if silent is None else 'FRAME'} handler_calls={len(SEEN)} "
+            f"refused+{APP.stats['refused'] - before}"),
         )
     )
 
@@ -225,8 +225,8 @@ def main() -> int:
         (
             "an uplink id that is not a string",
             silent is None and not SEEN and APP.stats["refused"] == before + 1,
-            f"wire={'silent' if silent is None else 'FRAME'} handler_calls={len(SEEN)} "
-            f"refused+{APP.stats['refused'] - before}",
+            (f"wire={'silent' if silent is None else 'FRAME'} handler_calls={len(SEEN)} "
+            f"refused+{APP.stats['refused'] - before}"),
         )
     )
 

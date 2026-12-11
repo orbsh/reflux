@@ -22,12 +22,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Cdp, console_errors, report, open_page  # noqa: E402
-from reflux import wire  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.sdk import h  # noqa: E402
-from reflux.sdk.types import Source  # noqa: E402
-from reflux.slots import Slot  # noqa: E402
+from cdp import Cdp, console_errors, open_page, report
+
+from reflux import wire
+from reflux.application import App
+from reflux.sdk import h
+from reflux.sdk.types import Source
+from reflux.slots import Slot
 
 PAGE = "/"
 
@@ -84,7 +85,7 @@ def main() -> int:
     app = App()
     checks: list[tuple[str, bool, str]] = []
 
-    with open_page(path=PAGE, app=app, settle=0.4) as (cdp, base):
+    with open_page(path=PAGE, app=app, settle=0.4) as (cdp, _base):
         device = wait(lambda: next(iter(app.live()), None))
         if device is None:
             print("no device: the page never connected")

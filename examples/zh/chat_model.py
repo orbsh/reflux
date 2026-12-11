@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import AsyncIterator, Iterable, Iterator
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Iterable, Iterator, Protocol
+from typing import Any, Protocol
 
 __all__ = [
     "CHUNK",

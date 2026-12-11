@@ -232,7 +232,7 @@ async def stream(ctx: Context, chat: Chat, reply: Slot, context: list[Turn]) -> 
                 await asyncio.sleep(chat.delay)
     except asyncio.CancelledError:  # shutdown, or a device that went away: not the model's failure
         raise
-    except Exception as exc:  # a model is a remote system: its failure is data, not control flow
+    except Exception as exc:  # noqa: BLE001 — a model is a remote system: its failure is data, not control flow
         failure = exc
     finally:
         chat.busy = False

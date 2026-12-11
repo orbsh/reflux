@@ -2,7 +2,7 @@
 
     tools/vocabulary.py  →  sdks/rust/src/types.rs
 
-Only the *node builders* are generated here. The op layer (`create`/`set`/…​) is hand-written in
+Only the *node builders* are generated here. The op layer (`create`/`set`/…\u200b) is hand-written in
 `sdks/rust/src/wire.rs`, mirroring `reflux/wire.py` — the split between generated vocabulary and
 hand-written wire is the same in both languages, on purpose: what the spec owns is *what a producer
 may build*, not how a frame is shaped.
@@ -33,7 +33,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import vocabulary  # noqa: E402
+import vocabulary
 
 HEADER = '''// GENERATED from schema/accrete.schema.json + profile/profile.json by tools/gen_sdk.py — do not edit.
 //

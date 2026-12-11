@@ -34,11 +34,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Ws, open_page  # noqa: E402
+from cdp import Ws, open_page
 
-from reflux import ingest, wire  # noqa: E402
-from examples.zh import demo_app as demo  # noqa: E402
-from reflux.sdk import h  # noqa: E402
+from examples.zh import demo_app as demo
+from reflux import ingest, wire
+from reflux.sdk import h
 
 REPO = Path(__file__).resolve().parent.parent
 VERSIONS = REPO / "www" / "static" / "vendor" / "fluxen" / "versions.json"
@@ -121,7 +121,7 @@ true
 def section_mutations() -> None:
     app = demo.app
     rows: list[list[str]] = []
-    with open_page(path="/", app=app, settle=0.5) as (cdp, base):
+    with open_page(path="/", app=app, settle=0.5) as (cdp, _base):
         device = next(iter(app.live()), None)
         if device is None:
             print("\n### one turn's DOM changes\n\nno device: the page never connected")
@@ -331,8 +331,8 @@ def section_cpu() -> None:
         [
             "sustained rate",
             f"{frames / wall:,.0f} frames/s" if wall else "n/a",
-            f"target was {SESSIONS * PER_SECOND:,}/s — the clients share this machine, so the"
-            " shortfall is a ceiling, not a throughput claim",
+            (f"target was {SESSIONS * PER_SECOND:,}/s — the clients share this machine, so the"
+            " shortfall is a ceiling, not a throughput claim"),
         ],
     ]
     table("server CPU under load", ["what", "value", "how"], rows)

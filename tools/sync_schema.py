@@ -32,7 +32,7 @@ def fluxen_dir() -> pathlib.Path:
 
 def export(fluxen: pathlib.Path) -> bytes:
     try:
-        out = subprocess.run(EXPORT, cwd=fluxen, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out = subprocess.run(EXPORT, cwd=fluxen, capture_output=True, check=False)
     except FileNotFoundError as e:
         raise SystemExit(f"cannot run {EXPORT[0]}: {e}") from e
     if out.returncode != 0:
@@ -70,8 +70,8 @@ def describe(old: bytes, new: bytes) -> list[str]:
         elif name not in od:
             lines.append(f"  $defs added:   {name}")
         else:
-            op = set((od[name].get("properties") or {}))
-            np_ = set((nd[name].get("properties") or {}))
+            op = set(od[name].get("properties") or {})
+            np_ = set(nd[name].get("properties") or {})
             if op != np_:
                 lines.append(
                     f"  {name}: fields "

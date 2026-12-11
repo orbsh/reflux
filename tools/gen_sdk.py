@@ -45,8 +45,8 @@ import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import gen_rust  # noqa: E402
-import vocabulary  # noqa: E402
+import gen_rust
+import vocabulary
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "schema" / "accrete.schema.json"
@@ -144,7 +144,7 @@ def flattened_properties(defn: dict) -> list[str]:
 
 
 class Block:
-    __slots__ = ("name", "header", "body", "bases")
+    __slots__ = ("bases", "body", "header", "name")
 
     def __init__(self, name: str, header: str, body: list[str], bases: tuple[str, ...] = ()):
         self.name, self.header, self.body, self.bases = name, header, body, bases
@@ -172,7 +172,8 @@ def codegen(schema_path: pathlib.Path, dest: pathlib.Path) -> None:
         out = subprocess.run(
             ["uvx", "-q", "--from", CODEGEN, "datamodel-codegen",
              "--input", str(schema_path), "--input-file-type", "jsonschema", "--output", str(dest)],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            capture_output=True,
+            check=False,
         )
     except FileNotFoundError as e:
         raise SystemExit(f"cannot run uvx: {e} — {CODEGEN} is fetched by uvx (first run needs network)") from e

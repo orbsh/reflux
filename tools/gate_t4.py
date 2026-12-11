@@ -30,10 +30,11 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cdp import Cdp, console_errors, report, open_page  # noqa: E402
-from reflux import Slot, wire  # noqa: E402
-from reflux.application import App  # noqa: E402
-from reflux.sdk import h  # noqa: E402
+from cdp import Cdp, console_errors, open_page, report
+
+from reflux import Slot, wire
+from reflux.application import App
+from reflux.sdk import h
 
 PAGE = "/"
 
@@ -129,7 +130,7 @@ def main() -> int:
     for event in ("gate.name", "gate.anon", "gate.form", "gate.dock"):
         app.on(event, lambda ctx, frame: SEEN.append(frame))
 
-    with open_page(path=PAGE, app=app, settle=0.5) as (cdp, base):
+    with open_page(path=PAGE, app=app, settle=0.5) as (cdp, _base):
         device = next(iter(app.live()), None)
         if device is None:
             print("no device: the page never connected")
