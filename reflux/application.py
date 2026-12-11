@@ -27,7 +27,7 @@ boundary refuses them and `dests.announce` is how they are raised.
 A page is a node, or the ops of that turn (which is how a view also seeds the slots it reads). By
 default the route table answers; an app with a single page sets `app.page` instead of declaring
 routes. Every app has a **shell** — the frame around every page, its navigation and its header — and
-declares its own with `@app.hooks.shell()`: a reader of the `routes` slot where pages belong. The first
+declares its own with `@app.hooks.reflux.shell`: a reader of the `routes` slot where pages belong. The first
 frame then carries `create(shell)` plus the page in that slot, and a later page turn replaces only
 the slot. An app that declares none gets the default one, a single full-screen `routes`: one way for
 a page to reach the client, not a second shape for the app with nothing around its page.
@@ -633,31 +633,29 @@ def create_app(*, hooks_cls: type[Hooks] | None = None, **settings: Any) -> App:
     return App(hooks_cls=hooks_cls, **settings)
 
 
-class Seams(Hooks):
-    """The hook table, with the framework's own points spelled as attributes.
+def _adopt_shell(app: "App", handler: Callable) -> None:
+    """Rendering reads `app.shell`, so a registered shell has to land there too."""
+    app.shell = handler
 
-    `@app.hooks.login()`, `@app.hooks.login("登录事件")`, `@app.hooks.login_request()`,
-    `@app.hooks.shell()`, and `@app.hooks.inspect("/v1/inspect")`. Each returns a decorator, so a seam
-    is registered where its handler is written. What an extension registers goes into the same table
-    through `add` — a seam is a name in it, not a second mechanism (ADR 0008).
+
+def _adopt_login(app: "App", handler: Callable) -> None:
+    """A login seam is what turns authentication on; `auth=Auth(...)` only carries settings."""
+    app._enable_auth()  # noqa: SLF001 - the door is the app's, opened from the name it watches
+
+
+class Seams(Hooks):
+    """The hook tree, plus the one seam that is not a point.
+
+    reflux's own points are attributes like any other (`@app.hooks.reflux.shell`,
+    `@app.hooks.reflux.login`, `@app.hooks.reflux.login_request`), and their side effects are watches
+    the app installs (`Hooks.on_add`). `inspect` stays a method because it registers an HTTP route,
+    not a handler.
     """
 
     __slots__ = ()
 
     def __init__(self, app: "App") -> None:
         super().__init__(app)
-
-    def login(self, event: str | None = None) -> Callable[[Callable], Callable]:
-        """Prove a credential: `(ctx, credentials, mode) -> (True, user_id, info) | (False, reason)`."""
-        return self._app._seam("login", event)
-
-    def login_request(self, event: str | None = None) -> Callable[[Callable], Callable]:
-        """The surface the login seam is drawn in: `(ctx, state) -> node`. Absent, the default one."""
-        return self._app._seam("login_request", event)
-
-    def shell(self, event: str | None = None) -> Callable[[Callable], Callable]:
-        """The frame around every page: `(ctx) -> node`. Absent, `default_shell`."""
-        return self._app._seam("shell", event)
 
     def inspect(self, path: str) -> Callable[[Callable], Callable]:
         """Serve what this app declares as JSON at `path`, shaped by the handler it decorates.
@@ -714,7 +712,7 @@ class App:
         # shell(ctx) -> the frame around every page (nav, header, and a reader of ROUTES_SLOT).
         # A page turn replaces that one slot; an app that declares none gets `default_shell`, so
         # there is no second shape for the app with nothing around its page.
-        # The frame around every page. `@app.hooks.shell()` replaces it; absent, `default_shell`.
+        # The frame around every page. `@app.hooks.reflux.shell` replaces it; absent, `default_shell`.
         # There is no constructor spelling: a seam is a seam (ADR-level rule — one table, one way in).
         self.shell: Callable[[Context], Any] = default_shell
         # Live devices, keyed by the channel itself: reclaiming one is a matter of identity, so
@@ -755,26 +753,29 @@ class App:
             Tokens(idle_window=auth.idle_window, store=auth.store) if auth is not None else None
         )
         # The hook table (ADR 0008): every point this app holds, the framework's seams among them.
-        # The seams are attributes (`@app.hooks.shell()`), the generic form is `add`/`dispatch`; both
+        # The seams are attributes (`@app.hooks.reflux.shell`), the generic form is `add`/`dispatch`; both
         # write the same table, so there is one order, one isolation rule, one log of what ran.
         self.hooks: Hooks = (hooks_cls or Seams)(self)
-        # The wire name a seam was renamed to (`@app.hooks.login("登录事件")`); absent, its own name.
-        self._seam_events: dict[str, str] = {}
+        # What the table must do when a point gets its first handler. The app names the points; the
+        # table only runs what it is told (ADR 0008 §2.8).
+        self.hooks.on_add("reflux.shell", _adopt_shell)
+        self.hooks.on_add("reflux.login", _adopt_login)
+
         # What `hooks.inspect` was registered with, if it was; the handler shapes the answer.
         self._inspect: Callable[[dict], Any] | None = None
         # `login` turns the three auth verbs on once, however many times the seam is registered.
         self._auth_enabled = False
         # Wire names a renamed `login` seam also answers on (the builtins are registered once).
-        self._login_aliases: set[str] = set()
+
         self.sessions: dict[str, dict] = {}
         if auth is not None and getattr(auth, "verify", None) is not None:
             # The short form lands in the same table the decorator writes to, so there is one seam at
             # runtime no matter which spelling a deployment used.
             self.hooks.add("reflux.login", _legacy(auth.verify), exclusive=True)
-        if auth is not None:
-            self.dests.builtin(LOGIN, self._login)
-            self.dests.builtin(SIGNUP, self._signup)
-            self.dests.builtin(LOGOUT, self._logout)
+        # The three verbs come from `_adopt_login`, which the `reflux.login` watch runs once the
+        # point has a handler — the short form above registers one, so the door is open either way.
+        if auth is not None and getattr(auth, "verify", None) is None:
+            self._enable_auth()
 
     # --- the framework's own protocol -----------------------------------------------------
 
@@ -1073,36 +1074,6 @@ class App:
         self.store = backend if not isinstance(backend, str) else make_store(backend, config, **kwargs)
         return self
 
-    def _seam(self, name: str, event: str | None = None) -> Callable[[Callable], Callable]:
-        """Register a handler for one seam — the machinery behind `app.hooks.<name>`.
-
-        `event` is the seam's name on the wire: `@app.hooks.login("登录事件")` makes the page's uplink
-        `{"dest": "登录事件"}`. The seam keeps its own name either way — a deployment renames what the
-        page says, never what the framework asks for.
-        """
-
-        def register(handler: Callable) -> Callable:
-            if not callable(handler):
-                raise TypeError(f"hooks({name!r}): handler must be callable")
-            # One table: a seam is a point like any other, and `exclusive` is what says a second
-            # registration is a mistake rather than a second handler (ADR 0008 §2.2).
-            self.hooks.add(f"reflux.{name}", handler, exclusive=True)
-            self._seam_events[name] = event or ""
-            if name == "login":
-                self._enable_auth()
-                # A renamed login answers on the name the page says, so that name has to be a dest too.
-                # The seam keeps calling itself `login`; only the wire name moved.
-                if event and event != LOGIN and event not in self._login_aliases:
-                    self.dests.builtin(event, self._login)
-                    self._login_aliases.add(event)
-            elif name == "shell":
-                # Rendering reads `self.shell`, so the seam has to land there too — a name in the
-                # table that nothing consults is the kind of seam that looks registered and never runs.
-                self.shell = handler
-            return handler
-
-        return register
-
     def hook(self, name: str) -> Callable | None:
         """The handler registered for a point, if there is one.
 
@@ -1164,10 +1135,6 @@ class App:
             body=json.dumps(answered, ensure_ascii=False, default=str),
             content_type="application/json; charset=utf-8",
         )
-
-    def hook_event(self, name: str) -> str:
-        """The wire name a seam answers on: the app's rename, else the seam's own name."""
-        return self._seam_events.get(name) or name
 
     def _enable_auth(self) -> None:
         """A `login` seam is what turns authentication on; `auth=Auth(...)` only carries settings.

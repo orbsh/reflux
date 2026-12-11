@@ -102,7 +102,16 @@ class Hooks(Point):
     reflux: RefluxHook
 
     # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
-    __slots__ = ("__weakref__", "_app", "_extra", "_loop", "_required_by", "_seen", "_table")
+    __slots__ = (
+        "__weakref__",
+        "_app",
+        "_extra",
+        "_loop",
+        "_on_add",
+        "_required_by",
+        "_seen",
+        "_table",
+    )
 
     def __init__(self, app: Any = None) -> None:
         super().__init__(hooks=self, prefix="")
@@ -116,6 +125,10 @@ class Hooks(Point):
         # Every name a dispatch actually asked for, so `audit` can catch a typo that nobody
         # registered and nobody noticed.
         self._seen: set[str] = set()
+        # What the app wants done when a point gets its first handler (`reflux.shell` is adopted by
+        # the renderer, `reflux.login` opens the door). Keyed by name, so the mechanism still does
+        # not know what any name means.
+        self._on_add: dict[str, Callable[[Any, Any], None]] = {}
 
     # --- registration ----------------------------------------------------------------
 
@@ -181,7 +194,20 @@ class Hooks(Point):
         handlers = self._table.setdefault(name, [])
         handlers.append(registration)
         handlers.sort(key=lambda h: h.priority)  # stable: same priority keeps registration order
+        if len(handlers) == 1:
+            watcher = self._on_add.get(name)
+            if watcher is not None:
+                watcher(self._app, fn)
         return fn
+
+    def on_add(self, name: str, fn: Callable[[Any, Any], None]) -> None:
+        """Run `fn(app, handler)` the first time `name` gets a handler.
+
+        This is where a seam's side effects belong now that registration is a point: reflux's own
+        renderer adopts `reflux.shell`, and the auth door opens on `reflux.login`. The table stays
+        name-agnostic — the app says which names it watches.
+        """
+        self._on_add[name] = fn
 
     def hook(self, name: str) -> Handler | None:
         """The handler a caller would run for `name` — the first by priority, or None."""

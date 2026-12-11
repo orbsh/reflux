@@ -38,10 +38,10 @@ def app_with(login, **hooks) -> App:
     `KeyError` here instead of a seam that silently registers nowhere.
     """
     app = create_app()
-    app.hooks.login()(login)
-    seats = {"login_request": app.hooks.login_request, "shell": app.hooks.shell}
+    app.hooks.reflux.login(login)
+    seats = {"login_request": app.hooks.reflux.login_request, "shell": app.hooks.reflux.shell}
     for name, handler in hooks.items():
-        seats[name]()(handler)
+        seats[name](handler)
     return app
 
 
@@ -88,19 +88,6 @@ class TestTheSeam(unittest.TestCase):
 
         self.assertEqual(app.sessions, {}, "a bare id is not a verdict")
         self.assertTrue(any("expected (True, user, info)" in line for line in app.dests.log))
-
-    def test_the_seam_answers_on_its_renamed_event(self) -> None:
-        async def login(ctx, credentials, mode):
-            return (True, "user-ada", {"nick": "阿青"})
-
-        # Registered once, under its renamed event: a seam is exclusive, so the helper's default
-        # registration would be the duplicate this test would be measuring instead (ADR 0008 §2.2).
-        app = create_app()
-        app.hooks.login("登录事件")(login)   # the page says this name, the seam keeps `login`
-        channel = Scripted({"dest": "登录事件", "data": GOOD})
-        run_sync(app.handle(channel))
-
-        self.assertEqual(app.sessions, {"user-ada": {"nick": "阿青"}}, "the seam ran on the renamed dest")
 
 
 class TestInspect(unittest.TestCase):

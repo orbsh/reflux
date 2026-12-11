@@ -311,10 +311,10 @@ class TheAppsSeams(unittest.TestCase):
 
     def test_a_second_shell_is_a_registration_error(self) -> None:
         app = create_app()
-        app.hooks.shell()(answer(None))
+        app.hooks.reflux.shell(answer(None))
 
         with self.assertRaises(RuntimeError) as caught:
-            app.hooks.shell()(answer(None))
+            app.hooks.reflux.shell(answer(None))
         self.assertIn("reflux.shell", str(caught.exception))
 
     def test_a_second_login_is_a_registration_error(self) -> None:
@@ -323,24 +323,24 @@ class TheAppsSeams(unittest.TestCase):
         async def login(ctx, credentials, mode):
             return (False, "no")
 
-        app.hooks.login()(login)
+        app.hooks.reflux.login(login)
 
         with self.assertRaises(RuntimeError) as caught:
-            app.hooks.login()(login)
+            app.hooks.reflux.login(login)
         self.assertIn("reflux.login", str(caught.exception))
 
     def test_a_seam_is_read_back_by_its_short_name(self) -> None:
         app = create_app()
         shell = answer(None)
 
-        app.hooks.shell()(shell)
+        app.hooks.reflux.shell(shell)
 
         self.assertIs(app.hook("shell"), shell)
         self.assertIs(app.hooks.hook("reflux.shell"), shell)
 
     def test_the_table_is_where_the_inspect_answer_reads_the_seams(self) -> None:
         app = create_app()
-        app.hooks.shell()(answer(None))
+        app.hooks.reflux.shell(answer(None))
 
         self.assertIn("reflux.shell", app.describe()["seams"])
 
