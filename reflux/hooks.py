@@ -102,7 +102,7 @@ class Hooks(Point):
     reflux: RefluxHook
 
     # `__weakref__` for the callers that key per-app state by the table (reSKILL's rbac source cache).
-    __slots__ = ("__weakref__", "_app", "_extra", "_loop", "_required_by", "_table")
+    __slots__ = ("__weakref__", "_app", "_extra", "_loop", "_required_by", "_seen", "_table")
 
     def __init__(self, app: Any = None) -> None:
         super().__init__(hooks=self, prefix="")
@@ -113,6 +113,9 @@ class Hooks(Point):
         self._extra: dict[str, Spec] = {}
         # Points a loaded extension said it needs: `{path: who}` (see `require`).
         self._required_by: dict[str, str] = {}
+        # Every name a dispatch actually asked for, so `audit` can catch a typo that nobody
+        # registered and nobody noticed.
+        self._seen: set[str] = set()
 
     # --- registration ----------------------------------------------------------------
 
@@ -271,9 +274,15 @@ class Hooks(Point):
         return problems
 
     def audit(self) -> list[str]:
-        """Names the table holds that no point class declares — a bare `dispatch("...")`."""
+        """Names that were used but never declared — a bare `dispatch("...")` or a typo.
+
+        Both the table and every dispatch the app has seen are checked against the tree: a name
+        registered by hand, and a name dispatched that nobody registered, are the same mistake seen
+        from two sides.
+        """
         declared = {path for path, _ in self._walk()}
-        return sorted(name for name in self._table if name not in declared)
+        used = set(self._table) | self._seen
+        return sorted(name for name in used if name not in declared)
 
     def __contains__(self, name: object) -> bool:
         return name in self._table
@@ -301,6 +310,7 @@ class Hooks(Point):
         one record, however many handlers ran.
         """
         self._loop = asyncio.get_running_loop()
+        self._seen.add(name)
         handlers = tuple(self._table.get(name, ()))
         results: list[Any] = []
         details: list[dict[str, Any]] = []
@@ -353,6 +363,7 @@ class Hooks(Point):
         end of the list has anyway.
         """
         self._loop = asyncio.get_running_loop()
+        self._seen.add(name)
         handlers = tuple(self._table.get(name, ()))
         details: list[dict[str, Any]] = []
         round_started = time.perf_counter()

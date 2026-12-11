@@ -653,7 +653,7 @@ class Seams(Hooks):
 
     def login_request(self, event: str | None = None) -> Callable[[Callable], Callable]:
         """The surface the login seam is drawn in: `(ctx, state) -> node`. Absent, the default one."""
-        return self._app._seam("login.request", event)
+        return self._app._seam("login_request", event)
 
     def shell(self, event: str | None = None) -> Callable[[Callable], Callable]:
         """The frame around every page: `(ctx) -> node`. Absent, `default_shell`."""
@@ -823,7 +823,7 @@ class App:
         """
         from .auth import default_view
 
-        view = self.hook("login.request")
+        view = self.hook("login_request")
         if view is not None:
             return await view(ctx, state)
         if self.auth is not None and self.auth.screen is not None:

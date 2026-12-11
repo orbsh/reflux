@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import json
 import unittest
+from typing import Any
 
-from reflux.application import create_app, App
+from reflux.application import App, create_app
 from reflux.protocol import AUTH_SLOT, LOGIN
 from reflux.sdk import builders as h
 from tests.fakes import run_sync
-from tests.test_devices_and_mounts import Served
 from tests.test_auth import Scripted, ids, ops_on
+from tests.test_devices_and_mounts import Served
 
 GOOD = {"username": "ada", "password": "pw"}
 
@@ -38,7 +39,7 @@ def app_with(login, **hooks) -> App:
     """
     app = create_app()
     app.hooks.login()(login)
-    seats = {"login.request": app.hooks.login_request, "shell": app.hooks.shell}
+    seats = {"login_request": app.hooks.login_request, "shell": app.hooks.shell}
     for name, handler in hooks.items():
         seats[name]()(handler)
     return app
@@ -145,7 +146,7 @@ class TestTheSurface(unittest.TestCase):
         async def screen(ctx, state):
             return h.text(f"surface:{state}", id="mine")
 
-        app = app_with(responding((False, "no")), **{"login.request": screen})
+        app = app_with(responding((False, "no")), login_request=screen)
         channel = Scripted({"dest": LOGIN, "data": GOOD})
         run_sync(app.handle(channel))
 
