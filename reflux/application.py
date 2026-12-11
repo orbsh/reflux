@@ -57,22 +57,21 @@ blocks its own writer and nobody else's.
 
 from __future__ import annotations
 
-import json
-import secrets
 import asyncio
 import contextlib
+import json
+import secrets
 import threading
-import time
 import traceback
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import parse_qs
 
 from . import ingest, wire
 from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
-from .settle import maybe
 from .dests import Registry
 from .hooks import Hooks
 from .protocol import (
@@ -90,10 +89,12 @@ from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
 from .sdk.types import Accrete
-from .slots import Slot, Slots
-from .signals import drawing
-from .stores import MemoryStore, make_store
 from .server import CHANNEL, Response, make_server
+from .settle import maybe
+from .signals import drawing
+from .slots import Slot, Slots
+from .stores import MemoryStore, make_store
+
 
 class Landing:
     """A closure as a landing point: `sink=add_row`, or `sink=gated(save)`.
@@ -173,7 +174,7 @@ def query_of(raw: Any) -> dict[str, list[str]]:
     questions, and only the app can say which one it meant.
     """
     if isinstance(raw, str):
-        return parse_qs(raw[1:] if raw.startswith("?") else raw, keep_blank_values=True)
+        return parse_qs(raw.removeprefix("?"), keep_blank_values=True)
     return {}
 
 
@@ -451,10 +452,10 @@ class Context:
     `ctx.page(node)` and the app composes the frame around it; an event handler says nothing.
     """
 
-    app: "App"
-    device: "Device"
+    app: App
+    device: Device
     frame: dict | None = None
-    match: "Match | None" = None
+    match: Match | None = None
     _page: Any = field(default=None, repr=False)
     _buffer: list[dict] | None = field(default=None, repr=False)
 
@@ -528,11 +529,11 @@ class Context:
         else:
             self.device.emit(*operations)
 
-    def devices(self) -> list["Device"]:
+    def devices(self) -> list[Device]:
         """Every live device, this one included — the room a broadcast picks from."""
         return self.app.live()
 
-    def device_of(self, id: str) -> "Device | None":
+    def device_of(self, id: str) -> Device | None:
         """One device by id, for when the answer belongs to somebody else."""
         return self.app.device(id)
 
@@ -633,14 +634,14 @@ def create_app(*, hooks_cls: type[Hooks] | None = None, **settings: Any) -> App:
     return App(hooks_cls=hooks_cls, **settings)
 
 
-def _adopt_shell(app: "App", handler: Callable) -> None:
+def _adopt_shell(app: App, handler: Callable) -> None:
     """Rendering reads `app.shell`, so a registered shell has to land there too."""
     app.shell = handler
 
 
-def _adopt_login(app: "App", handler: Callable) -> None:
+def _adopt_login(app: App, handler: Callable) -> None:
     """A login seam is what turns authentication on; `auth=Auth(...)` only carries settings."""
-    app._enable_auth()  # noqa: SLF001 - the door is the app's, opened from the name it watches
+    app._enable_auth()
 
 
 class Seams(Hooks):
@@ -654,7 +655,7 @@ class Seams(Hooks):
 
     __slots__ = ()
 
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         super().__init__(app)
 
     def inspect(self, path: str) -> Callable[[Callable], Callable]:
@@ -867,9 +868,7 @@ class App:
             answer = await maybe(handler, ctx, credentials, mode)
         except asyncio.CancelledError:
             raise
-        except Exception:
-            # A deployment's verifier is a deployment's risk: a raise is a refusal here, and the
-            # device survives it (the same rule every handler follows). The log carries the why.
+        except Exception:  # noqa: BLE001 — a verifier's raise is a refusal here; the device survives it
             self.dests.log.append(f"login hook raised for {device.id}:\n{traceback.format_exc()}")
             answer = (False, "登录时出错，请稍后再试")
         ok, rest = _verdict(answer, device.id, self.dests.log)
@@ -954,7 +953,7 @@ class App:
         )
 
     def page(
-        self, path: "str | Callable | None" = None, *, layout: Callable | None = None, **meta: Any
+        self, path: str | Callable | None = None, *, layout: Callable | None = None, **meta: Any
     ) -> Any:
         """Declare a page — the reactive path, the one that hands the structure back.
 
@@ -986,7 +985,7 @@ class App:
         return declared
 
     def island(
-        self, name: "str | Callable | None" = None
+        self, name: str | Callable | None = None
     ) -> Any:
         """Declare a view model that a page can place anywhere: `@app.island()`.
 
@@ -1016,7 +1015,7 @@ class App:
         return register
 
     def on(
-        self, name: "str | Slot", handler: Callable | None = None, *, auth: bool = False
+        self, name: str | Slot, handler: Callable | None = None, *, auth: bool = False
     ) -> Callable:
         """Declare a handler for one upstream event: `@app.on(app.slot / "go" / "chat")` above it.
 
@@ -1049,7 +1048,7 @@ class App:
         """
         return Slots(app=self)
 
-    def view(self, name: "str | Slot", render: Callable[[Any], Any]) -> None:
+    def view(self, name: str | Slot, render: Callable[[Any], Any]) -> None:
         """Say how a slot's values become nodes: `app.view("counter.count", lambda v: h.text(v))`.
 
         A slot holds a node; most of the time that node is just "this value, drawn like this" — a
@@ -1064,7 +1063,7 @@ class App:
             name = name.name
         self.views[name] = render
 
-    def set_store(self, backend: Any, config: dict[str, Any] | None = None, **kwargs: Any) -> "App":
+    def set_store(self, backend: Any, config: dict[str, Any] | None = None, **kwargs: Any) -> App:
         """Point stored values at a backend: `app.set_store("redis", {"host": "…", "port": 6379})`.
 
         A `Store` object goes in as itself; a name goes through `stores.make_store`, so the deployment

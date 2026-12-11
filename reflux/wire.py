@@ -23,8 +23,8 @@ that the row did not land. `create`'s `event` is required on the wire but unread
 from __future__ import annotations
 
 import json
-
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from .protocol import MAX_OPS_PER_FRAME
 from .sdk import closed
@@ -68,7 +68,7 @@ def _node(node: Any, what: str) -> dict:
         except AttributeError:
             raise ValueError(f"{what}: expected an accrete node, got {type(node).__name__}") from None
         if not isinstance(out, dict) or not isinstance(out.get("type"), str):
-            raise ValueError(f"{what}: expected an accrete node, got {node!r}")
+            raise ValueError(f"{what}: expected an accrete node, got {node!r}")  # noqa: TRY004
     _unique_ids(out, what, {})
     return out
 
@@ -113,7 +113,7 @@ def _pointer(path: Any, what: str) -> str:
 
 def _position(position: Any, what: str) -> int:
     if not isinstance(position, int) or isinstance(position, bool):
-        raise ValueError(f"{what}: position must be an int, got {position!r}")
+        raise ValueError(f"{what}: position must be an int, got {position!r}")  # noqa: TRY004 — wire refusals are one type
     return position
 
 
@@ -227,7 +227,7 @@ def tmpl(name: str, data: Any, *, params: Sequence[str] = ()) -> dict:
         except json.JSONDecodeError as e:
             raise ValueError(f"tmpl {name!r}: the body is not JSON ({e})") from None
     if not isinstance(data, (dict, list)):
-        raise ValueError(f"tmpl {name!r}: the body must be a node or a list of them, got {type(data).__name__}")
+        raise ValueError(f"tmpl {name!r}: the body must be a node or a list of them, got {type(data).__name__}")  # noqa: TRY004 — wire refusals are one type
     names = list(params)
     if any(not isinstance(p, str) or not p for p in names):
         raise ValueError(f"tmpl {name!r}: params are names, got {names!r}")

@@ -41,7 +41,7 @@ def _one(tree: tuple) -> Any:
         raise ValueError("a node needs at least a type: ('frame', {...}, [...])")
     tag = tree[0]
     if not isinstance(tag, str):
-        raise ValueError(f"a node's first element is its type, a string — got {tag!r}")
+        raise ValueError(f"a node's first element is its type, a string — got {tag!r}")  # noqa: TRY004 — the SDK refuses a bad node with ValueError, like the wire
     props = dict(tree[1]) if len(tree) > 1 and tree[1] is not None else {}
     children = tree[2] if len(tree) > 2 else None
     build = getattr(_builders, tag, None)

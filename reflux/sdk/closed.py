@@ -23,13 +23,13 @@ on the wire and has no builder).
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache, lru_cache
 from typing import Any, get_args
 
 from .profile import hidden_attrs, tokens
 from .types import Accrete, Sink, Source
 
-__all__ = ["problem", "node_keys", "attrs_keys", "bind_keys", "value_fields", "token_values", "arms"]
+__all__ = ["arms", "attrs_keys", "node_keys", "problem", "token_values", "value_fields"]
 
 
 def _names(keys: Any) -> str:
@@ -105,7 +105,7 @@ def attrs_keys() -> dict[str, frozenset[str] | None]:
     return out
 
 
-@lru_cache(maxsize=None)
+@cache
 def token_values(tag: str) -> frozenset[str]:
     """The class strings the profile declares for `tag` — the closed set behind `variant=`."""
     return frozenset((tokens().get(tag) or {}).values())

@@ -25,7 +25,8 @@ from __future__ import annotations
 import importlib
 import pkgutil
 import re
-from typing import Any, Callable, Iterator, overload
+from collections.abc import Callable, Iterator
+from typing import Any, overload
 from urllib.parse import unquote
 
 __all__ = ["Match", "Route", "Routes", "RoutesError", "discover"]

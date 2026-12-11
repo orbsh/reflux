@@ -29,11 +29,11 @@ from __future__ import annotations
 import json
 from typing import Any, NoReturn
 
+from .protocol import HOST_EVENTS, MAX_OPS_PER_FRAME
 from .sdk import closed
 from .sdk._parse import parse
-from .protocol import HOST_EVENTS, MAX_OPS_PER_FRAME
 
-__all__ = ["Refused", "check_frame", "check_uplink", "DEST_KEYS", "OP_KEYS"]
+__all__ = ["DEST_KEYS", "OP_KEYS", "Refused", "check_frame", "check_uplink"]
 
 # An uplink frame (`Outflow`): the destination it targets, the row it claims, and its payload.
 DEST_KEYS = frozenset({"dest", "id", "data"})
@@ -183,7 +183,7 @@ def _node(node: Any, where: str) -> None:
         _refuse("%s", bad)
     try:
         parse(node)
-    except Exception as exc:  # pydantic's ValidationError — a domain, not a shape
+    except Exception as exc:  # noqa: BLE001 — pydantic's ValidationError is a domain, not a shape
         _refuse("%s: %s", where, _one_line(exc))
 
 

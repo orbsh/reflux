@@ -15,14 +15,13 @@ legitimate use of that prefix.
 
 from __future__ import annotations
 
-import inspect
-import json
 import asyncio
 import traceback
-from .settle import maybe
-from typing import Any, Callable, overload
+from collections.abc import Callable
+from typing import Any, overload
 
 from .protocol import RESERVED_PREFIX
+from .settle import maybe
 
 Handler = Callable[[Any, dict], None]
 
@@ -110,7 +109,7 @@ class Registry:
         """
         rows: list[tuple[str, str, str]] = []
         for name in sorted(self._handlers):
-            handler, gated = self._handlers[name]
+            handler, _gated = self._handlers[name]
             module = getattr(handler, "__module__", None) or type(handler).__module__
             qualname = getattr(handler, "__qualname__", None) or type(handler).__qualname__
             kind = "builtin" if name in self._builtin else "app"
@@ -166,7 +165,7 @@ class Registry:
             await maybe(self._handlers[name][0], ctx, frame)
         except asyncio.CancelledError:
             raise
-        except Exception:  # a handler's defect stays a log line; the device survives
+        except Exception:  # noqa: BLE001 — a handler's defect stays a log line; the device survives
             self.refused += 1
             self.log.append(f"handler for {name!r} raised:\n{traceback.format_exc()}")
             return False
@@ -179,7 +178,7 @@ class Registry:
             await maybe(fn, frame.get("data"))
         except asyncio.CancelledError:
             raise
-        except Exception:  # a page's defect stays a log line; the connection survives
+        except Exception:  # noqa: BLE001 — a page's defect stays a log line; the connection survives
             self.refused += 1
             self.log.append(f"landing {name!r} raised:\n{traceback.format_exc()}")
             return False

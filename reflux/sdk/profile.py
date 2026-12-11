@@ -13,7 +13,7 @@ from functools import lru_cache
 
 PATH = pathlib.Path(__file__).resolve().parents[2] / "profile" / "profile.json"
 
-__all__ = ["PATH", "load", "types", "exposed", "hidden_attrs", "tokens"]
+__all__ = ["PATH", "exposed", "hidden_attrs", "load", "tokens", "types"]
 
 
 @lru_cache(maxsize=1)

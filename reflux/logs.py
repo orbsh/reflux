@@ -27,7 +27,8 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from typing import Any, Callable, Mapping, TextIO
+from collections.abc import Callable, Mapping
+from typing import Any, TextIO
 
 import structlog
 
@@ -125,7 +126,7 @@ class _Sink(logging.Handler):
 
 def _own(handler: logging.Handler) -> logging.Handler:
     """Mark a handler as ours, so the next `configure` replaces it instead of stacking another."""
-    setattr(handler, "_reflux", True)
+    handler._reflux = True
     return handler
 
 

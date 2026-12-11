@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Callable
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 
 from .signals import _reorder
 
@@ -47,7 +47,7 @@ _Row = tuple[str, T]
 _UNSET = object()
 
 
-class VirtualSignal(Generic[T]):
+class VirtualSignal[T]:
     """A list slot kept equal to backend rows, with optional insert/update/delete writers."""
 
     def __init__(
@@ -264,7 +264,7 @@ def _virtual_signals(ctx: Any) -> dict[str, Any]:
     """The per-connection virtual-signal table; it lives beside the signal cells in `ctx.data`."""
     data = getattr(ctx, "data", None)
     if not isinstance(data, dict):
-        raise RuntimeError(
+        raise RuntimeError(  # noqa: TRY004 — a delivery with no `ctx.data` is a call-context error, not a type
             f"a virtual signal needs a delivery with `ctx.data`, got {type(ctx).__name__}"
         )
     return data.setdefault("__virtual_signals__", {})

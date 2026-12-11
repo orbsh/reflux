@@ -3,9 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 from ._parse import as_set, as_sink, as_source, drop_none, parse, token_attrs
-from .types import *  # noqa: F403 — the wire's names are the SDK's names
+from .types import *
 from .types import Accrete
-
 
 __all__ = ["addon", "button", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
 

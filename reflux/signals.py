@@ -30,9 +30,10 @@ reader is told.
 from __future__ import annotations
 
 import operator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, Callable, Generic, Iterator, TypeVar
+from typing import Any, TypeVar
 
 __all__ = ["Computed", "Effect", "Signal", "batch", "current", "drawing", "effect", "keyed"]
 
@@ -44,7 +45,7 @@ _UNSET = object()
 # see each other's dependencies.
 _tracking: ContextVar[Any] = ContextVar("reflux_signals_tracking", default=None)
 _depth: ContextVar[int] = ContextVar("reflux_signals_depth", default=0)
-_queue: ContextVar[list["Effect"] | None] = ContextVar("reflux_signals_queue", default=None)
+_queue: ContextVar[list[Effect] | None] = ContextVar("reflux_signals_queue", default=None)
 
 
 @contextmanager
@@ -80,12 +81,21 @@ def _depend(node: Any) -> None:
     reader._sources.append(node)
 
 
-class Signal(Generic[T]):
+class Signal[T]:
     """A value. Reads subscribe, writes notify — and an equal write is not a change."""
 
     __slots__ = (
-        "_value", "_observers", "_equal", "_write", "_version", "_slot", "_keyed", "_stored",
-        "_pending_keyed", "_keyed_done", "_keyed_effect",
+        "_equal",
+        "_keyed",
+        "_keyed_done",
+        "_keyed_effect",
+        "_observers",
+        "_pending_keyed",
+        "_slot",
+        "_stored",
+        "_value",
+        "_version",
+        "_write",
     )
 
     def __init__(
@@ -129,7 +139,7 @@ class Signal(Generic[T]):
             for observer in list(self._observers):
                 observer.stale()
 
-    def bind(self, slot: Any) -> "Signal":
+    def bind(self, slot: Any) -> Signal:
         """Write through to `slot`: seeded once, then every change goes there. Identity = the slot's name.
 
         A page is drawn again on every delivery, so the same declaration runs again — the table hands
@@ -162,12 +172,12 @@ class Signal(Generic[T]):
             _defer(lambda: None if self._keyed else slot.set(self.value))
         return self
 
-    def view(self, render: Callable[[Any], Any]) -> "Signal":
+    def view(self, render: Callable[[Any], Any]) -> Signal:
         """Say how this value becomes a node, once: `Signal(0).bind(slot).view(lambda v: h.text(v))`."""
         self._need_slot("view").view(render)
         return self
 
-    def keyed(self, render: Callable[[Any, str], Any]) -> "Signal":
+    def keyed(self, render: Callable[[Any, str], Any]) -> Signal:
         """A list slot kept equal to this one, by id: `render(item, row_id)` builds a row.
 
         Declared before `.bind(...)` — a keyed list's first write is the rows it appends, never the list
@@ -185,7 +195,7 @@ class Signal(Generic[T]):
         self._keyed_done = True
         self._keyed_effect = _keyed_effect(self._slot, self, self._pending_keyed)
 
-    def store(self, key: str) -> "Signal":
+    def store(self, key: str) -> Signal:
         """Keep this value beyond the connection, under `key`.
 
         An anonymous device keeps it in this delivery's data (the session), and an authenticated user
@@ -205,7 +215,7 @@ class Signal(Generic[T]):
             )
         user = getattr(ctx, "user", None)
         held = ctx.data.setdefault(STORED, {})
-        at = f"{user}/{'/'.join((key,))}" if user is not None else f"-/{key}"
+        at = f"{user}/{key}" if user is not None else f"-/{key}"
         held_cell = held.get(at)
         if held_cell is not None:
             return held_cell
@@ -242,10 +252,10 @@ class Signal(Generic[T]):
         return f"<Signal {self._value!r}>"
 
 
-class Computed(Generic[T]):
+class Computed[T]:
     """A value computed from others: cached while clean, recomputed when stale, quiet when unchanged."""
 
-    __slots__ = ("_fn", "_value", "_dirty", "_sources", "_observers", "_equal", "_version", "_slot")
+    __slots__ = ("_dirty", "_equal", "_fn", "_observers", "_slot", "_sources", "_value", "_version")
 
     def __init__(self, fn: Callable[[], T], *, equal: Callable[[T, T], bool] = operator.eq) -> None:
         self._fn = fn
@@ -257,7 +267,7 @@ class Computed(Generic[T]):
         self._version = 0
         self._slot: Any = None
 
-    def bind(self, slot: Any) -> "Computed[T]":
+    def bind(self, slot: Any) -> Computed[T]:
         """Keep `slot` equal to this answer: once now, and once per change. Identity = the slot's name."""
         cells = _cells(slot.ctx)
         held = cells.get(slot.name)
@@ -272,7 +282,7 @@ class Computed(Generic[T]):
         _defer(lambda: effect(lambda: slot.set(self.value)))
         return self
 
-    def view(self, render: Callable[[Any], Any]) -> "Computed[T]":
+    def view(self, render: Callable[[Any], Any]) -> Computed[T]:
         """Say how this answer becomes a node — the same `view` a plain value has."""
         if self._slot is None:
             raise RuntimeError("view(…) needs a slot: Computed(fn).bind(slot).view(…)")
@@ -334,7 +344,7 @@ class Effect:
     moved. Without that, a filter that returns the same list would still redraw it.
     """
 
-    __slots__ = ("_fn", "_sources", "_queued", "_maybe", "_seen")
+    __slots__ = ("_fn", "_maybe", "_queued", "_seen", "_sources")
 
     def __init__(self, fn: Callable[[], None]) -> None:
         self._fn = fn
@@ -378,7 +388,7 @@ class Effect:
             self._maybe = False
             for source in list(self._sources):
                 if isinstance(source, Computed) and source._dirty:
-                    source.value  # a pull: recomputes, and truncates when the answer is the same
+                    _ = source.value  # a pull: recomputes, and truncates when the answer is the same
             if all(source._version == version for source, version in self._seen):
                 self._queued = False
                 return
@@ -462,7 +472,9 @@ def _cells(ctx: Any) -> dict[str, Any]:
     """The per-connection cell table. A delivery is what a cell belongs to, so it lives in `ctx.data`."""
     data = getattr(ctx, "data", None)
     if not isinstance(data, dict):
-        raise RuntimeError(f"a signal needs a delivery with `ctx.data`, got {type(ctx).__name__}")
+        raise RuntimeError(  # noqa: TRY004 — a delivery with no `ctx.data` is a call-context error, not a type
+            f"a signal needs a delivery with `ctx.data`, got {type(ctx).__name__}"
+        )
     return data.setdefault(CELLS, {})
 
 

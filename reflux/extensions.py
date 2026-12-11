@@ -33,9 +33,10 @@ import re
 import sys
 import time
 import tomllib
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
 
 from . import logs
 
@@ -57,7 +58,7 @@ class ExtensionManifest:
     setting: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dir(cls, directory: str | Path) -> "ExtensionManifest":
+    def from_dir(cls, directory: str | Path) -> ExtensionManifest:
         directory = Path(directory)
         path = directory / "ext.toml"
         if not path.is_file():
@@ -84,7 +85,7 @@ class ExtensionManifest:
         if not (directory / entry).is_file():
             raise ValueError(f"entry does not exist: {directory / entry}")
         if not isinstance(setting, dict):
-            raise ValueError("[setting] must be a table")
+            raise TypeError("[setting] must be a table")
 
         return cls(
             name=name,
@@ -126,7 +127,7 @@ class ExtensionAPI:
     the whole point of loading after the app exists (ADR 0008 §2.4).
     """
 
-    __slots__ = ("name", "namespace", "directory", "manifest", "_app", "_raw")
+    __slots__ = ("_app", "_raw", "directory", "manifest", "name", "namespace")
 
     def __init__(
         self,
@@ -159,7 +160,7 @@ class ExtensionAPI:
         """`model(**merged)` — a pydantic model, or anything else that validates by keyword."""
         try:
             return model(**self._raw)
-        except Exception as error:  # noqa: BLE001 - the extension's config is its own contract
+        except Exception as error:
             raise ValueError(f"extension {self.name!r}: invalid config: {error}") from error
 
     def hook(
@@ -245,7 +246,7 @@ def load(
                 read_config=read_config,
                 api_factory=api_factory,
             )
-        except Exception as error:  # noqa: BLE001 - isolation is the point of the loader
+        except Exception as error:
             logs.event(
                 "ext.load.failed",
                 level="error",
@@ -341,7 +342,7 @@ def _load_one(
         spec.loader.exec_module(module)
         register = getattr(module, "register", None)
         if not callable(register):
-            raise ValueError(f"extension {manifest.name!r} has no register(api)")
+            raise TypeError(f"extension {manifest.name!r} has no register(api)")
         register(api)
     except Exception:
         app.hooks.restore(snapshot)

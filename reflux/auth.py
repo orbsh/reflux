@@ -26,14 +26,15 @@ from __future__ import annotations
 
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from .protocol import LOGIN, SIGNUP
 from .sdk import builders as h
 from .sdk.types import Accrete
 
-__all__ = ["Auth", "TokenStore", "Tokens", "credentials_of", "default_view", "DEFAULT_IDLE_WINDOW"]
+__all__ = ["DEFAULT_IDLE_WINDOW", "Auth", "TokenStore", "Tokens", "credentials_of", "default_view"]
 
 # A month. Long enough that an ordinary person is not asked again, short enough that an abandoned
 # browser does not stay a key. The clock judges the TOKEN, not the socket: a connection that keeps
@@ -102,9 +103,12 @@ class Tokens:
 
     def drop(self, token: Any) -> None:
         """Forget a token. A token nobody holds any more is a token that cannot be presented."""
-        if isinstance(token, str) and self._rows.pop(token, None) is not None:
-            if self._store is not None:
-                self._store.drop(token)
+        if (
+            isinstance(token, str)
+            and self._rows.pop(token, None) is not None
+            and self._store is not None
+        ):
+            self._store.drop(token)
 
     def __len__(self) -> int:  # a table's size is a fact a test or /status may want
         return len(self._rows)

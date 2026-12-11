@@ -18,8 +18,9 @@ the word `island`; only the server-side composition and signal scope are new.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextvars import ContextVar
-from typing import Any, Callable
+from typing import Any
 
 from .signals import CELLS, Signal, current
 from .slots import Slot

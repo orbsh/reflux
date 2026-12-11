@@ -65,7 +65,7 @@ class Slot:
     through.
     """
 
-    __slots__ = ("name", "_app", "_ctx")
+    __slots__ = ("_app", "_ctx", "name")
 
     def __init__(self, name: str, ctx: Any = None, app: Any = None) -> None:
         if not isinstance(name, str) or not name:
@@ -99,7 +99,7 @@ class Slot:
         view = self._app.view_for(self.name) if self._app is not None else None
         return view(value) if view is not None else value
 
-    def view(self, render: Any) -> "Slot":
+    def view(self, render: Any) -> Slot:
         """Declare how this slot's values become nodes: `Slot("x").view(lambda v: h.text(v))`."""
         if self._app is None:
             raise RuntimeError(
@@ -130,7 +130,7 @@ class Slot:
         """Drop the row carrying `id`."""
         self._emit(wire.remove(self.name, id))
 
-    def declare(self) -> "Slot":
+    def declare(self) -> Slot:
         """Record this name on the app — what makes `/status` a list of names in use, not of guesses.
 
         Called where the name is actually used: a write (`set`/`append`/`move`/`patch`/`remove`) or an
@@ -151,7 +151,7 @@ class Slot:
         self._ctx.emit(operation)
 
     # --- names are built, not looked up ---
-    def __getattr__(self, name: str) -> "Slot":
+    def __getattr__(self, name: str) -> Slot:
         """A dot on a slot is a mistake — say which spelling was meant, and hand back nothing.
 
         `set`/`append`/`patch`/`remove`/`move`/`declare`, the cell (`value`/`signal`/`computed`/
@@ -163,10 +163,10 @@ class Slot:
             f"slot / {name!r}"
         )
 
-    def _child(self, name: str) -> "Slot":
+    def _child(self, name: str) -> Slot:
         return Slot(f"{self.name}.{name}", self._ctx, self._app)
 
-    def __truediv__(self, name: str) -> "Slot":
+    def __truediv__(self, name: str) -> Slot:
         """`slots / "chat" / "send"` — a name joined the way a path is (`Path / "a"`), not a member.
 
         The `/` is how a name is *built*; a dot stays the verbs and the handle's own attributes. So

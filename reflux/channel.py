@@ -55,7 +55,7 @@ class WsChannel:
         self.closed = True
         return None
 
-    def __aiter__(self) -> "WsChannel":
+    def __aiter__(self) -> WsChannel:
         return self
 
     async def __anext__(self) -> str:

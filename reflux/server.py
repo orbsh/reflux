@@ -18,16 +18,15 @@ callers — the gates, `tools/serve.py`, `tools/cdp.py` — already speak.
 from __future__ import annotations
 
 import asyncio
-import traceback
-
-import aiohttp
 import mimetypes
 import threading
+import traceback
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
-from urllib.parse import parse_qs
+from typing import Any
 
+import aiohttp
 from aiohttp import web
 
 from .settle import maybe
@@ -238,7 +237,7 @@ async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.R
         answered = route(facts)
         if asyncio.iscoroutine(answered):
             answered = await answered
-    except Exception as bad:  # a route's defect is the route's: answer it, keep serving
+    except Exception as bad:  # noqa: BLE001 — a route's defect is the route's: answer it, keep serving
         print(f"[http] route {page!r} raised: {bad!r}", flush=True)
         return web.Response(status=500, text="the route raised")
     return _response(as_response(answered))
@@ -304,7 +303,7 @@ class Server:
                 # being closed under a sleeping task.
                 try:
                     self._call(self._halt(), timeout=30.0)
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 — shutdown must not raise
                     pass
                 self.app.stop()
             if self._runner is not None:
@@ -347,7 +346,7 @@ class Server:
         for hook in reversed(list(app._shutdown)):
             try:
                 await maybe(hook)
-            except Exception:  # a deployment's defect stays a log line; the shutdown goes on
+            except Exception:  # noqa: BLE001 — a deployment's defect stays a log line; the shutdown goes on
                 app.dests.log.append(f"a shutdown hook raised:\n{traceback.format_exc()}")
         session, app.http = app.http, None
         if session is not None:
@@ -392,7 +391,7 @@ def make_server(
             raise FileNotFoundError(f"no such directory for mount {prefix!r}: {directory}")
     # Only the base mount must serve a page; the others may be asset trees (a page path under one
     # of those 404s, which is the honest answer — it is not a page).
-    base_prefix = "/" if "/" in table else sorted(table, key=len)[0]
+    base_prefix = "/" if "/" in table else min(table, key=len)
     if not (table[base_prefix] / "index.html").is_file():
         raise FileNotFoundError(
             f"the page mount {base_prefix!r} has no index.html ({table[base_prefix]})"

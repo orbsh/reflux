@@ -38,8 +38,8 @@ whatever else the app mounts.
 from . import extensions, hooks, logs, sdk, signals, wire
 from .application import App, Context, Device, Landing, create_app, gated
 from .auth import Auth, Tokens
-from .hooks import HookRejected, Hooks
 from .dests import Registry, RegistryError
+from .hooks import HookRejected, Hooks
 from .islands import IslandScope
 from .protocol import (
     AUTH_SLOT,
@@ -62,7 +62,9 @@ from .virtual_signals import VirtualSignal
 
 __version__ = "0.0.0"
 
-__all__ = [
+# The builder names are the SDK's surface, and `builders.__all__` is where they are declared; they are
+# spliced in at the end, so the list as a whole cannot be alphabetised or read as string literals.
+__all__ = [  # noqa: PLE0604
     "App",
     "Landing",
     "gated",
@@ -90,6 +92,9 @@ __all__ = [
     "wire",
     "sdk",
     "signals",
+    "extensions",
+    "hooks",
+    "logs",
     "parse",
     "dump",
     "MAX_OPS_PER_FRAME",

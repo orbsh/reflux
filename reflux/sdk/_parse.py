@@ -14,18 +14,18 @@ None for the same reason — an empty container is noise, not information.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from typing import Any
 
 from pydantic import TypeAdapter
 
-from .types import Accrete, Sink, Source
 from . import profile
+from .types import Accrete, Sink, Source
 
-__all__ = ["parse", "dump", "drop_none", "token_attrs", "as_source", "as_sink", "as_set"]
+__all__ = ["as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
 
 
-@lru_cache(maxsize=None)
+@cache
 def _adapter(cls: Any) -> TypeAdapter:
     return TypeAdapter(cls)
 
@@ -120,7 +120,9 @@ def _address(
         return {}
     if isinstance(value, model):
         return value.model_dump(exclude_none=True)
-    from ..slots import Slot  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
+    from ..slots import (
+        Slot,  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
+    )
 
     if isinstance(value, Slot):
         value.declare()  # the name is used here; `/status` lists names in use
@@ -149,7 +151,10 @@ def as_source(value: Any = None, *, default: Any = None, constants: bool = True)
 
 def _source_of(value: Any) -> Any:
     """A bound signal reads as the slot it writes through: `h.text(source=count)` names `counter.count`."""
-    from ..signals import Computed, Signal  # local: reflux.sdk -> reflux.signals is a cycle here
+    from ..signals import (  # local: reflux.sdk -> reflux.signals is a cycle here
+        Computed,
+        Signal,
+    )
 
     if isinstance(value, (Signal, Computed)):
         return value.slot

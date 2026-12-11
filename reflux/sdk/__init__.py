@@ -21,8 +21,17 @@ from __future__ import annotations
 
 from . import h, markers, profile
 from ._parse import dump, parse
-from .builders import *  # noqa: F401,F403
+from .builders import *
 from .builders import __all__ as _builders
-from .types import *  # noqa: F401,F403
+from .types import *
 
-__all__ = [*_builders, "parse", "dump", "profile", "markers", "h"]
+# The builder names are the SDK's surface; they are spliced in at the end, so the list as a whole
+# cannot be alphabetised or read as string literals.
+__all__ = [  # noqa: PLE0604
+    "parse",
+    "dump",
+    "profile",
+    "markers",
+    "h",
+    *_builders,
+]

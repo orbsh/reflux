@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
-
 
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
+__all__ = ["Accept", "Accrete", "Addon", "AddonAttrs", "Align", "Button", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "Emit", "Entry", "FieldModel", "Frame", "FrameAttr", "Header", "Image", "ImageAttr", "Input", "InputKind", "Loom", "LoomAttr", "Panel", "PanelAttr", "PanelPlace", "PanelState", "Path", "Payload", "Picker", "PickerAttr", "PickerBare", "PickerKind", "PickerStated", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "ResetMode", "Scope", "Sink", "SizeAttr", "Source", "Stamp", "Step", "Step1", "Step2", "SubmitMode", "SubmitSet", "Svg", "Text", "TextAttr", "Throttle", "Tiles", "TilesAttr", "Window", "Wrap", "Wrap1"]
 
 
 
@@ -594,7 +593,7 @@ class Tiles(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Text | Stamp, Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
