@@ -126,7 +126,9 @@ def rkind(fragment: dict, defs: dict) -> str:
 def annotation(fragment: dict) -> str:
     """A JSON-Schema fragment → a Python annotation (only the shapes this schema uses)."""
     if "$ref" in fragment:
-        return fragment["$ref"].rsplit("/", 1)[1]
+        ref = fragment["$ref"]
+        # `#` is the schema's own root (`Accrete`): recursion has nowhere else to point.
+        return "Accrete" if ref == "#" else ref.rsplit("/", 1)[1]
     for key in ("anyOf", "oneOf"):
         if key in fragment:
             return " | ".join(annotation(sub) for sub in fragment[key])
