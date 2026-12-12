@@ -83,7 +83,8 @@
       "children": true,
       "item": false,
       "channels": {
-        "source": true,
+        "source": false,
+        "shown": true,
         "sink": false,
         "default": false
       }

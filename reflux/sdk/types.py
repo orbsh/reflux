@@ -476,7 +476,7 @@ class PanelAttr(BaseModel):
     )
     dismiss: bool | None = Field(
         None,
-        description='Closes on a click outside the body — the mask for `viewport`, "anywhere else" for the rest.\nA panel without it can only be closed by its trigger (a loom that must not lose its work).',
+        description='Closes on a click outside the body — the mask for `viewport`, "anywhere else" for `anchor`.\nAbsent = `true` for `anchor` and the drawer (viewport + toggle), `false` for the modal\n(viewport + bound, which clears its slot instead of hiding). A panel without it can only be\nclosed by its trigger (a loom that must not lose its work). `inline` has no outside: the whole\nrow is the switch.',
     )
     place: PanelPlace | None = Field(
         None, description='Where it sits. Absent = `inline`.'
@@ -598,7 +598,10 @@ class Panel(BaseModel):
     attrs: PanelAttr | None = None
     children: list[Accrete] | None = None
     id: str | None = None
-    source: Source | None = None
+    shown: Source | None = Field(
+        None,
+        description='While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by the\nmodal cell (a local toggle ignores it) and by `inline` for its initial open state. Named\n`shown`, not `source`: this says whether the area is *there*, not what it holds — the body is\nthe `children`, a bound frame of its own when the content is data (ADR 0030).',
+    )
     type: Literal['panel'] = 'panel'
 
 
