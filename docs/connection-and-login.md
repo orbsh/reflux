@@ -110,7 +110,7 @@ app = create_app(auth=Auth(idle_window=3600))   # 设置（会话多久算闲置
 
 上面那套是**挑战**：没有人认领，就画表单，人填了才证明。还有一半是**静默**的——连接刚建立、页面还没画，就得知道这条连接是谁。比如 reflux 这一页嵌在别人的站点里，宿主的会话在 cookie 里；比如另一个窗口刚登录过。这些不是表单能问的，因为人已经登录过了。
 
-于是连接期的身份判断是**一条方法链**（`reflux.auth`，ADR 0009）：每个方法是 `async (ctx) -> user id | None`，第一个认领的赢，全都没认领就是匿名。
+于是连接期的身份判断是**一条方法链**（`reflux.auth`，ADR 0009）：每个方法是 `async (ctx) -> user id | None`，每个都会被问到，**后面的覆盖前面的**，全都没认领就是匿名。
 
 ```python
 from reflux.auth import Cookie
@@ -121,10 +121,10 @@ async def sso(ctx, value):                # cookie 的格式归签发它的站�
 app.hooks.reflux.auth(Cookie("sid", sso)) # priority 默认 90，排在 token（100）前面
 ```
 
-- **框架的 token 也是一个方法**，不是特例。所以「cookie 优先、token 兜底」只是两个 `priority` 的事；也可以把一个方法排到 token 后面。
+- **框架的 token 也是一个方法**，不是特例，而且它排在 cookie 之后（100 > 90）：环境身份先读，人刚亲手换来的身份后读、并且覆盖它。所以「cookie 优先、token 兜底」只是两个 `priority` 的事。
 - **顺序是配置**：`priority` 小的先问，同 `priority` 按注册次序；注册次序就是 `enabled` 白名单的次序（ADR 0008 §2.7）。没有第二套顺序配置。
 - **能读的只有 `ctx`**：`ctx.headers`（握手请求头，键小写）、`ctx.cookies`、`ctx.query`、`ctx.path`、`ctx.frame`（这一帧 `hello` 的载荷）、`ctx.app`、`ctx.device`。帧里由客户端自造的头不算凭证；`HttpOnly` 的 cookie 页面代码也读不到——所以它只能从握手来。
-- **认领了就要给答案**：凭证在但无效（会话过期）就抛 `HookRejected(401, "会话已过期")`，链当场结束、连接匿名、理由留在 `device.data["auth_refused"]`。页面照常画——第一帧是一整页，拒绝只该让人变成匿名，不该让页面消失。
+- **一条腿的拒绝不是整条链的拒绝**：凭证在但无效（会话过期）就抛 `HookRejected(401, "会话已过期")`，链记下理由、跳过它、继续问后面的——于是「过期 cookie + 刚登录的 token」仍然是 token 那个人。全链没人认领时才落到匿名，最后一条理由留在 `device.data["auth_refused"]`，登录面可以照实说出来。页面照常画：第一帧是一整页，拒绝不该让页面消失。
 - **链跑在每次连接上**：刷新、重连、新标签都会重新问。所以「别处登录了」在下一页/下一次连接生效；本页不重连就要跟上，需要一个重新问的入口（尚未提供）。
 
 ## 六、改框架的人看这里

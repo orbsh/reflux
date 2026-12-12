@@ -84,17 +84,18 @@ class Registration:
 
 
 class AuthMethod(Point):
-    """`(ctx) -> user id | None`: claim this connection, or leave it to the next method.
+    """`(ctx) -> user id | None`: name this connection, or stay out of the way.
 
-    A chain, not a policy: the methods are asked in registration order (which is the extension
-    whitelist's order, then `priority`), each reads only the facts in `ctx` — the token in the hello,
-    the headers captured at the upgrade, the cookies among them — and the first one that names a user
-    binds the connection. `None` means "nothing here is mine", and a chain of `None` is the ordinary
-    anonymous visitor. Raising `HookRejected` ends the chain with the connection anonymous and the
-    reason in `device.data["auth_refused"]` — a page must still draw (ADR 0009).
+    A chain, not a policy: every method is asked, in registration order (which is the extension
+    whitelist's order, then `priority`), each reading only the facts on `ctx` — the token in the
+    hello, the headers captured at the upgrade, the cookies among them. `None` means "nothing here is
+    mine". Because they all run, **the last one that names a user wins**: a credential the person just
+    presented beats an ambient cookie read a moment earlier, which is the order the two built-in
+    methods are loaded in (ADR 0009). `HookRejected` is not fatal: the method has no answer to give,
+    the reason is kept for the login surface, and the rest of the chain is still asked.
     """
 
-    mode = "first"
+    mode = "all"
 
 
 class Login(Point):
@@ -470,6 +471,59 @@ class Hooks(Group):
                 duration_ms=_ms(round_started),
             )
         return winner
+
+    async def chain(self, name: str, *args: Any) -> tuple[Any, list[str]]:
+        """Run every handler in order; return the last non-`None` answer and the refusals met.
+
+        The auth chain's primitive (ADR 0009 §2.1): later wins, because "later" is the method loaded
+        after the other one, and a credential somebody just presented must beat an ambient cookie.
+        Unlike `dispatch`, a `HookRejected` neither raises nor ends the round — it is a method saying
+        it has nothing, so it is recorded and the next one is asked. An exception is a defect in one
+        method and must not cost the others their turn; it is logged and skipped, exactly as
+        `dispatch_first` does it.
+        """
+        self._loop = asyncio.get_running_loop()
+        self._seen.add(name)
+        event = args[0] if len(args) == 1 else args
+        handlers = tuple(self._table.get(name, ()))
+        details: list[dict[str, Any]] = []
+        refusals: list[str] = []
+        winner: Any = None
+        round_started = time.perf_counter()
+
+        for handler in handlers:
+            started = time.perf_counter()
+            detail: dict[str, Any] = {"ext": handler.ext or "app", "fn": handler.fn_name}
+            for field in handler.log_fields:
+                detail[field] = _short(getattr(event, field, None))
+            try:
+                result = await handler.fn(*args)
+            except HookRejected as refusal:
+                refusals.append(refusal.message or "认证被拒绝")
+                detail["duration_ms"] = _ms(started)
+                detail["refused"] = refusal.message
+                details.append(detail)
+                continue
+            except Exception as error:  # noqa: BLE001 - one method must not cost the others a turn
+                detail["duration_ms"] = _ms(started)
+                logs.event("ext.dispatch.failed", level="warning", hook=name, error=str(error), **detail)
+                details.append(detail)
+                continue
+            detail["duration_ms"] = _ms(started)
+            if result is not None:
+                detail["claimed"] = _short(result)
+                winner = result
+            details.append(detail)
+
+        if handlers:
+            logs.event(
+                "ext.dispatch",
+                hook=name,
+                hit=None if winner is None else details[-1]["ext"],
+                handlers=details,
+                duration_ms=_ms(round_started),
+            )
+        return winner, refusals
 
     def dispatch_blocking(
         self,

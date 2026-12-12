@@ -73,7 +73,7 @@ from . import ingest, wire
 from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
 from .dests import Registry
-from .hooks import HookRejected, Hooks
+from .hooks import Hooks
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
@@ -857,23 +857,23 @@ class App:
             await self.dests.announce("connect", device, frame)
 
     async def _authenticate(self, ctx: Context) -> None:
-        """Ask the chain who this connection is; the first method that names a user binds it.
+        """Ask the chain who this connection is; every method is asked, the last answer wins.
 
-        A `HookRejected` is not an error here: the connection stays anonymous and the reason is kept
-        in `device.data["auth_refused"]`, because a page that cannot say who you are must still draw
-        the page that lets you say it.
+        Later overrides earlier because that is the load order — an ambient cookie is read first, the
+        token the person just earned second (ADR 0009). A refusal is not an error: it is a method
+        with nothing to say, its reason is kept for the login surface, and the connection stays
+        anonymous only if nobody names a user at all. A page that cannot say who you are must still
+        draw the page that lets you say it.
         """
         device = ctx.device
         device.data.pop("user", None)
         device.data.pop("token", None)
         device.data.pop("auth_refused", None)
-        try:
-            user = await self.hooks.dispatch_first("reflux.auth", ctx)
-        except HookRejected as refusal:
-            device.data["auth_refused"] = refusal.message
-            return
+        user, refusals = await self.hooks.chain("reflux.auth", ctx)
         if isinstance(user, str) and user:
             device.data["user"] = user
+        elif refusals:
+            device.data["auth_refused"] = refusals[-1]
 
     async def _token_method(self, ctx: Context) -> str | None:
         """The framework's own method: the token the client kept, touched against the table.

@@ -296,27 +296,30 @@ class TestTheChain(unittest.TestCase):
         self._hello(app, headers={"cookie": "theme=dark; sid=sso-123"})
         self.assertEqual(seen, ["user-ada"])
 
-    def test_the_chain_stops_at_the_first_method_that_claims(self) -> None:
+    def test_a_later_method_overrides_an_earlier_one(self) -> None:
         app = create_app()
         asked: list[str] = []
+        who: list = []
+        app.on("connect", lambda ctx, frame: who.append(ctx.user))
 
-        async def first(ctx: Any) -> str | None:
-            asked.append("first")
+        async def cookie(ctx: Any) -> str | None:
+            asked.append("cookie")
+            return "user-from-cookie"
+
+        async def login(ctx: Any) -> str | None:
+            asked.append("login")
+            return "user-from-login"
+
+        async def quiet(ctx: Any) -> str | None:
+            asked.append("quiet")
             return None
 
-        async def second(ctx: Any) -> str | None:
-            asked.append("second")
-            return "user-ada"
-
-        async def third(ctx: Any) -> str | None:
-            asked.append("third")
-            return "user-bob"
-
-        app.hooks.reflux.auth(first, priority=10)
-        app.hooks.reflux.auth(second, priority=20)
-        app.hooks.reflux.auth(third, priority=30)
+        app.hooks.reflux.auth(cookie, priority=10)
+        app.hooks.reflux.auth(login, priority=20)
+        app.hooks.reflux.auth(quiet, priority=30)
         self._hello(app)
-        self.assertEqual(asked, ["first", "second"], "a later method is not even asked")
+        self.assertEqual(asked, ["cookie", "login", "quiet"], "every method is asked")
+        self.assertEqual(who, ["user-from-login"], "the later claim wins; a silent one changes nothing")
 
     def test_a_refused_cookie_still_draws_the_page_and_says_why(self) -> None:
         app = create_app()
@@ -349,6 +352,22 @@ class TestTheChain(unittest.TestCase):
         self.assertEqual(seen, [None])
         run_sync(app.handle(Scripted({"dest": "reflux:hello", "data": {"path": "/", "token": token}})))
         self.assertEqual(seen, [None, "user-ada"], "the token method is in the chain, not beside it")
+
+    def test_an_expired_cookie_does_not_stop_a_valid_login(self) -> None:
+        app = create_app()
+
+        async def stale(ctx: Any) -> str | None:
+            raise HookRejected(401, "会话已过期")
+
+        async def login(ctx: Any) -> str | None:
+            return "user-ada"
+
+        app.hooks.reflux.auth(stale, priority=10)
+        app.hooks.reflux.auth(login, priority=20)
+        who: list = []
+        app.on("connect", lambda ctx, frame: who.append((ctx.user, ctx.data.get("auth_refused"))))
+        self._hello(app, headers={"cookie": "sid=old"})
+        self.assertEqual(who, [("user-ada", None)], "a refusal is one method's, not the chain's")
 
     def test_cookies_are_parsed_without_decoding_them(self) -> None:
         app = create_app()
