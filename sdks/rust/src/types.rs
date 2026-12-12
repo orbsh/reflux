@@ -187,7 +187,7 @@ const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
 const SINK_ORDER: &[&str] = &["dest", "path", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, selector: Option<&str>, style: Option<Value>, source: Option<Source>, sink: Option<Sink>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, mode: Option<Value>, selector: Option<&str>, style: Option<Value>, source: Option<Source>, sink: Option<Sink>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -203,6 +203,9 @@ pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
+    }
+    if let Some(v) = mode {
+        put(&mut attrs, "mode", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
@@ -328,7 +331,7 @@ pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = reset {
         put(&mut attrs, "reset", s(v));
@@ -342,6 +345,7 @@ pub fn loom(children: &[Value], reset: Option<&str>, selector: Option<&str>, sen
     if let Some(v) = submit {
         put(&mut attrs, "submit", array(&v.iter().map(|item| s(*item)).collect::<Vec<Value>>()));
     }
+    let source = emit_read(source);
     let sink = emit_write(sink);
     let mut node = Map::new();
     if !attrs.is_empty() {
@@ -355,6 +359,9 @@ pub fn loom(children: &[Value], reset: Option<&str>, selector: Option<&str>, sen
     }
     if let Some(v) = sink {
         put(&mut node, "sink", v.clone());
+    }
+    if let Some(v) = source {
+        put(&mut node, "source", v.clone());
     }
     if let Some(v) = tag {
         put(&mut node, "tag", s(v));
@@ -414,7 +421,7 @@ pub fn path(value: Option<&str>, horizontal: Option<bool>, selector: Option<&str
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, id: Option<&str>) -> Value {
+pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, mode: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
@@ -424,6 +431,9 @@ pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, head
     }
     if let Some(v) = header {
         put(&mut attrs, "header", v.clone());
+    }
+    if let Some(v) = mode {
+        put(&mut attrs, "mode", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
@@ -448,10 +458,65 @@ pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, head
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
+    if let Some(v) = items {
+        put(&mut node, "items", v.clone());
+    }
     if let Some(v) = source {
         put(&mut node, "source", v.clone());
     }
     put(&mut node, "type", s("tiles"));
+    Value::Object(node)
+}
+
+/// Build a `tree` node (the wire type `tree`).
+pub fn tree(children: &[Value], check: Option<&str>, collapsed: Option<Value>, deletable: Option<bool>, draggable: Option<bool>, guides: Option<bool>, indent: Option<&str>, mode: Option<Value>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    if let Some(v) = check {
+        put(&mut attrs, "check", s(v));
+    }
+    if let Some(v) = collapsed {
+        put(&mut attrs, "collapsed", v.clone());
+    }
+    if let Some(v) = deletable {
+        put(&mut attrs, "deletable", Value::Bool(v));
+    }
+    if let Some(v) = draggable {
+        put(&mut attrs, "draggable", Value::Bool(v));
+    }
+    if let Some(v) = guides {
+        put(&mut attrs, "guides", Value::Bool(v));
+    }
+    if let Some(v) = indent {
+        put(&mut attrs, "indent", s(v));
+    }
+    if let Some(v) = mode {
+        put(&mut attrs, "mode", v.clone());
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    let source = emit_read(source);
+    let sink = emit_write(sink);
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if !children.is_empty() {
+        put(&mut node, "children", array(children));
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if let Some(v) = items {
+        put(&mut node, "items", v.clone());
+    }
+    if let Some(v) = sink {
+        put(&mut node, "sink", v.clone());
+    }
+    if let Some(v) = source {
+        put(&mut node, "source", v.clone());
+    }
+    put(&mut node, "type", s("tree"));
     Value::Object(node)
 }
 

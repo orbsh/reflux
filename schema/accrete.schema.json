@@ -411,6 +411,17 @@
             "null"
           ]
         },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Merge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a bound tree and `children` combine (ADR 0020). Absent = `replace`: the bound tree owns\nthe area. `append` draws the bound tree first and `children` after it."
+        },
         "selector": {
           "type": [
             "string",
@@ -649,6 +660,17 @@
             }
           ]
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field\ntakes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It\ncarries values, never structure — `children` stay the static shape they are. Absent = the\nfields keep their `source.default` and the loom writes nothing back to any slot."
+        },
         "tag": {
           "description": "The key this loom contributes to its parent's packed object — the same `tag` rule a field follows,\nbecause a nested loom is an input of the enclosing one. Only read when the loom sits inside another\nloom; with no `tag` it packs nothing into its parent (`id` is identity, `dest` is where it sends, and\nneither is a name — ADR 0032 §4).",
           "type": [
@@ -694,6 +716,14 @@
         }
       },
       "type": "object"
+    },
+    "Merge": {
+      "description": "How a source's items and a node's own static content combine (ADR 0020, revised 2026-12-12).\n`replace` is what every container did before there was a choice: a source with items owns the\narea and the static content steps aside. `append` keeps the static content and adds the source's\nitems after it — a page that starts with rows and grows.",
+      "enum": [
+        "replace",
+        "append"
+      ],
+      "type": "string"
     },
     "Panel": {
       "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging the trigger / hugging the viewport),\n`attrs.state` says who decides it appears (local toggle / following the bound slot). The four cells on these two axes are the old\n`fold`, `popup`, `layer`, plus the one cell they did not cover — hugging the viewport + local toggle (the drawer).\n\n`children[0]` is the trigger, `children[1]` is the floating content (with `state: bound` the trigger may be omitted: the panel's\nappearance is decided by the slot, nobody has to click). With no content nothing is drawn at all — omitting a child is a frame error.",
@@ -1484,7 +1514,7 @@
       "type": "object"
     },
     "Tiles": {
-      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` is the layout a tile is drawn with — a selector picks\none template, the rest of the list is the default (the mechanism `rack.item` used to carry).",
+      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the static items; `items` are the row templates.",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -1497,6 +1527,7 @@
           ]
         },
         "children": {
+          "description": "The static items, one node per item: shown when there is no source, and before the source's\nitems when `attrs.mode` is `append`.",
           "items": {
             "$ref": "#"
           },
@@ -1508,6 +1539,16 @@
         "id": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.\nA row is cloned into the shell, which replaces the shell's own children.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -1567,6 +1608,17 @@
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
         },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Merge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the source's items and `children` combine (ADR 0020). Absent = `replace`: the source\nowns the list. `append` keeps `children` and adds the source's items after them."
+        },
         "selector": {
           "type": [
             "string",
@@ -1605,6 +1657,145 @@
             }
           ],
           "description": "What happens when the items no longer fit on one line (ADR 0035). Default `wrap`, because\na card wall is the shape that has no other spelling. `wrap-reverse` also puts the FIELDS on\nthe other side of the item axis: the header row below the entries, or the header column on\nthe right — the fields axis is the line axis, so reversing the lines reverses where they land."
+        }
+      },
+      "type": "object"
+    },
+    "Tree": {
+      "description": "A node editor over a list slot (ADR 0063). Rows are the items; a row's `id` is its path\n(`a/b`), and nesting is the path prefix — the list order is the sibling order. The tree owns no\ncopy of the data: every structural gesture leaves as a path-based uplink on `sink`.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TreeAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "children": {
+          "description": "The static roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree\nit is. Shown when there is no source, and before the source's roots when `mode` is `append`.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "Row templates, one per `selector` plus a default (ADR 0020).",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sink"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TreeAttr": {
+      "properties": {
+        "check": {
+          "description": "A JSON Pointer into a row node's wire shape: a leaf's box reads it. A row with children\nshows the fold of its descendants instead (ADR 0063, three-valued selection). Absent = no\nbox at all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "collapsed": {
+          "description": "Initial closed paths; expansion is browser state and never goes on the wire.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "deletable": {
+          "description": "Draw a delete control per row; a click emits `{op: \"delete\", path}`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "draggable": {
+          "description": "Rows may be dragged onto another row (re-parent) or onto the background (root).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "guides": {
+          "description": "Draw one guide line per level across the indent; `true` when absent (the IDE file-tree look).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "indent": {
+          "description": "One level of indent; a CSS length, `1rem` when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Merge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the source's roots and `children` combine (ADR 0020). Absent = `replace`."
+        },
+        "selector": {
+          "description": "Which row template draws a row; absent falls back to the untagged template.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -1744,6 +1935,20 @@
       "properties": {
         "type": {
           "const": "tiles",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Tree",
+      "description": "A node editor over a list slot (ADR 0063): rows nest by their path, and every structural\ngesture (move, delete, check) leaves as an uplink on `sink`.",
+      "properties": {
+        "type": {
+          "const": "tree",
           "type": "string"
         }
       },

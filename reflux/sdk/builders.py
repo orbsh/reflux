@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles"]
+__all__ = ["addon", "button", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles", "tree"]
 
 def frame(
     *children: Accrete,
@@ -15,6 +15,7 @@ def frame(
     draggable: Draggable | dict[str, Any] | None = None,
     grid: dict[str, Any] | None = None,
     horizontal: bool | None = None,
+    mode: Merge | str | None = None,
     selector: str | None = None,
     style: dict[str, Any] | None = None,
     source: Any = None,
@@ -23,7 +24,7 @@ def frame(
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, draggable=draggable, grid=grid, horizontal=horizontal, selector=selector, style=style), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, draggable=draggable, grid=grid, horizontal=horizontal, mode=mode, selector=selector, style=style), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None), Frame)
@@ -86,14 +87,16 @@ def loom(
     selector: str | None = None,
     sends: int | None = None,
     submit: list[str] | str | None = None,
+    source: Any = None,
     sink: Any = None,
     tag: str | None = None,
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
     attrs = drop_none(reset=reset, selector=selector, sends=sends, submit=as_set(submit))
+    source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='loom', attrs=attrs, sink=sink, id=id, children=list(children) or None, tag=tag), Loom)
+    return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None, tag=tag), Loom)
 
 
 def svg(
@@ -127,17 +130,41 @@ def tiles(
     dir: Dir | str | None = None,
     fields: list[Field | dict[str, Any]] | None = None,
     header: Header | dict[str, Any] | None = None,
+    mode: Merge | str | None = None,
     selector: str | None = None,
     step: Step | dict[str, Any] | None = None,
     window: Window | dict[str, Any] | None = None,
     wrap: Wrap | str | None = None,
     source: Any = None,
+    items: list[Accrete] | None = None,
     id: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = drop_none(dir=dir, fields=fields, header=header, selector=selector, step=step, window=window, wrap=wrap)
+    attrs = drop_none(dir=dir, fields=fields, header=header, mode=mode, selector=selector, step=step, window=window, wrap=wrap)
     source = as_source(source, constants=False)
-    return parse(drop_none(type='tiles', attrs=attrs, source=source, id=id, children=list(children) or None), Tiles)
+    return parse(drop_none(type='tiles', attrs=attrs, source=source, id=id, children=list(children) or None, items=items), Tiles)
+
+
+def tree(
+    *children: Accrete,
+    check: str | None = None,
+    collapsed: list[str] | None = None,
+    deletable: bool | None = None,
+    draggable: bool | None = None,
+    guides: bool | None = None,
+    indent: str | None = None,
+    mode: Merge | str | None = None,
+    selector: str | None = None,
+    source: Any = None,
+    sink: Any = None,
+    items: list[Accrete] | None = None,
+    id: str | None = None,
+) -> Tree:
+    """Build a `tree` node (the wire type `tree`)."""
+    attrs = drop_none(check=check, collapsed=collapsed, deletable=deletable, draggable=draggable, guides=guides, indent=indent, mode=mode, selector=selector)
+    source = as_source(source, constants=False)
+    sink = as_sink(sink)
+    return parse(drop_none(type='tree', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None, items=items), Tree)
 
 
 def entry(

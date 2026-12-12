@@ -94,7 +94,7 @@
       "children": true,
       "item": false,
       "channels": {
-        "source": false,
+        "source": true,
         "sink": true,
         "default": false
       }
@@ -195,6 +195,16 @@
         "source": true,
         "sink": false,
         "default": true
+      }
+    },
+    "tree": {
+      "expose": true,
+      "positional": "children",
+      "children": true,
+      "channels": {
+        "source": true,
+        "sink": true,
+        "default": false
       }
     }
   }

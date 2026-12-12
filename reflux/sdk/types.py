@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "Header", "ImageAttr", "InputKind", "Merge", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "FrameAttr", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
 
 
 
@@ -91,25 +91,6 @@ class FieldModel(BaseModel):
     )
 
 
-class FrameAttr(BaseModel):
-    accept: Accept | None = Field(
-        None,
-        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
-    )
-    class_: list[str] | None = Field(None, alias='class')
-    draggable: Draggable | None = Field(
-        None,
-        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
-    )
-    grid: dict[str, Any] | None = None
-    horizontal: bool | None = None
-    selector: str | None = None
-    style: dict[str, Any] | None = Field(
-        None,
-        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
-    )
-
-
 class Header(BaseModel):
     layers: conint(ge=1, le=2) | None = Field(
         None,
@@ -134,6 +115,11 @@ class InputKind(Enum):
     password = 'password'
     button = 'button'
     submit = 'submit'
+
+
+class Merge(Enum):
+    replace = 'replace'
+    append = 'append'
 
 
 class PanelPlace(Enum):
@@ -308,6 +294,41 @@ class Throttle(BaseModel):
     throttle: conint(ge=0)
 
 
+class TreeAttr(BaseModel):
+    check: str | None = Field(
+        None,
+        description="A JSON Pointer into a row node's wire shape: a leaf's box reads it. A row with children\nshows the fold of its descendants instead (ADR 0063, three-valued selection). Absent = no\nbox at all.",
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    collapsed: list[str] | None = Field(
+        None,
+        description='Initial closed paths; expansion is browser state and never goes on the wire.',
+    )
+    deletable: bool | None = Field(
+        None,
+        description='Draw a delete control per row; a click emits `{op: "delete", path}`.',
+    )
+    draggable: bool | None = Field(
+        None,
+        description='Rows may be dragged onto another row (re-parent) or onto the background (root).',
+    )
+    guides: bool | None = Field(
+        None,
+        description='Draw one guide line per level across the indent; `true` when absent (the IDE file-tree look).',
+    )
+    indent: str | None = Field(
+        None, description='One level of indent; a CSS length, `1rem` when absent.'
+    )
+    mode: Merge | None = Field(
+        None,
+        description="How the source's roots and `children` combine (ADR 0020). Absent = `replace`.",
+    )
+    selector: str | None = Field(
+        None,
+        description='Which row template draws a row; absent falls back to the untagged template.',
+    )
+
+
 class Window(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -370,6 +391,29 @@ class Emit(RootModel[Debounce | Throttle]):
     root: Debounce | Throttle = Field(
         ...,
         description='How a field\'s change reaches the loom (ADR 0032 §8). The keystroke updates the field\'s own copy at\nonce — what this decides is when the *loom* hears about it, which is what `submit: [change]` turns\ninto frames. Closed, and one arm at a time: debounce and throttle answer different questions (wait\nfor quiet, or keep a cadence), and a frame asking for both is asking for a shape nobody wants.\n\nAbsent means `{debounce: 250}`: typing stays instant (the display is the field\'s own signal), while\na per-keystroke `[change]` submit becomes one frame per pause instead of one frame per letter —\nwithout it a `sends: 1` loom spends its only send on the first character. `{debounce: 0}` is the\nway back to "every keystroke, at once".',
+    )
+
+
+class FrameAttr(BaseModel):
+    accept: Accept | None = Field(
+        None,
+        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    draggable: Draggable | None = Field(
+        None,
+        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
+    )
+    grid: dict[str, Any] | None = None
+    horizontal: bool | None = None
+    mode: Merge | None = Field(
+        None,
+        description='How a bound tree and `children` combine (ADR 0020). Absent = `replace`: the bound tree owns\nthe area. `append` draws the bound tree first and `children` after it.',
+    )
+    selector: str | None = None
+    style: dict[str, Any] | None = Field(
+        None,
+        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
     )
 
 
@@ -490,6 +534,10 @@ class TilesAttr(BaseModel):
         None,
         description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
     )
+    mode: Merge | None = Field(
+        None,
+        description="How the source's items and `children` combine (ADR 0020). Absent = `replace`: the source\nowns the list. `append` keeps `children` and adds the source's items after them.",
+    )
     selector: str | None = None
     step: Step | None = Field(
         None,
@@ -535,6 +583,10 @@ class Loom(BaseModel):
     children: list[Accrete] | None = None
     id: str | None = None
     sink: Sink | None = None
+    source: Source | None = Field(
+        None,
+        description="An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field\ntakes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It\ncarries values, never structure — `children` stay the static shape they are. Absent = the\nfields keep their `source.default` and the loom writes nothing back to any slot.",
+    )
     tag: str | None = Field(
         None,
         description="The key this loom contributes to its parent's packed object — the same `tag` rule a field follows,\nbecause a nested loom is an input of the enclosing one. Only read when the loom sits inside another\nloom; with no `tag` it packs nothing into its parent (`id` is identity, `dest` is where it sends, and\nneither is a name — ADR 0032 §4).",
@@ -586,15 +638,37 @@ class Svg(BaseModel):
 
 class Tiles(BaseModel):
     attrs: TilesAttr | None = None
-    children: list[Accrete] | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="The static items, one node per item: shown when there is no source, and before the source's\nitems when `attrs.mode` is `append`.",
+    )
     id: str | None = None
+    items: list[Accrete] | None = Field(
+        None,
+        description="Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.\nA row is cloned into the shell, which replaces the shell's own children.",
+    )
     source: Source | None = None
     type: Literal['tiles'] = 'tiles'
 
 
+class Tree(BaseModel):
+    attrs: TreeAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="The static roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree\nit is. Shown when there is no source, and before the source's roots when `mode` is `append`.",
+    )
+    id: str | None = None
+    items: list[Accrete] | None = Field(
+        None, description='Row templates, one per `selector` plus a default (ADR 0020).'
+    )
+    sink: Sink | None = None
+    source: Source | None = None
+    type: Literal['tree'] = 'tree'
+
+
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Entry | Button | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -605,7 +679,6 @@ ClassAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
 FieldModel.model_rebuild()
-FrameAttr.model_rebuild()
 Header.model_rebuild()
 ImageAttr.model_rebuild()
 Payload.model_rebuild()
@@ -622,9 +695,11 @@ Step1.model_rebuild()
 Step2.model_rebuild()
 TextAttr.model_rebuild()
 Throttle.model_rebuild()
+TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
 Button.model_rebuild()
+FrameAttr.model_rebuild()
 Image.model_rebuild()
 Input.model_rebuild()
 LoomAttr.model_rebuild()
@@ -639,3 +714,4 @@ Panel.model_rebuild()
 Picker.model_rebuild()
 Svg.model_rebuild()
 Tiles.model_rebuild()
+Tree.model_rebuild()

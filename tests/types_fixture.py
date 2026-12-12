@@ -113,7 +113,7 @@ NODES: dict[str, dict] = {
             "step": {"timer": 4000},
         },
         "source": {"slot": "rows"},
-        "children": [
+        "items": [
             {
                 "type": "entry",
                 "attrs": {"selector": "gate-row"},
@@ -122,6 +122,16 @@ NODES: dict[str, dict] = {
                     text("1", attrs={"selector": "qty"}),
                 ],
             }
+        ],
+    },
+    # A static tree (ADR 0063 + 0020): `children` are the roots — a row's `id` is its path — and
+    # `items` are the row templates. The fixture takes the static form, the way `frame` does.
+    "tree": {
+        "type": "tree",
+        "attrs": {"indent": "1rem"},
+        "children": [
+            {"type": "frame", "id": "a", "children": [text("a")]},
+            {"type": "frame", "id": "b", "children": [text("b")]},
         ],
     },
     # An entry is one item of a grid: named fields, each a child whose `selector` is the field's

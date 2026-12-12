@@ -36,6 +36,7 @@ from .builders import (
     svg,
     text,
     tiles,
+    tree,
 )
 from .node import node
 
@@ -56,6 +57,7 @@ __all__ = [
     "svg",
     "text",
     "tiles",
+    "tree",
 ]
 
 
