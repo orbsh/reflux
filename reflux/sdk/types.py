@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "Header", "ImageAttr", "InputKind", "Merge", "PanelPlace", "PanelState", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "FrameAttr", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "Header", "ImageAttr", "InputKind", "Merge", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "FrameAttr", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
 
 
 
@@ -126,11 +126,6 @@ class PanelPlace(Enum):
     inline = 'inline'
     anchor = 'anchor'
     viewport = 'viewport'
-
-
-class PanelState(Enum):
-    toggle = 'toggle'
-    bound = 'bound'
 
 
 class Payload(BaseModel):
@@ -486,9 +481,6 @@ class PanelAttr(BaseModel):
         description='`inline` only: the first child is the header and toggles the body (the old `fold` shape).',
     )
     selector: str | None = None
-    state: PanelState | None = Field(
-        None, description='Who decides. Absent = `toggle`.'
-    )
     width: str | None = Field(
         None,
         description="`viewport` only: the body's width. Absent = whatever the class says.",

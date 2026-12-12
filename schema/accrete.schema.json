@@ -726,7 +726,7 @@
       "type": "string"
     },
     "Panel": {
-      "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging the trigger / hugging the viewport),\n`attrs.state` says who decides it appears (local toggle / following the bound slot). The four cells on these two axes are the old\n`fold`, `popup`, `layer`, plus the one cell they did not cover — hugging the viewport + local toggle (the drawer).\n\n`children[0]` is the trigger, `children[1]` is the floating content (with `state: bound` the trigger may be omitted: the panel's\nappearance is decided by the slot, nobody has to click). With no content nothing is drawn at all — omitting a child is a frame error.",
+      "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging\nthe trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel\nfollows that slot (non-empty = on screen), absent, a local switch does. The four cells on these\ntwo axes are the old `fold`, `popup`, `layer`, plus the one they did not cover — hugging the\nviewport with a local switch (the drawer). No second enum: the presence of the channel is the\naxis, so \"inline + bound\" is not a combination anyone has to warn about (ADR 0030).\n\n`children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit\nthe trigger: it appears because the slot is non-empty, nobody has to click). With no content\nnothing is drawn at all — omitting a child is a frame error.",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -877,10 +877,6 @@
             "null"
           ]
         },
-        "state": {
-          "$ref": "#/$defs/PanelState",
-          "description": "Who decides. Absent = `toggle`."
-        },
         "width": {
           "description": "`viewport` only: the body's width. Absent = whatever the class says.",
           "type": [
@@ -907,21 +903,6 @@
         {
           "const": "viewport",
           "description": "Over the whole viewport, at the named edge, with a mask behind it. (Was `layer`; a panel at\nthe right edge is the drawer that had no spelling before.)",
-          "type": "string"
-        }
-      ]
-    },
-    "PanelState": {
-      "description": "Who decides whether a panel is on screen — the second axis.",
-      "oneOf": [
-        {
-          "const": "toggle",
-          "description": "A local toggle: the trigger opens it, a click on the mask / Esc / outside closes it. Nothing\nabout it reaches the sender.",
-          "type": "string"
-        },
-        {
-          "const": "bound",
-          "description": "The panel follows its binding: non-empty means on screen (ADR 0012's \"empty is absent\"),\nand dismissing clears that slot — one state, not two. Named `bound`, not `source`: the\nchannel `source` says where a VALUE comes from, this says who decides the panel is there.",
           "type": "string"
         }
       ]
