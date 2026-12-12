@@ -277,7 +277,7 @@ pub fn payload(value: Option<Value>) -> Value {
 }
 
 /// Build a `panel` node (the wire type `panel`).
-pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>, place: Option<Value>, replace_header: Option<bool>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, shown: Option<Source>, id: Option<&str>) -> Value {
+pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>, place: Option<Value>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, shown: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = direction {
         put(&mut attrs, "direction", v.clone());
@@ -287,9 +287,6 @@ pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>
     }
     if let Some(v) = place {
         put(&mut attrs, "place", v.clone());
-    }
-    if let Some(v) = replace_header {
-        put(&mut attrs, "replace_header", Value::Bool(v));
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));

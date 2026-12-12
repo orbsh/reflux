@@ -64,7 +64,6 @@ def panel(
     direction: Direction | str | None = None,
     dismiss: bool | None = None,
     place: PanelPlace | str | None = None,
-    replace_header: bool | None = None,
     selector: str | None = None,
     width: str | None = None,
     left: str | None = None,
@@ -75,7 +74,7 @@ def panel(
     id: str | None = None,
 ) -> Panel:
     """Build a `panel` node (the wire type `panel`)."""
-    attrs = drop_none(direction=direction, dismiss=dismiss, place=place, replace_header=replace_header, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom)
+    attrs = drop_none(direction=direction, dismiss=dismiss, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom)
     shown = as_source(shown, constants=False)
     return parse(drop_none(type='panel', attrs=attrs, shown=shown, id=id, children=list(children) or None), Panel)
 

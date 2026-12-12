@@ -476,10 +476,6 @@ class PanelAttr(BaseModel):
     place: PanelPlace | None = Field(
         None, description='Where it sits. Absent = `inline`.'
     )
-    replace_header: bool | None = Field(
-        None,
-        description='`inline` only: the first child is the header and toggles the body (the old `fold` shape).',
-    )
     selector: str | None = None
     width: str | None = Field(
         None,
@@ -577,7 +573,7 @@ class Loom(BaseModel):
     sink: Sink | None = None
     source: Source | None = Field(
         None,
-        description="An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field\ntakes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It\ncarries values, never structure — `children` stay the static shape they are. Absent = the\nfields keep their `source.default` and the loom writes nothing back to any slot.",
+        description="An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field\ntakes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It\ncarries values, never structure — `children` stay the static shape they are. Absent = the\nfields keep their `source.default` and the loom writes nothing back to any slot.\n\nThe slot is read from the value plane (`vals`), which the page writes with a `scope: local`\nsink; a record that arrives from a server comes as a node, not here (ADR 0066), so `scope` on\nthis channel has no remote half.",
     )
     tag: str | None = Field(
         None,
@@ -592,7 +588,7 @@ class Panel(BaseModel):
     id: str | None = None
     shown: Source | None = Field(
         None,
-        description='While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by the\nmodal cell (a local toggle ignores it) and by `inline` for its initial open state. Named\n`shown`, not `source`: this says whether the area is *there*, not what it holds — the body is\nthe `children`, a bound frame of its own when the content is data (ADR 0030).',
+        description='While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both\nfloats when it is declared, and by `inline` for its initial open state (it is always in the\nflow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:\nthis says whether the area is *there*, not what it holds — the body is the `children`, a bound\nframe of its own when the content is data (ADR 0030).',
     )
     type: Literal['panel'] = 'panel'
 

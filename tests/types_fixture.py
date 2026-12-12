@@ -73,13 +73,13 @@ NODES: dict[str, dict] = {
     # No graph entry: since fluxen ADR 0061 the graph is an addon module — a page writes `addon` with
     # the module's url, its snapshot as `data` and the style knobs as `options`. It is not a type, so
     # there is nothing here to name, and `addon` already stays off the live gate (ASSET_BACKED).
-    # One node, two axes (ADR 0030): `place` says where it sits, `state` says who decides. The old
-    # `fold` is `inline` + a header child (`replace_header`), `popup` is `anchor`, and `layer` /
-    # `float` / `portal` are `viewport` at an edge.
+    # One node, two axes (ADR 0030): `place` says where it sits, the presence of `shown` says who
+    # decides. The old `fold` is `inline` (one clickable row), `popup` is `anchor`, and `layer` /
+    # `float` / `portal` are `viewport` at an edge; `anchor` + `shown` is the slot-driven float.
     "panel": {
         "type": "panel",
         "id": "t3-panel",
-        "attrs": {"place": "inline", "replace_header": True},
+        "attrs": {"place": "inline"},
         "children": [text("panel-header"), text("panel-body")],
     },
     # ADR 0032: the loom packs its fields into one object and owns the exit (`sink`) and the
