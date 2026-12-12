@@ -453,12 +453,22 @@ class Hooks(Group):
             )
         return winner
 
-    def dispatch_blocking(self, name: str, *args: Any, timeout: float = 30.0) -> list[Any]:
+    def dispatch_blocking(
+        self,
+        name: str,
+        *args: Any,
+        timeout: float = 30.0,
+        propagate: tuple[type[BaseException], ...] = (),
+    ) -> list[Any]:
         """The one bridge from a synchronous thread into an async handler.
 
         Refuses to run on the loop thread (there `await dispatch` is the answer), refuses silently
         before any dispatch has happened (there is no loop to hand the work to), and gives up after
         `timeout` with an empty answer — a worker thread waiting on the host must not hang forever.
+
+        `propagate` is the same knob `dispatch` has: a caller that must not open on a broken
+        handler (a permission projection, say) passes `(Exception,)` and gets the raise here, while
+        the default keeps the defect in the log.
         """
         try:
             asyncio.get_running_loop()
@@ -471,7 +481,9 @@ class Hooks(Group):
             logs.event("ext.dispatch.failed", level="warning", hook=name, error="no loop captured yet")
             return []
         try:
-            future = asyncio.run_coroutine_threadsafe(self.dispatch(name, *args), self._loop)
+            future = asyncio.run_coroutine_threadsafe(
+                self.dispatch(name, *args, propagate=propagate), self._loop
+            )
             return future.result(timeout)
         except FutureTimeout:
             logs.event("ext.dispatch.failed", level="warning", hook=name, error=f"timed out after {timeout}s")
