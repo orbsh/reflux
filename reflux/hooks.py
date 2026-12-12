@@ -83,6 +83,20 @@ class Registration:
     exclusive: bool = False
 
 
+class AuthMethod(Point):
+    """`(ctx) -> user id | None`: claim this connection, or leave it to the next method.
+
+    A chain, not a policy: the methods are asked in registration order (which is the extension
+    whitelist's order, then `priority`), each reads only the facts in `ctx` — the token in the hello,
+    the headers captured at the upgrade, the cookies among them — and the first one that names a user
+    binds the connection. `None` means "nothing here is mine", and a chain of `None` is the ordinary
+    anonymous visitor. Raising `HookRejected` ends the chain with the connection anonymous and the
+    reason in `device.data["auth_refused"]` — a page must still draw (ADR 0009).
+    """
+
+    mode = "first"
+
+
 class Login(Point):
     """`(ctx, credentials, mode) -> (ok, user, info)`: prove a credential."""
 
@@ -107,6 +121,7 @@ class Shell(Point):
 class RefluxHook(Group):
     """reflux's own points. Prefixed in the table (`reflux.*`) because the table is shared."""
 
+    auth: AuthMethod
     login: Login
     login_request: LoginRequest
     shell: Shell
@@ -190,7 +205,10 @@ class Hooks(Group):
             return decorator
         if not callable(fn):
             raise TypeError(f"hook {name!r}: handler must be callable")
-        if not inspect.iscoroutinefunction(fn):
+        # A method object with `async def __call__` is a handler too: the auth chain's methods are
+        # callables that carry their own config, not free functions (ADR 0009).
+        call = getattr(type(fn), "__call__", None)  # noqa: B004 - the class's, not the instance's
+        if not (inspect.iscoroutinefunction(fn) or inspect.iscoroutinefunction(call)):
             raise TypeError(f"hook {name!r}: handler must be async def: {fn!r}")
 
         current = self._table.get(name, ())

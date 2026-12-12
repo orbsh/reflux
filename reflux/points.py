@@ -132,15 +132,26 @@ class Point(Node):
 
     # --- register ---------------------------------------------------------------------
 
-    def __call__(self, fn: Any) -> Any:
-        """Register a handler: `@app.hooks.skill.filter`."""
+    def __call__(self, fn: Any = None, *, priority: int = 100) -> Any:
+        """Register a handler: `@app.hooks.skill.filter` or `app.hooks.auth(fn, priority=50)`.
+
+        `priority` is what an ordered point reads: a chain asks its methods from the lowest number
+        up, and a tie keeps registration order — which for an extension is the order the config
+        loaded it in (ADR 0008 §2.7, ADR 0009).
+        """
+        if fn is None:
+
+            def decorator(handler: Any) -> Any:
+                return self(handler, priority=priority)
+
+            return decorator
         if not callable(fn):
             raise TypeError(
                 f"{self._prefix!r} registers a handler; fire it with `{self._prefix}[...]`"
             )
         if self._hooks is None:  # pragma: no cover - class-level access
             raise RuntimeError(f"point {self._prefix!r} is not bound to an app")
-        self._hooks.add(self._prefix, fn, exclusive=self.uniq)
+        self._hooks.add(self._prefix, fn, exclusive=self.uniq, priority=priority)
         return fn
 
     # --- fire -------------------------------------------------------------------------

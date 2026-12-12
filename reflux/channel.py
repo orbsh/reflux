@@ -38,8 +38,12 @@ class WsChannel:
     reassembles messages, which is the whole reason this class is a wrapper.
     """
 
-    def __init__(self, ws: Any) -> None:
+    def __init__(self, ws: Any, headers: dict[str, str] | None = None) -> None:
         self.ws = ws
+        # The upgrade request's headers, lowercased, as the HTTP side hands them over: a cookie is a
+        # browser's own credential and this is the only place it exists (ADR 0009). The channel does
+        # not interpret them; `Device` keeps them for the connection's lifetime.
+        self.headers: dict[str, str] = dict(headers or {})
         self.closed = False
 
     async def recv(self) -> str | None:

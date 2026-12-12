@@ -24,6 +24,7 @@ The shape, and why it is the framework's rather than the application's:
 
 from __future__ import annotations
 
+import inspect
 import secrets
 import time
 from collections.abc import Callable
@@ -34,7 +35,15 @@ from .protocol import LOGIN, SIGNUP
 from .sdk import builders as h
 from .sdk.types import Accrete
 
-__all__ = ["DEFAULT_IDLE_WINDOW", "Auth", "TokenStore", "Tokens", "credentials_of", "default_view"]
+__all__ = [
+    "DEFAULT_IDLE_WINDOW",
+    "Auth",
+    "Cookie",
+    "TokenStore",
+    "Tokens",
+    "credentials_of",
+    "default_view",
+]
 
 # A month. Long enough that an ordinary person is not asked again, short enough that an abandoned
 # browser does not stay a key. The clock judges the TOKEN, not the socket: a connection that keeps
@@ -133,6 +142,31 @@ def credentials_of(frame: Any) -> dict[str, Any]:
     return flat
 
 
+class Cookie:
+    """A chain method that reads one cookie and asks a verifier what it means.
+
+    `verify(ctx, value) -> user id | None`, the same shape `Auth.verify` has, and it may be a
+    coroutine. The method never decodes anything itself: a session cookie's format is the site
+    that issued it — signed, encrypted, a session id to look up — and guessing is how a framework
+    starts owning somebody's trust model. `priority` moves it against the token method (100): an
+    embedded deployment usually wants the cookie first, a standalone app the token first.
+    """
+
+    def __init__(self, name: str, verify: Callable[[Any, str], Any], *, priority: int = 90) -> None:
+        self.name = name
+        self.verify = verify
+        self.priority = priority
+
+    async def __call__(self, ctx: Any) -> str | None:
+        value = ctx.cookies.get(self.name)
+        if not value:
+            return None
+        user = self.verify(ctx, value)
+        if inspect.isawaitable(user):
+            user = await user
+        return user if isinstance(user, str) and user else None
+
+
 def default_view(ctx: Any, state: str) -> Accrete:
     """The framework's own login screen: two fields, one button, one verb.
 
@@ -177,6 +211,11 @@ class Auth:
     view: Callable[[Any, str], Accrete] | None = None
     store: TokenStore | None = None
     idle_window: float = DEFAULT_IDLE_WINDOW
+    # The connection-time chain, in registration order: each is `(ctx) -> user id | None`, and the
+    # first that names a user wins (ADR 0009). The token method is the framework's and is always in
+    # the chain; these are the deployment's additions — a cookie the embedding site set, a header a
+    # proxy signed, an mTLS subject. `priority` on a method moves it relative to the token's (100).
+    methods: tuple[Any, ...] = ()
 
     def screen(self, ctx: Any, state: str) -> Accrete:
         """The login surface for this moment: the app's view when it declared one."""

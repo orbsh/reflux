@@ -137,3 +137,5 @@
 - [x] 点树（ADR-0008 §2.8）：`reflux/points.py`、`app.hooks.<path>` 以 `@` 注册、以 `[...]` 点火，点类声明 `uniq`/`required`/`mode`，`Hooks.extend`/`require`/`check`/`audit`；reSKILL 的 `reskill/hooks.py` 收下全部点，`build_app` 的 `check()` 让"缺 `rbac.source`"中止启动 — 2026-12-11（`75aff5c` 改为类形态）
 - [x] reSKILL 的 handler 去掉 event 参数包：派发点传位置参数，`core/ext` 里只服务参数包的 event 类删除 — 2026-12-11，reSKILL `bff8153`（13 个点改位置参数，删 12 个载荷类，110 例绿）+ `a227bd9`（多参过桥走 reflux 的 `dispatch_blocking(name, *args)`，不另起桥）
 - [x] `Seams` 的工厂收进点树 — 2026-12-11，`55fa3eb`：`_seam`/`_seam_events`/`hook_event`/改名能力删除，`on_add` 承担 `shell` 的采纳与 `login` 开门的副作用
+- [x] 认证是一条链（ADR 0009）：`reflux.auth` 是有序点（`mode = "first"`），每个方法 `async (ctx) -> user id | None`，第一个认领的赢、全 `None` 即匿名；框架的 token 就是链上一员（priority 100），扩展的 `Cookie(name, verify)` 默认 90 排在它前面，顺序由此 = `priority` + 注册次序 = `enabled` 白名单的次序。握手头随连接走：`server._upgrade` 把小写键的请求头交给 `WsChannel`，`Device.headers` / `Device.cookies()` / `ctx.headers` / `ctx.cookies`；认领后无效的凭证抛 `HookRejected`，连接匿名、理由进 `device.data["auth_refused"]`，页面照画 — 2026-12-12，`tests/test_auth.py::TestTheChain` 5 例，全量 566 例；文档 `docs/connection-and-login.md` §五
+- [ ] `ctx.reauth()`：不重连也能重新问链（「别处登录了，本页跟上」），连同它和应用自己轮询的边界

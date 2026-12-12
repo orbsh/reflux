@@ -250,7 +250,11 @@ async def _upgrade(app: Any, request: web.Request) -> web.StreamResponse:
 
     ws = web.WebSocketResponse(heartbeat=request.app[HEARTBEAT_KEY])
     await ws.prepare(request)
-    await app.handle(WsChannel(ws))
+    # The handshake's headers go with the connection: a cookie set by the site this page is embedded
+    # in is the one credential a browser carries without any client code, and after `prepare` there
+    # is no request left to ask (ADR 0009).
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    await app.handle(WsChannel(ws, headers=headers))
     return ws
 
 

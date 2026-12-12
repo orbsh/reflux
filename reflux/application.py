@@ -73,7 +73,7 @@ from . import ingest, wire
 from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
 from .dests import Registry
-from .hooks import Hooks
+from .hooks import HookRejected, Hooks
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
@@ -259,6 +259,10 @@ class Device:
     ) -> None:
         self.id = id
         self.channel = channel
+        # The upgrade request's headers (lowercased), captured once by the channel that read them:
+        # the only standing facts a browser sends without client code — a cookie above all (ADR 0009).
+        self.headers: dict[str, str] = dict(getattr(channel, "headers", {}) or {})
+        self._cookies: dict[str, str] | None = None
         # Its app, for the move that has to draw a page (`go`). Set by `App.handle`, which is the
         # only place devices are made.
         self.app: App | None = None
@@ -290,6 +294,18 @@ class Device:
             self._loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
         except RuntimeError:  # a device a test made by hand, outside any loop
             self._loop = None
+
+    def cookies(self) -> dict[str, str]:
+        """The `cookie` header as `{name: value}` — parsed once per connection, first name wins."""
+        if self._cookies is None:
+            parsed: dict[str, str] = {}
+            for part in self.headers.get("cookie", "").split(";"):
+                name, _, value = part.partition("=")
+                name = name.strip()
+                if name and name not in parsed:
+                    parsed[name] = value.strip()
+            self._cookies = parsed
+        return self._cookies
 
     def go(self, url: str) -> None:
         """Stand somewhere else and draw it — the server's own page turn.
@@ -471,6 +487,25 @@ class Context:
     @property
     def query(self) -> dict[str, list[str]]:
         return self.device.query
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """The WebSocket handshake's headers, lowercased — cookies, authorization, a language.
+
+        They are the request the upgrade arrived on, not anything the client says afterwards: a frame
+        is written by page code and an `Authorization` header in one is not a credential. Empty for a
+        device a test made by hand (ADR 0009).
+        """
+        return self.device.headers
+
+    @property
+    def cookies(self) -> dict[str, str]:
+        """`ctx.headers["cookie"]` parsed: `{name: value}`, first spelling of a name winning.
+
+        A plain split on `;` and `=`, nothing more: no RFC 6265 quoting, no decoding. A cookie the
+        framework had to interpret would be a policy, and auth is a chain of methods (ADR 0009).
+        """
+        return self.device.cookies()
 
     @property
     def data(self) -> dict:
@@ -770,6 +805,15 @@ class App:
         # table only runs what it is told (ADR 0008 §2.8).
         self.hooks.on_add("reflux.shell", _adopt_shell)
         self.hooks.on_add("reflux.login", _adopt_login)
+        # The chain's first method: the token the client kept from an earlier login. Framework-owned
+        # but not special — an extension's method may sit before it (priority) or after it (ADR 0009).
+        # Registered even when this app has no `Auth` yet: tokens appear when the app declares a
+        # `login` seam, and a method that has no table to read simply says nothing.
+        self.hooks.add("reflux.auth", self._token_method, priority=100)
+        for method in getattr(auth, "methods", ()) or ():
+            self.hooks.add(
+                "reflux.auth", method, priority=int(getattr(method, "priority", 100))
+            )
 
         # What `hooks.inspect` was registered with, if it was; the handler shapes the answer.
         self._inspect: Callable[[dict], Any] | None = None
@@ -799,10 +843,10 @@ class App:
         """
         device = ctx.device
         device.path, device.query = location_of(frame)
-        # The token rides INSIDE hello's payload (the frame's own fields are fixed by the boundary:
-        # `dest` / `id` / `data`), which is also where the client runtime puts it.
-        payload = frame.get("data")
-        self._adopt(device, payload.get("token") if isinstance(payload, dict) else None)
+        # Who is this? Asked once, here, so the first frame already knows — and asked of the chain, so
+        # the answer may come from the token, from a cookie the embedding site set, or from any other
+        # method an extension registered (ADR 0009).
+        await self._authenticate(ctx)
         pending = self.request_draw(device)
         if pending is not None:
             await pending
@@ -812,17 +856,43 @@ class App:
             # client already has, never under one it is about to lose.
             await self.dests.announce("connect", device, frame)
 
-    def _adopt(self, device: Device, token: Any) -> None:
-        """Bind this connection to the user a token names, or leave it anonymous."""
-        if self.tokens is None or not isinstance(token, str) or not token:
+    async def _authenticate(self, ctx: Context) -> None:
+        """Ask the chain who this connection is; the first method that names a user binds it.
+
+        A `HookRejected` is not an error here: the connection stays anonymous and the reason is kept
+        in `device.data["auth_refused"]`, because a page that cannot say who you are must still draw
+        the page that lets you say it.
+        """
+        device = ctx.device
+        device.data.pop("user", None)
+        device.data.pop("token", None)
+        device.data.pop("auth_refused", None)
+        try:
+            user = await self.hooks.dispatch_first("reflux.auth", ctx)
+        except HookRejected as refusal:
+            device.data["auth_refused"] = refusal.message
             return
+        if isinstance(user, str) and user:
+            device.data["user"] = user
+
+    async def _token_method(self, ctx: Context) -> str | None:
+        """The framework's own method: the token the client kept, touched against the table.
+
+        The token rides INSIDE hello's payload (the frame's own fields are fixed by the boundary:
+        `dest` / `id` / `data`), which is also where the client runtime puts it. An unknown or idle
+        token is not a refusal — it is a method with nothing to say, and the chain moves on.
+        """
+        if self.tokens is None:
+            return None
+        payload = ctx.frame.get("data") if isinstance(ctx.frame, dict) else None
+        token = payload.get("token") if isinstance(payload, dict) else None
+        if not isinstance(token, str) or not token:
+            return None
         user = self.tokens.touch(token)
         if user is None:
-            device.data.pop("user", None)
-            device.data.pop("token", None)
-            return
-        device.data["user"] = user
-        device.data["token"] = token
+            return None
+        ctx.device.data["token"] = token
+        return user
 
     async def _surface(self, ctx: Context, state: str) -> Accrete:
         """The login surface for this moment — the app's hook, its `Auth` view, or the framework's own.

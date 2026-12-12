@@ -18,9 +18,11 @@ from __future__ import annotations
 import json
 import time
 import unittest
+from typing import Any
 
 from reflux.application import create_app, App
-from reflux.auth import Auth, Tokens
+from reflux.auth import Auth, Cookie, Tokens
+from reflux.hooks import HookRejected
 from tests.fakes import run_sync
 from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, SIGNUP
 
@@ -48,10 +50,12 @@ class Scripted:
     written before `handle` returns, so a test reads `frames` without waiting for anything.
     """
 
-    def __init__(self, *frames: dict) -> None:
+    def __init__(self, *frames: dict, headers: dict[str, str] | None = None) -> None:
         self.script = [json.dumps(frame) for frame in frames]
         self.last_seen = time.monotonic()
         self.frames: list[list[dict]] = []
+        # What the handshake carried, as `server._upgrade` hands it to the channel (ADR 0009).
+        self.headers = dict(headers or {})
 
     def __aiter__(self) -> "Scripted":
         self._script = iter(self.script)
@@ -270,6 +274,89 @@ class TestTheLog(unittest.TestCase):
         program = {"data": {"username": "ada"}}
         self.assertEqual(credentials_of(page), {"username": "ada"})
         self.assertEqual(credentials_of(program), {"username": "ada"})
+
+
+class TestTheChain(unittest.TestCase):
+    """Who this connection is: asked of a chain of methods, first answer wins (ADR 0009)."""
+
+    def _hello(self, app: App, **kwargs: Any) -> "Scripted":
+        channel = Scripted({"dest": "reflux:hello", "data": {"path": "/"}}, **kwargs)
+        run_sync(app.handle(channel))
+        return channel
+
+    def test_a_cookie_set_by_the_embedding_site_names_the_user(self) -> None:
+        app = create_app()
+
+        async def verify(ctx: Any, value: str) -> str | None:
+            return "user-ada" if value == "sso-123" else None
+
+        app.hooks.reflux.auth(Cookie("sid", verify))
+        seen: list = []
+        app.on("connect", lambda ctx, frame: seen.append(ctx.user))
+        self._hello(app, headers={"cookie": "theme=dark; sid=sso-123"})
+        self.assertEqual(seen, ["user-ada"])
+
+    def test_the_chain_stops_at_the_first_method_that_claims(self) -> None:
+        app = create_app()
+        asked: list[str] = []
+
+        async def first(ctx: Any) -> str | None:
+            asked.append("first")
+            return None
+
+        async def second(ctx: Any) -> str | None:
+            asked.append("second")
+            return "user-ada"
+
+        async def third(ctx: Any) -> str | None:
+            asked.append("third")
+            return "user-bob"
+
+        app.hooks.reflux.auth(first, priority=10)
+        app.hooks.reflux.auth(second, priority=20)
+        app.hooks.reflux.auth(third, priority=30)
+        self._hello(app)
+        self.assertEqual(asked, ["first", "second"], "a later method is not even asked")
+
+    def test_a_refused_cookie_still_draws_the_page_and_says_why(self) -> None:
+        app = create_app()
+
+        async def refuse(ctx: Any) -> str | None:
+            raise HookRejected(401, "会话已过期")
+
+        app.hooks.reflux.auth(refuse)
+        reasons: list = []
+        app.on("connect", lambda ctx, frame: reasons.append(ctx.data.get("auth_refused")))
+        self._hello(app, headers={"cookie": "sid=stale"})
+        self.assertEqual(reasons, ["会话已过期"], "the page still runs; the reason is kept")
+
+    def test_the_framework_token_is_one_method_and_may_be_put_last(self) -> None:
+        app = with_login(verify)
+        run_sync(
+            app.handle(
+                Scripted({"dest": LOGIN, "data": {"username": "ada", "password": "pw"}})
+            )
+        )
+        token = next(iter(app.tokens._rows))
+
+        async def nothing(ctx: Any) -> str | None:
+            return None
+
+        app.hooks.reflux.auth(nothing, priority=50)  # before the token's 100
+        seen: list = []
+        app.on("connect", lambda ctx, frame: seen.append(ctx.user))
+        self._hello(app, headers={"cookie": ""})
+        self.assertEqual(seen, [None])
+        run_sync(app.handle(Scripted({"dest": "reflux:hello", "data": {"path": "/", "token": token}})))
+        self.assertEqual(seen, [None, "user-ada"], "the token method is in the chain, not beside it")
+
+    def test_cookies_are_parsed_without_decoding_them(self) -> None:
+        app = create_app()
+        kept: list = []
+        app.on("connect", lambda ctx, frame: kept.append(ctx.device))
+        channel = self._hello(app, headers={"cookie": "a=1; b=x=y; a=2; ; c"})
+        self.assertEqual(kept[0].cookies(), {"a": "1", "b": "x=y", "c": ""})
+        self.assertEqual(channel.headers["cookie"], "a=1; b=x=y; a=2; ; c")
 
 
 if __name__ == "__main__":
