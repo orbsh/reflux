@@ -89,6 +89,18 @@ class TheSlot(unittest.TestCase):
         self.assertEqual(self.app.declared, {"status", "chat/reply"})
 
 
+class TheRoot(unittest.TestCase):
+    def test_a_patch_on_the_root_names_no_slot(self) -> None:
+        """`slot: ""` is the layout itself: a filled template is addressed by path (fluxen ADR 0005)."""
+        app = create_app()
+        device = FakeDevice()
+        app.context(device).root.patch("/children/0/children/1", {"type": "text"})
+        frame = device.frames[0][0]
+        self.assertEqual(frame["slot"], "")
+        self.assertEqual(frame["path"], "/children/0/children/1")
+        self.assertEqual(frame["op"], "replace")
+
+
 class TheValue(unittest.TestCase):
     """A signal a page declares: one per name per connection, seeded once, read and written on the signal."""
 

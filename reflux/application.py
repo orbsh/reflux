@@ -92,7 +92,7 @@ from .sdk.types import Accrete
 from .server import CHANNEL, Response, make_server
 from .settle import maybe
 from .signals import drawing
-from .slots import Slot, Slots
+from .slots import Root, Slot, Slots
 from .stores import MemoryStore, make_store
 
 
@@ -507,6 +507,15 @@ class Context:
         its own. Declaring a `Protocol` with the names gives the editor completion; see `slots.py`.
         """
         return Slots(app=self.app, ctx=self)
+
+    @property
+    def root(self) -> Root:
+        """The layout itself, for a patch addressed by path: `ctx.root.patch("/children/0", node)`.
+
+        Pages write to slots; this exists for the static skeleton the page drew — a template filled
+        from a record, where the address is a path and not a name (fluxen ADR 0005, ADR 0066).
+        """
+        return Root(self)
 
 
     def turn(self) -> Any:

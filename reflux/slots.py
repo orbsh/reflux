@@ -53,7 +53,28 @@ def is_node(value: Any) -> bool:
     return isinstance(value, dict) and isinstance(value.get("type"), str)
 
 
-__all__ = ["Slot", "Slots"]
+__all__ = ["Root", "Slot", "Slots"]
+
+
+class Root:
+    """The layout itself — the wire's `slot: ""`, where a patch is addressed by path.
+
+    A static skeleton the page drew can be filled field by field without being rebuilt: one JSON
+    Pointer (RFC 6901) and one value, no node, no name. Only `patch` has a meaning here — there is no
+    list to append to, no row to move, and replacing the whole frame is `create`.
+
+        ctx.root.patch("/children/0/children/1/source/default", "华东")
+    """
+
+    def __init__(self, ctx: Any) -> None:
+        self._ctx = ctx
+
+    def patch(self, path: str, value: Any, *, op: str = "replace") -> None:
+        """Change one value inside the drawn frame, at `path` (fluxen ADR 0005)."""
+        self._ctx.emit(wire.patch("", path, value, op=op))
+
+    def __repr__(self) -> str:
+        return "Root()"
 
 
 class Slot:
