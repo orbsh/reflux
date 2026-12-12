@@ -44,8 +44,8 @@ HIDDEN_ATTRS = {"class"}
 # most nodes and `data` on an `addon` (ADR 0059: the module's download direction is `data`, because
 # the module, not the renderer, reads it) — so a read is a SET of names, not one, and the profile
 # picks the one the schema actually carries.
-CHANNELS = ("source", "data", "sink")
-READ_CHANNELS = ("source", "data")
+CHANNELS = ("source", "shown", "data", "sink")
+READ_CHANNELS = ("source", "shown", "data")
 
 
 class ModelError(SystemExit):
