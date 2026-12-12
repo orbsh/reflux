@@ -336,12 +336,14 @@ def builders_text(models: list) -> str:
         # `value` *is* that constant, so it is folded in here rather than emitted twice.
         channels: list[str] = []
         for channel in model.channels:
-            if channel.name in ("source", "data"):
+            # A channel is either the one write (sink) or a read; reads are told apart by their own
+            # name, so a third read (`shown`) does not fall into the write branch.
+            if channel.name == "sink":
+                channels.append("    sink = as_sink(sink)")
+            else:
                 merge = ", default=value" if model.positional == "value" else ""
                 latch = "" if channel.default else ", constants=False"
                 channels.append(f"    {channel.name} = as_source({channel.name}{merge}{latch})")
-            else:
-                channels.append("    sink = as_sink(sink)")
         # The node's own named second values (options / select / placeholder): a read of their own.
         values = [f"    {p.kwarg} = as_source({p.kwarg})" for p in model.values]
 
