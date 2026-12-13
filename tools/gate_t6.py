@@ -24,7 +24,8 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cdp fixture
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the reflux package
 
 from cdp import Cdp, console_errors, open_page, report
 
