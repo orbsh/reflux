@@ -18,7 +18,7 @@ from reflux.sdk.types import Accrete
 
 PAGE = "/tree"
 
-# Flat paths, in drawing order. `src` closes over the two files under it.
+# 扁平的路径，按画序。`src` 把下面两个文件收在自己里。
 FILES = ("src", "src/main.rs", "src/lib.rs", "docs", "docs/README.md", "Cargo.toml")
 
 
@@ -35,7 +35,7 @@ def register(app: Any) -> None:
             h.tree(
                 *(
                     h.entry(
-                        # The label is the entry's own content; the path is its id.
+                        # 字面是这个条目的内容；路径是它的 id。
                         h.text(path.rsplit("/", 1)[-1], id=f"label-{path.replace('/', '-')}"),
                         id=path,
                     )
