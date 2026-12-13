@@ -326,6 +326,7 @@
           ]
         },
         "children": {
+          "description": "The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —\none owner). A frame filled by the world is written empty here and gets every row as an\naction; a static frame pushes nothing.",
           "items": {
             "$ref": "#"
           },
@@ -410,17 +411,6 @@
             "boolean",
             "null"
           ]
-        },
-        "mode": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Merge"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How a bound tree and `children` combine (ADR 0020). Absent = `replace`: the bound tree owns\nthe area. `append` draws the bound tree first and `children` after it."
         },
         "selector": {
           "type": [
@@ -716,14 +706,6 @@
         }
       },
       "type": "object"
-    },
-    "Merge": {
-      "description": "How a source's items and a node's own static content combine (ADR 0020, revised 2026-12-12).\n`replace` is what every container did before there was a choice: a source with items owns the\narea and the static content steps aside. `append` keeps the static content and adds the source's\nitems after it — a page that starts with rows and grows.",
-      "enum": [
-        "replace",
-        "append"
-      ],
-      "type": "string"
     },
     "Panel": {
       "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging\nthe trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel\nfollows that slot (non-empty = on screen), absent, a local switch does. The five cells on these\ntwo axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport\nwith a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a\ncomposed autocomplete floats its list. No second enum: the presence of the channel is the axis, so\n\"inline + bound\" is not a combination anyone has to warn about (ADR 0030).\n\n`children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit\nthe trigger: it appears because the slot is non-empty, nobody has to click). With no content\nnothing is drawn at all — omitting a child is a frame error.",
@@ -1489,7 +1471,7 @@
       "type": "object"
     },
     "Tiles": {
-      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the static items; `items` are the row templates.",
+      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the default items; `items` are the row templates.",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -1502,7 +1484,7 @@
           ]
         },
         "children": {
-          "description": "The static items, one node per item: shown when there is no source, and before the source's\nitems when `attrs.mode` is `append`.",
+          "description": "The default items, one node per item: the list while the source's slot has never been\nwritten (ADR 0067 — one owner).",
           "items": {
             "$ref": "#"
           },
@@ -1583,17 +1565,6 @@
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
         },
-        "mode": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Merge"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How the source's items and `children` combine (ADR 0020). Absent = `replace`: the source\nowns the list. `append` keeps `children` and adds the source's items after them."
-        },
         "selector": {
           "type": [
             "string",
@@ -1650,7 +1621,7 @@
           ]
         },
         "children": {
-          "description": "The static roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree\nit is. Shown when there is no source, and before the source's roots when `mode` is `append`.",
+          "description": "The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree\nit is. The tree while the source's slot has never been written (ADR 0067).",
           "items": {
             "$ref": "#"
           },
@@ -1753,17 +1724,6 @@
             "string",
             "null"
           ]
-        },
-        "mode": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Merge"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How the source's roots and `children` combine (ADR 0020). Absent = `replace`."
         },
         "selector": {
           "description": "Which row template draws a row; absent falls back to the untagged template.",

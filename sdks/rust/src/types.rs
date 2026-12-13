@@ -51,7 +51,9 @@ fn ordered_pairs(fields: &[(String, Value)], order: &[&str]) -> Value {
 ///
 /// Written as a struct literal, so a call site names what it sets:
 ///
-///     Source { slot: Some("draft".into()), ..Default::default() }
+/// ```ignore
+/// Source { slot: Some("draft".into()), ..Default::default() }
+/// ```
 ///
 /// `scope` is a closed set with `remote` as its default, and it is always written: the Python side
 /// declares `scope: Scope = 'remote'`, so a value with no scope named serializes as `"remote"` and
@@ -187,7 +189,7 @@ const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
 const SINK_ORDER: &[&str] = &["dest", "path", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, mode: Option<Value>, selector: Option<&str>, style: Option<Value>, source: Option<Source>, sink: Option<Sink>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, selector: Option<&str>, style: Option<Value>, source: Option<Source>, sink: Option<Sink>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -203,9 +205,6 @@ pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
-    }
-    if let Some(v) = mode {
-        put(&mut attrs, "mode", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
@@ -415,7 +414,7 @@ pub fn path(value: Option<&str>, horizontal: Option<bool>, selector: Option<&str
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, mode: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>) -> Value {
+pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
@@ -425,9 +424,6 @@ pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, head
     }
     if let Some(v) = header {
         put(&mut attrs, "header", v.clone());
-    }
-    if let Some(v) = mode {
-        put(&mut attrs, "mode", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
@@ -463,7 +459,7 @@ pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, head
 }
 
 /// Build a `tree` node (the wire type `tree`).
-pub fn tree(children: &[Value], check: Option<&str>, collapsed: Option<Value>, deletable: Option<bool>, draggable: Option<bool>, guides: Option<bool>, indent: Option<&str>, mode: Option<Value>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>) -> Value {
+pub fn tree(children: &[Value], check: Option<&str>, collapsed: Option<Value>, deletable: Option<bool>, draggable: Option<bool>, guides: Option<bool>, indent: Option<&str>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = check {
         put(&mut attrs, "check", s(v));
@@ -482,9 +478,6 @@ pub fn tree(children: &[Value], check: Option<&str>, collapsed: Option<Value>, d
     }
     if let Some(v) = indent {
         put(&mut attrs, "indent", s(v));
-    }
-    if let Some(v) = mode {
-        put(&mut attrs, "mode", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));

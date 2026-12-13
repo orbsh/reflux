@@ -88,7 +88,9 @@ fn ordered_pairs(fields: &[(String, Value)], order: &[&str]) -> Value {
 ///
 /// Written as a struct literal, so a call site names what it sets:
 ///
-///     Source { slot: Some("draft".into()), ..Default::default() }
+/// ```ignore
+/// Source { slot: Some("draft".into()), ..Default::default() }
+/// ```
 ///
 /// `scope` is a closed set with `remote` as its default, and it is always written: the Python side
 /// declares `scope: Scope = 'remote'`, so a value with no scope named serializes as `"remote"` and
