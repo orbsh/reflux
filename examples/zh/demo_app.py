@@ -443,7 +443,7 @@ def status(request: Request) -> Response:
 
 # 住在各自模块里的两页：导入它们就是在这个应用上声明它们的路由（它们需要
 # `app` 已存在，所以这两行 import 放在这里而不是文件顶部）。
-from . import demo_chat, demo_controls, demo_counter, demo_settings
+from . import demo_chat, demo_controls, demo_counter, demo_settings, demo_tree
 from .demo import page as walkthrough
 
 # 走查页自带四条上行和它画图用的模块宿主；对话页在它声明页面的地方声明它那两条。
@@ -453,6 +453,7 @@ demo_chat.register(app, slots)
 demo_controls.register(app)
 demo_counter.register(app)
 demo_settings.register(app)
+demo_tree.register(app)
 
 
 def main(argv: list[str] | None = None) -> int:
