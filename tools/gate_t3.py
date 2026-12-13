@@ -67,8 +67,11 @@ PROBE = """(() => {
     in_loom: all('.case input, .case textarea').length,
     // A picker's rows hang straight on its box unless `attrs.expand` asks for the fold, and the fixture
     // does not: `expand` is the menu form, absent is the plain one (measured against the renderer).
-    options: all('.picker > *').map((d) => d.innerText.trim()).filter(Boolean),
-    selected: all('.picker .selected').map((d) => d.innerText.trim()),
+    // As a set: the loom above holds a picker of its own and both read the same list slot, so the
+    // page carries two menus with the same rows. What the check asks is what a menu lists, not how
+    // many menus drew it.
+    options: [...new Set(all('.picker > *').map((d) => d.innerText.trim()).filter(Boolean))],
+    selected: [...new Set(all('.picker .selected').map((d) => d.innerText.trim()))],
     head: all('.tiles-hcell').map((c) => c.innerText.trim()),
     rows: all('.tiles-row').length,
     buttons: all('.button').length,
