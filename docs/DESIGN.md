@@ -61,7 +61,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 上行  {"dest": "chat.send", "id": "row-42", "data": {"value": "…"}}
 ```
 
-各 action 的字段形状以 `content` crate 为准（`Influx` / `InfluxTmpl` / `AppendOp` / `MoveOp` / `RemoveOp` / `PatchOp`）——**取它那八个，逐字，不留翻译层**（2026-10-17 裁决；逐条转换与代价见「操作」）。
+各 action 的字段形状以 `content` crate 为准（`SetOp` / `InfluxTmpl` / `AppendOp` / `MoveOp` / `RemoveOp` / `PatchOp`）——**取它那八个，逐字，不留翻译层**（2026-10-17 裁决；逐条转换与代价见「操作」）。
 
 - 帧**永远是数组**（单条动作也是「一个元素的数组」），线上要么 JSON 要么 CBOR。对象在这里就是信封，两端都拒收，理由用的是同一句话（渲染器那条是 `frame is an envelope (map), not an action list`，服务端那条点名它看到的键）：一个会被渲染器拒的形状，不该被服务端放上 socket。连接未开先攒帧的窗口、慢客户端的丢帧，都在这一层之下。
 - **框架没有下行帧**：`reflux:hello` 与 `reflux:nav` 都是上行（`Outflow` 的 `data` 是自由的，正合它们的载荷），它们要的东西由下行的一次动作列表回答，存活走协议层 ping。要给框架一类自己的下行帧，那不是给帧加字段（连信封都不在了），而是给它另一条腿——今天不需要（见「Why Not」）。
@@ -129,16 +129,15 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 - **上行帧是 `{dest, id, data}`**：`id` 取认领该上行落点的那个节点自己的 id（不是祖先）——行的身份要上行，就把行的 id 给行里那个交互节点；`data` 是组件随事件送上来的那份本地态（送什么由组件定，`payload` 那张声明表已退场）。
 - **不需要 id 也能更新**：数据的地址是槽名，不是节点名。id 只为身份存在（行身份、跨结构变动的存活）。
 
-### 操作：accrete 的九个，逐字
+### 操作：accrete 的八个，逐字
 
 | action | 形状 | 落点与语义 |
 |--------|------|------|
-| `create` | `Influx{slot, data}` | 整体替换那棵唯一的 layout（首屏、翻页、重同步）。`slot: ""` 是根地址，与 `patch` 同一个约定 |
-| `set` | `Influx{slot, data}` | 整体替换一个具名数据槽里的节点 |
-| `append` | `AppendOp{slot, position, data}` | 往列表槽 `slot` 加一行；`position` 见下 |
+| `create` | `SetOp{slot, data}` | 整体替换那棵唯一的 layout（首屏、翻页、重同步）。`slot: ""` 是根地址，与 `patch` 同一个约定；根是一棵树，所以这里只收一个节点 |
+| `set` | `SetOp{slot, data?}` | 整槽写，由载荷形状决定意思（fluxen ADR 0067）：一个节点 → 数据槽；一组节点 → 列表槽的行，`[]` 即清空；**没有 `data`** → 名字离开所有表，容器重新画自己的 `children`。最后这一形就是当年 `drop` 的位置 |
+| `append` | `AppendOp{slot, position, data}` | 往列表槽 `slot` 加一行，或一批：`data` 是节点或节点数组，整批从同一个 `position` 起按线上顺序连续落下，一次写入（一次拷贝、一次 diff）。`position` 见下 |
 | `move` | `MoveOp{slot, id, position}` | 把已在列表槽 `slot` 里的 `id` 那一行挪到 `position`（`append` 的记法，但数的是拎出来之后的列表，域小一格）；行节点复用，焦点与光标由渲染器接住 |
 | `remove` | `RemoveOp{slot, id}` | 从列表槽 `slot` 删掉 `id` 那一行 |
-| `drop` | `DropOp{slot, kind}` | 把一个槽的**名字**从渲染器表里去掉（fluxen ADR 0058）：`remove` 结束的是一**行**，`drop` 结束的是**槽**；`kind` 说哪个表（`list`／`data`／`value`），一个名字可以同时存在于多个表，猜会删错 |
 | `patch` | `PatchOp{slot, id?, path, op, value}` | 按 JSON Pointer 改值；`op` 是 `replace` 或 `append`（字符串续写／数组追加） |
 | `tmpl` | `InfluxTmpl{name, params, data}` | 注册一张模板：带 `$name` 洞的树（或它的 JSON 文本）加上它取的参数名。**注册即校验**（ADR 0037）：`data` 里每个 `$name` 必须对上 `params`、每个参数必须被用 |
 | `empty` | — | 什么都不做 |

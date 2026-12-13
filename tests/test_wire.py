@@ -1,9 +1,10 @@
 """The outbound frame layer speaks accrete's eight actions, verbatim.
 
-The shapes asserted here are copied from the renderer's `content` crate (`Influx`, `AppendOp`,
-`RemoveOp`, `PatchOp`, `InjectOp`, `InfluxTmpl`, and the `Content` tag): a shape that drifts from that
+The shapes asserted here are copied from the renderer's `content` crate (`SetOp`, `AppendOp`,
+`MoveOp`, `RemoveOp`, `PatchOp`, `InfluxTmpl`, and the `Content` tag): a shape that drifts from that
 file is a frame the renderer refuses whole, so this table is a contract, not a sample. The refusals
-matter just as much — a producer's bad pointer or out-of-type position has to fail on this side.
+matter just as much — a producer's bad pointer or out-of-type position has to fail on this side, and
+so does two rows of one id in one batch.
 """
 
 from __future__ import annotations
@@ -48,17 +49,33 @@ class TestShapes(unittest.TestCase):
             {"action": "remove", "slot": "rows", "id": "row-2"},
         )
 
-    def test_drop_names_the_table_it_means(self) -> None:
-        # A slot's life is the drawing that asked for it (fluxen ADR 0058): `remove` ends a ROW,
-        # `drop` ends the SLOT, and `kind` says which of the three tables holds it — one name can
-        # be in more than one.
-        self.assertEqual(wire.drop("rows"), {"action": "drop", "slot": "rows", "kind": "list"})
-        self.assertEqual(wire.drop("rows", kind="data")["kind"], "data")
+    def test_set_writes_a_slot_whole(self) -> None:
+        # One node goes to a data slot, a list to a list slot's rows, and `[]` is the clear
+        # (fluxen ADR 0067): the shape picks the meaning, the verb never changes.
+        self.assertEqual(wire.set("rows", []), {"action": "set", "slot": "rows", "data": []})
+        rows = [h.text("a", id="r1"), h.text("b", id="r2")]
+        self.assertEqual(
+            wire.set("rows", rows),
+            {"action": "set", "slot": "rows", "data": [dump(rows[0]), dump(rows[1])]},
+        )
 
-    def test_an_unknown_drop_kind(self) -> None:
+    def test_set_with_no_data_ends_the_name(self) -> None:
+        # The empty form replaced `drop` (fluxen ADR 0058 → 0067): no `data` key at all, so a
+        # container's `children` draw again. `None` is the same thing, spelled by hand.
+        self.assertEqual(wire.set("rows"), {"action": "set", "slot": "rows"})
+        self.assertEqual(wire.set("rows", None), {"action": "set", "slot": "rows"})
+
+    def test_append_takes_a_batch(self) -> None:
+        rows = [h.text("a", id="r1"), h.text("b", id="r2")]
+        op = wire.append("rows", rows, position=-1)
+        self.assertEqual(op["data"], [dump(rows[0]), dump(rows[1])])
+        self.assertEqual(op["position"], -1, "one landing spot for the whole batch")
+        self.assertEqual(wire.append("rows", [])["data"], [], "nothing batched is nothing added")
+
+    def test_a_batch_refuses_two_rows_of_one_id(self) -> None:
         with self.assertRaises(ValueError) as caught:
-            wire.drop("rows", kind="pile")
-        self.assertIn('"list", "data" or "value"', str(caught.exception))
+            wire.append("rows", [h.text("a", id="r"), h.text("b", id="r")])
+        self.assertIn("appears twice in one tree", str(caught.exception))
 
     def test_patch_defaults_to_replace(self) -> None:
         op = wire.patch("echo", "/source/default", "x")

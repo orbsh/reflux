@@ -52,6 +52,9 @@ class TestTheFrame(unittest.TestCase):
             wire.tmpl("t1", '{"type":"text"}'),
             wire.create(h.frame(h.text("hi", id="a"), h.tiles(source=Slot("rows")))),
             wire.append("rows", h.text("row", id="r1")),
+            # A batch is one op, and a `set` with no payload is the empty form (fluxen ADR 0067).
+            wire.append("rows", [h.text("two", id="r2"), h.text("three", id="r3")]),
+            wire.set("notice"),
         )
         ingest.check_frame(good)  # returns: nothing to report
         self.assertIsInstance(good, list)
@@ -92,12 +95,6 @@ class TestTheFrame(unittest.TestCase):
             ("set needs its slot", {"action": "set", "data": node}, "'slot' is required"),
             ("append's position is an int", {"action": "append", "slot": "rows", "data": node, "position": "0"}, "position is '0'"),
             ("remove needs an id", {"action": "remove", "slot": "rows"}, "'id' is required"),
-            ("drop names its table", {"action": "drop", "slot": "rows"}, "'kind' is required"),
-            (
-                "drop's kind is one of three",
-                {"action": "drop", "slot": "rows", "kind": "pile"},
-                "kind is 'pile'",
-            ),
             ("move needs its place", {"action": "move", "slot": "rows", "id": "r"}, "'position' is required"),
             ("move's position is an int", {"action": "move", "slot": "rows", "id": "r", "position": "0"}, "position is '0'"),
             ("patch's pointer", {"action": "patch", "slot": "", "path": "a/b", "op": "replace", "value": 1}, "not a JSON Pointer"),
@@ -253,6 +250,39 @@ class TestRowIdentity(unittest.TestCase):
 
     def test_rows_without_identity_may_repeat(self) -> None:
         ingest.check_frame(frame(wire.append("rows", h.text("a")), wire.append("rows", h.text("b"))))
+
+    def test_a_batch_of_rows_is_judged_as_one_payload(self) -> None:
+        # The renderer keys a list across its rows, so a batch carrying one id twice is refused —
+        # and a `set` writes the whole table, so its ids only have to be unique inside that payload
+        # (fluxen ADR 0067). The builders refuse these too (test_wire); this is the same fence on
+        # the server side, for a frame that was written by hand or came from another producer.
+        row = lambda name: dump(h.text(name, id="r"))
+        refused(
+            self,
+            frame({"action": "append", "slot": "rows", "data": [row("a"), row("b")]}),
+            "row id 'r' appears twice in one payload",
+        )
+        refused(
+            self,
+            frame({"action": "set", "slot": "rows", "data": [row("a"), row("b")]}),
+            "row id 'r' appears twice in one payload",
+        )
+        # Across two ops on one slot an append still may not repeat an id in the same frame…
+        refused(
+            self,
+            frame(
+                {"action": "append", "slot": "rows", "data": row("a")},
+                {"action": "append", "slot": "rows", "data": [row("b")]},
+            ),
+            "row id 'r' appears twice in one frame",
+        )
+        # …while a `set` replaces the table, so a second one starts counting again.
+        ingest.check_frame(
+            frame(
+                {"action": "set", "slot": "rows", "data": row("a")},
+                {"action": "set", "slot": "rows", "data": [row("b")]},
+            )
+        )
 
     def test_a_move_names_its_row_and_always_says_where(self) -> None:
         ingest.check_frame(frame(wire.move("rows", "r1", -1)))

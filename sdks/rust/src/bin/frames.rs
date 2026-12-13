@@ -77,6 +77,7 @@ fn nav_loom(label: &str, event: &str) -> Value {
         None,  // selector,
         None,  // sends,
         Some(&["button"]),
+        None,  // source,
         Some(remote_sink(event)),
         None,
         Some(&format!("nav-{event}")))
@@ -143,6 +144,7 @@ fn row_node(id: &str, value: &str) -> Value {
         None,  // selector,
         None,  // sends,
         Some(&["button"]),
+        None,  // source,
         Some(remove),
         None,
         Some(id))
@@ -182,6 +184,7 @@ fn home() -> Value {
                 None,  // selector
                 None,  // sends
                 Some(&["enter"]),
+                None,  // source,
                 Some(remote_sink(&echo_sink)),
                 None,  // tag
                 Some("echo-form"),
@@ -207,10 +210,11 @@ fn home() -> Value {
                 None,  // selector,
                 None,  // sends,
                 Some(&["button"]),
+                None,  // source,
                 Some(remote_sink(&add_row_sink)),
                 None,
                 Some("add-row")),
-            tiles(&[], None, None, None, None, None, None, None, Some(remote_slot(ROWS)), Some("rows")),
+            tiles(&[], None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows")),
             // The landing point names its event and what it accepts.
             frame(
                 &[text(Some("拖一行到这里归档"), None, None, None, None, None)],
@@ -278,6 +282,7 @@ fn home() -> Value {
                 None,  // selector,
                 None,  // sends,
                 Some(&["enter", "button"]),
+                None,  // source,
                 Some(remote_sink(LOGIN)),
                 None,
                 Some("login")),
@@ -301,6 +306,7 @@ fn home() -> Value {
                 None,  // selector,
                 None,  // sends,
                 Some(&["button"]),
+                None,  // source,
                 Some(remote_sink(&reveal_sink)),
                 None,
                 Some("vault")),
@@ -311,6 +317,7 @@ fn home() -> Value {
                 None,  // selector,
                 None,  // sends,
                 Some(&["button"]),
+                None,  // source,
                 Some(remote_sink(LOGOUT)),
                 None,
                 Some("logout")),
@@ -470,6 +477,7 @@ fn login_surface() -> Value {
                 None,  // selector,
                 None,  // sends,
                 Some(&["enter", "button"]),
+                None,  // source,
                 Some(remote_sink(LOGIN)),
                 None,
                 Some("auth-form")),

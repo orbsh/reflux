@@ -1,10 +1,16 @@
 """The outbound frame layer: accrete's eight actions, verbatim.
 
 Fields are the wire's, taken from the renderer's `content` crate: `create` / `set` carry
-`Influx{slot, data}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id, position}`,
+`SetOp{slot, data?}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id, position}`,
 `remove` `RemoveOp{slot, id}`, `patch` `PatchOp{slot, id?, path, op, value}`, `tmpl`
 `InfluxTmpl{name, params, data}`, and `empty` carries nothing. (`report` and `inject` are gone:
-ADR 0031 §2 and ADR 0038 §1.)
+ADR 0031 §2 and ADR 0038 §1. `drop` is gone too: a slot's name ends with the empty form of `set`,
+fluxen ADR 0067.)
+
+**One action, two payload shapes.** `set` and `append` both take `data` as one node or as a list of
+them, because the verb already says what happens — `set` writes a slot whole, `append` adds — and the
+shape only says how many. `set` has a third form: no `data` at all, which ends the name and lets a
+container's `children` draw again.
 
 **A frame is the action list** — a bare JSON array, one element per operation. The envelope
 (`Message{ev, sender, created?}`) belongs to the host and this layer has none: the renderer decodes
@@ -35,7 +41,6 @@ __all__ = [
     "append",
     "create",
     "draw",
-    "drop",
     "empty",
     "move",
     "patch",
@@ -44,18 +49,19 @@ __all__ = [
     "tmpl",
 ]
 
-ACTIONS = frozenset(
-    {"create", "set", "append", "move", "remove", "drop", "patch", "tmpl", "empty"}
-)
+ACTIONS = frozenset({"create", "set", "append", "move", "remove", "patch", "tmpl", "empty"})
 
 
-def _node(node: Any, what: str) -> dict:
+def _node(node: Any, what: str, seen: dict[str, str] | None = None) -> dict:
     """A built SDK node (or a hand-written one) as the wire's dict.
 
     A dict goes through the same two checks the server's boundary runs — closure (`closed.problem`,
     one vocabulary shared with the ingest side) and domains (`parse`) — so a producer's typo fails
     where it is built instead of being dropped silently inside the renderer. A tree also owes one
     id per node: keyed rendering needs it, and a repeat is a half-drawn list, not a list.
+
+    `seen` is shared across the rows of one payload, because a list slot is keyed across its rows,
+    not within each of them.
     """
     if isinstance(node, dict):
         bad = closed.problem(node, what)
@@ -69,8 +75,22 @@ def _node(node: Any, what: str) -> dict:
             raise ValueError(f"{what}: expected an accrete node, got {type(node).__name__}") from None
         if not isinstance(out, dict) or not isinstance(out.get("type"), str):
             raise ValueError(f"{what}: expected an accrete node, got {node!r}")  # noqa: TRY004
-    _unique_ids(out, what, {})
+    _unique_ids(out, what, {} if seen is None else seen)
     return out
+
+
+def _payload(data: Any, what: str) -> Any:
+    """One node, or a list of them — the shape `set` and `append` both take (fluxen ADR 0067).
+
+    The list is checked as one payload: an id repeated across two rows is refused here for the same
+    reason the renderer refuses it there (two rows, one key). An empty list is carried through — for
+    `append` it adds nothing, which is what a batching producer means when it has nothing to send.
+    """
+    if isinstance(data, (list, tuple)):
+        rows: list[Any] = list(data)
+        seen: dict[str, str] = {}
+        return [_node(row, f"{what}[{i}]", seen) for i, row in enumerate(rows)]
+    return _node(data, what)
 
 
 def _unique_ids(node: Any, where: str, seen: dict[str, str]) -> None:
@@ -122,13 +142,25 @@ def create(data: Any) -> dict:
     return {"action": "create", "slot": "", "data": _node(data, "create")}
 
 
-def set(slot: str, data: Any) -> dict:
-    """Replace the node in the named data slot."""
-    return {"action": "set", "slot": _slot(slot, "set"), "data": _node(data, "set")}
+def set(slot: str, data: Any = None) -> dict:
+    """Write a slot whole (fluxen ADR 0067): one node, a list of rows, or nothing at all.
+
+    The shape picks the meaning: a single node writes the data slot, a list writes a list slot's rows
+    whole (`[]` is the clear), and no `data` ends the name — a container's `children` draw again, and
+    the area stops belonging to the world. That last form is the one that replaced `drop`.
+    """
+    op: dict[str, Any] = {"action": "set", "slot": _slot(slot, "set")}
+    if data is not None:
+        op["data"] = _payload(data, "set")
+    return op
 
 
 def append(slot: str, data: Any, *, position: int = 0) -> dict:
-    """Add a row to the list slot `slot`.
+    """Add one row — or a batch of them — to the list slot `slot`.
+
+    A batch lands contiguously from one landing spot, in the order given, and costs the renderer one
+    write instead of one per row (fluxen ADR 0067); that is what makes a server's batching worth
+    doing, and it is why several arriving groups (history, then notices) need no whole-table `set`.
 
     `position`: `0` (the tail, and left off the wire) · `+n` counts in from the tail (`+1` = before the
     last) · `-n` counts in from the head (`-1` = the head).
@@ -136,7 +168,7 @@ def append(slot: str, data: Any, *, position: int = 0) -> dict:
     op: dict[str, Any] = {
         "action": "append",
         "slot": _slot(slot, "append"),
-        "data": _node(data, "append"),
+        "data": _payload(data, "append"),
     }
     position = _position(position, "append")
     if position != 0:  # 缺省即 0：位置没有信息时帧里不写这个字段
@@ -167,19 +199,6 @@ def move(slot: str, id: str, position: int) -> dict:
         "id": id,
         "position": _position(position, "move"),
     }
-
-
-def drop(slot: str, *, kind: str = "list") -> dict:
-    """Take a slot's NAME out of the renderer's table (fluxen ADR 0058).
-
-    A slot's life is the drawing that asked for it. `remove` ends a ROW; this ends the SLOT — the
-    entry would otherwise stay in the renderer's table for the life of the session, one per
-    drawing. `kind` says which table, because one name can exist in more than one of them (`list`,
-    `data`, `value` are separate maps) and guessing would delete the wrong one.
-    """
-    if kind not in ("list", "data", "value"):
-        raise ValueError(f'drop: kind must be "list", "data" or "value", got {kind!r}')
-    return {"action": "drop", "slot": _slot(slot, "drop"), "kind": kind}
 
 
 def patch(

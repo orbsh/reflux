@@ -38,37 +38,33 @@ __all__ = ["DEST_KEYS", "OP_KEYS", "Refused", "check_frame", "check_uplink"]
 # An uplink frame (`Outflow`): the destination it targets, the row it claims, and its payload.
 DEST_KEYS = frozenset({"dest", "id", "data"})
 
-# Each action's field set, verbatim from `content`: `Influx` (create/set — its address is `slot`,
+# Each action's field set, verbatim from `content`: `SetOp` (create/set — its address is `slot`,
 # `""` meaning the layout root), `AppendOp`, `RemoveOp`, `PatchOp`, `InfluxTmpl`, and the unit
 # `Empty`. An address is a `slot`; `event` is a name and it rides only the way up (fluxen ADR 0022).
-# `report` and `inject` are gone: ADR 0031 §2 and ADR 0038 §1.
+# `report` and `inject` are gone: ADR 0031 §2 and ADR 0038 §1; `drop` is gone with them — the empty
+# form of `set` ends a name (fluxen ADR 0067).
 OP_KEYS: dict[str, frozenset[str]] = {
     "create": frozenset({"action", "slot", "data"}),
     "set": frozenset({"action", "slot", "data"}),
     "append": frozenset({"action", "slot", "position", "data"}),
     "move": frozenset({"action", "slot", "id", "position"}),
     "remove": frozenset({"action", "slot", "id"}),
-    "drop": frozenset({"action", "slot", "kind"}),
     "patch": frozenset({"action", "slot", "id", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "params", "data"}),
     "empty": frozenset({"action"}),
 }
 OP_REQUIRED: dict[str, frozenset[str]] = {
     "create": frozenset({"action", "slot", "data"}),
-    "set": frozenset({"action", "slot", "data"}),
+    # `data` is optional on `set`: absent is the empty form, which ends the name (fluxen ADR 0067).
+    "set": frozenset({"action", "slot"}),
     "append": frozenset({"action", "slot", "data"}),
     # `position` has no default here: a move that names no place has said nothing (fluxen ADR 0005).
     "move": frozenset({"action", "slot", "id", "position"}),
     "remove": frozenset({"action", "slot", "id"}),
-    # `kind` has no default either: a name can live in more than one of the three tables, so a
-    # drop that does not say which one would have to guess (fluxen ADR 0058).
-    "drop": frozenset({"action", "slot", "kind"}),
     "patch": frozenset({"action", "slot", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "data"}),
     "empty": frozenset({"action"}),
 }
-# Where the op carries a node — the three planes whose payload is display form.
-NODE_FIELD = {"create": "data", "set": "data", "append": "data"}
 
 
 class Refused(Exception):
@@ -131,20 +127,18 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
     if missing:
         _refuse("%s: %s is required", where, _names(missing))
 
-    if action in NODE_FIELD:
+    if action == "create":
         _node(op["data"], f"{where}.data")
-        if action == "append":
-            _row_id(op, where, appended)
+    elif action in ("set", "append") and "data" in op:
+        # One node, a list of them, or (for `set` alone) nothing at all — the empty form that ends
+        # the name (fluxen ADR 0067).
+        _payload(op, where, appended)
 
     if action in ("create", "set", "append"):
         _text(op["slot"], f"{where}.slot", allow_empty=action == "create")
     elif action in ("remove", "move"):
         _text(op["slot"], f"{where}.slot")
         _text(op["id"], f"{where}.id")
-    elif action == "drop":
-        _text(op["slot"], f"{where}.slot")
-        if op["kind"] not in ("list", "data", "value"):
-            _refuse('%s: kind is %r — "list", "data" or "value"', where, op["kind"])
     elif action == "patch":
         _text(op["slot"], f"{where}.slot", allow_empty=True)
         if "id" in op:
@@ -192,21 +186,44 @@ def _text(value: Any, where: str, *, allow_empty: bool = False) -> None:
         _refuse("%s: %r is not a %sstring", where, value, "" if allow_empty else "non-empty ")
 
 
-def _row_id(op: dict, where: str, appended: dict[str, set[str]]) -> None:
-    """One row id per list slot per frame.
+def _payload(op: dict, where: str, appended: dict[str, set[str]]) -> None:
+    """One node, or a list of them — the payload `set` and `append` both take (fluxen ADR 0067).
 
-    The renderer refuses a duplicate append against the list it holds (a `warn`, one row short);
-    within one frame we refuse the frame instead, so a producer never gets half a turn. An empty or
-    absent id is a positional row (ADR 0005) and may repeat.
+    A list's rows are checked one by one as nodes, and its ids across the payload: a list slot is
+    keyed across its rows, so two rows with one id are a half-drawn list, not a list. An empty list
+    carries nothing and is allowed — for `append` it adds nothing, which is what a batching producer
+    means when it has nothing to send.
     """
     data = op["data"]
-    row = data.get("id") if isinstance(data, dict) else None
-    if not isinstance(row, str) or not row:
-        return
-    seen = appended.setdefault(op["slot"], set())
-    if row in seen:
-        _refuse("%s: row id %r appears twice in one frame", where, row)
-    seen.add(row)
+    batch = isinstance(data, list)
+    rows = data if batch else [data]
+    for i, row in enumerate(rows):
+        _node(row, f"{where}.data[{i}]" if batch else f"{where}.data")
+    _row_ids(op, where, rows, appended)
+
+
+def _row_ids(op: dict, where: str, rows: list, appended: dict[str, set[str]]) -> None:
+    """One row id per payload, and — for `append` — per list slot across one frame.
+
+    The renderer refuses a duplicate append against the list it holds (a `warn`, one row short);
+    within one frame we refuse the frame instead, so a producer never gets half a turn. A `set`
+    replaces a list whole, so its ids only have to be unique inside that one payload. An empty or
+    absent id is a positional row (ADR 0005) and may repeat.
+    """
+    seen: set[str] = set()
+    frame = appended.setdefault(op["slot"], set())
+    for row in rows:
+        ident = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(ident, str) or not ident:
+            continue
+        if ident in seen:
+            _refuse("%s: row id %r appears twice in one payload", where, ident)
+        seen.add(ident)
+        if op["action"] != "append":
+            continue
+        if ident in frame:
+            _refuse("%s: row id %r appears twice in one frame", where, ident)
+        frame.add(ident)
 
 
 def _one_line(exc: Exception) -> str:

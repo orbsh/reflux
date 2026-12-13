@@ -1,9 +1,11 @@
 //! The outbound frame layer: accrete's eight actions, verbatim.
 //!
 //! Fields are the wire's, taken from the renderer's `content` crate: `create` / `set` carry
-//! `Influx{event, data}`, `append` `AppendOp{event, position, data}`, `remove` `RemoveOp{event, id}`,
-//! `patch` `PatchOp{event, id?, path, op, value}`, `inject` `InjectOp{slot, event?, id?, data}`,
-//! `tmpl` `InfluxTmpl{name, data}`, and `empty` carries nothing.
+//! `SetOp{slot, data?}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id,
+//! position}`, `remove` `RemoveOp{slot, id}`, `patch` `PatchOp{slot, id?, path, op, value}`, `tmpl`
+//! `InfluxTmpl{name, data}`, and `empty` carries nothing. `inject` and `report` are gone (ADR 0031
+//! §2, ADR 0038 §1); `drop` is gone too — a slot's name ends with the empty form of `set` (fluxen
+//! ADR 0067).
 //!
 //! **A frame is the action list** — a bare JSON array, one element per operation. The envelope
 //! (`Message{ev, sender, created?}`) is the host's and this layer has none (fluxen ADR 0021
@@ -24,7 +26,7 @@ fn s(value: &str) -> Value {
     Value::String(value.to_string())
 }
 
-/// Replace the whole layout root. `Influx.event` is required and unread — we write `""`.
+/// Replace the whole layout root: `slot: ""` is the root address.
 pub fn create(data: Value) -> Value {
     let mut op = Map::new();
     put(&mut op, "action", s("create"));
@@ -33,16 +35,26 @@ pub fn create(data: Value) -> Value {
     Value::Object(op)
 }
 
-/// Replace the node in the named data slot.
-pub fn set(slot: &str, data: Value) -> Value {
+/// Write a slot whole (fluxen ADR 0067): a node or an array of them writes the data slot or a list's
+/// rows — `children` included as `[]`, which is the clear — and `None` is the empty form: the name
+/// leaves every table, so a container's `children` draw again. That last form is what `drop` was.
+///
+/// The argument is `Into<Option<Value>>`, so a call site reads `set("echo", node)` for a value and
+/// `set("echo", None)` for the empty form.
+pub fn set(slot: &str, data: impl Into<Option<Value>>) -> Value {
     let mut op = Map::new();
     put(&mut op, "action", s("set"));
     put(&mut op, "slot", s(slot));
-    put(&mut op, "data", data);
+    if let Some(data) = data.into() {
+        put(&mut op, "data", data);
+    }
     Value::Object(op)
 }
 
-/// Add a row to the list slot `slot` at `position`.
+/// Add one row — or a batch of them — to the list slot `slot` at `position`.
+///
+/// `data` is one row or an array of rows: a batch lands contiguously from that one spot, in the
+/// order given, and costs the renderer one write instead of one per row (fluxen ADR 0067).
 ///
 /// `0` is the tail and is left off the wire (absent means 0): `+n` counts in from the tail, `-n`
 /// from the head.
