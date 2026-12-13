@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 import unittest
 
-from examples.zh.demo_app import status
+from examples.zh.demo_app import app, status
 from reflux.server import Request
+from tests.fakes import page_nodes
 
 
 class TestStatus(unittest.TestCase):
@@ -32,9 +33,21 @@ class TestStatus(unittest.TestCase):
         )
         self.assertIsInstance(self.body["devices"], int)
         # Slots are declared where they are used, so the listing only shows ones a page has touched —
-        # what is declared here is this app's, not a table anyone maintained by hand.
+        # what is declared here is this app's, not a table anyone maintained by hand. Which names are
+        # in it is the case below's business: this one only asks that the key is a list.
         self.assertIsInstance(self.body["slots"], list)
-        self.assertIn("messages", self.body["slots"])
+
+    def test_a_pages_names_arrive_when_that_page_is_drawn(self):
+        """`slots` is names in use, not a hand-kept list — and a name is used where its page reads it.
+
+        So this draws the page itself. The earlier shape asserted `messages` straight from the first
+        `/status`, which held only while another test module had drawn `/chat` in the same process:
+        green in a full run, red when this module ran alone.
+        """
+        page_nodes(app, "/chat")
+        body = json.loads(status(Request(method="GET", path="/status")).body)
+        self.assertIn("messages", body["slots"])
+        self.assertIn("chat.send", body["slots"])
 
 
 if __name__ == "__main__":
