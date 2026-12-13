@@ -24,6 +24,7 @@ Requires `cargo`; the first run needs crates.io reachable (serde_json, with `pre
 
 from __future__ import annotations
 
+import asyncio
 import json
 import pathlib
 import subprocess
@@ -60,7 +61,8 @@ def python_turns() -> list[tuple[str, dict]]:
             # deterministic one — which the old "form submit" turn is not any more, since a login
             # answer now carries a freshly minted token.
             "login surface",
-            wire.draw(wire.set("auth", demo.demo_view(_ctx(), "refused"))),
+            # `demo_view` is a coroutine (a view may await): the gate drives it, it never sends it.
+            wire.draw(wire.set("auth", asyncio.run(demo.demo_view(_ctx(), "refused")))),
         ),
         (
             "page turn",
