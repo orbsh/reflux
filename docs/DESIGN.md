@@ -123,7 +123,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 - **`attrs` 是每类型的白名单**（accrete 那份的形状），取值是枚举或受限值域；reflux 的 profile 在它上面选与设默认。生产端见不到自由 class 字符串——变体的闭集合由 profile 落成 class 令牌；accrete 的线上是允许 class 的，收窄落在 profile 与 SDK 上（见「组件词表」）。
 - **`source` 与 `sink` 是组件与事件流之间的两个方向**：线上是两个形状——`source` 是值进来的地方（`Source{slot, default, scope, path}`，`slot` 指向一个数据槽，`path` 从槽内节点里取子值），`sink` 是值出去的地方（`Sink{dest, scope, path}`，`dest` 是上行的落点）；`scope` 说这份值在哪一边作主（`remote` 在会话那一侧、`local` 在页面的 `vals` 表、`both` 本地赋值再镜像上去，缺省 `remote`）；没有 `slot` 的 `source` 是字面量，`default` 就是值。字段自己的类型不在这两个形状上：它在字段的 `kind` 里（`InputKind`，`picker` 另有 `PickerKind`）。I4 的落点就在这一行：**要什么状态，组件随事件自己带上来**——`payload` 那张「这次上行带哪几件本地态」的声明表随旧规格退场，送什么由组件的实现定。
-  - `source` 怎么用由组件语义定：叶把它当自己的值画出来（`text` 的文字、`image` 的 src……），输入从 js-kind 的默认值起手（槽值它不读，见「组件词表」），容器把槽值当子节点挂（一轮数组＝列表槽，单个节点＝片段）。槽还没写过时回退到默认值，所以「先出结构、再补数据」和「一帧里都发」都成立。
+  - `source` 怎么用由组件语义定：叶把它当自己的值画出来（`text` 的文字、`image` 的 src……），输入从 js-kind 的默认值起手（槽值它不读，见「组件词表」），容器把槽值当子节点挂（一轮数组＝列表槽，单个节点＝片段）。槽还没写过时，列表容器在首次渲染把 `children` 铸成行、值容器在渲染期读默认值，所以「先出结构、再补数据」和「一帧里都发」都成立。
   - **上行由 `loom` 的 `attrs.submit` 点名**：`button`／`enter`／`change` 三种时机，一次带上它打包的全部字段——字段自己没有出口（ADR 0039 §2）。`picker` 的一次选项点击就是一次 `change`；`addon` 模块从 `host.send` 发（图模块的 `node-click` 也走这条路）。生产端能声明的部分在字段上：`input.emit`（`{debounce: ms}`／`{throttle: ms}`，缺省 250ms 静默）说的是**一次击键多快被 loom 听见**，因此 `submit: [change]` 一秒钟能发几帧由它定；缺省值让"打字即发"变成"停顿即发"，`{debounce: 0}` 是回到每键一帧的写法。Enter 与按钮不等窗口：一次发送先取消挂起的窗口，再打包屏幕上的值。
 - **链路的死活有两个心跳，分工写在 ADR 0044**：服务端的 `watch()` 用协议级 ping（10s 一次、30s 静默判死换算）证明"客户端还在"，浏览器替页面回 pong，所以页面主线程卡住也不影响；页面的 `LiveWs` 用应用级 `__ping__`/`__pong__`（5s 静默问一次、10s 静默自己关掉重连）证明"服务端还在"。`dispatch` 在分派前回 `__pong__`——它不进 handler、不计 refused、不写日志，因为探针不是应用说的话。顺序上客户端先放手、服务端窗口是它的三倍，避免"服务端先判死一个正要重连的页面"或"重连后同一页面留两个设备"。
 - **上行帧是 `{dest, id, data}`**：`id` 取认领该上行落点的那个节点自己的 id（不是祖先）——行的身份要上行，就把行的 id 给行里那个交互节点；`data` 是组件随事件送上来的那份本地态（送什么由组件定，`payload` 那张声明表已退场）。
@@ -134,7 +134,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 | action | 形状 | 落点与语义 |
 |--------|------|------|
 | `create` | `SetOp{slot, data}` | 整体替换那棵唯一的 layout（首屏、翻页、重同步）。`slot: ""` 是根地址，与 `patch` 同一个约定；根是一棵树，所以这里只收一个节点 |
-| `set` | `SetOp{slot, data?}` | 整槽写，由载荷形状决定意思（fluxen ADR 0067）：一个节点 → 数据槽；一组节点 → 列表槽的行，`[]` 即清空；**没有 `data`** → 名字离开所有表，容器重新画自己的 `children`。最后这一形就是当年 `drop` 的位置 |
+| `set` | `SetOp{slot, data?}` | 整槽写，由载荷形状决定意思（fluxen ADR 0067）：一个节点 → 数据槽；一组节点 → 列表槽的行，整表接管这块区域（`[]` = 写成空的，图里铸出的默认行不回来）；**没有 `data`** → 名字离开所有表，容器下次渲染把自己的 `children` 重新铸出来。最后这一形就是当年 `drop` 的位置 |
 | `append` | `AppendOp{slot, position, data}` | 往列表槽 `slot` 加一行，或一批：`data` 是节点或节点数组，整批从同一个 `position` 起按线上顺序连续落下，一次写入（一次拷贝、一次 diff）。`position` 见下 |
 | `move` | `MoveOp{slot, id, position}` | 把已在列表槽 `slot` 里的 `id` 那一行挪到 `position`（`append` 的记法，但数的是拎出来之后的列表，域小一格）；行节点复用，焦点与光标由渲染器接住 |
 | `remove` | `RemoveOp{slot, id}` | 从列表槽 `slot` 删掉 `id` 那一行 |
