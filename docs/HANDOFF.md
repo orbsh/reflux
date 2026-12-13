@@ -31,14 +31,14 @@
   所以 `www/index.html` 在 `mount()` 之后要等这个把手出现再 `start()` 客户端 runtime——不等就会抛
   旧版等全局句柄的写法会抛错并整页空白。渲染器本版还会在 bool 字段上打一条 `<svg> viewBox` 警告（Chromium），
   那是 fluxen 侧的事，门里按**逐字匹配**过滤掉它，别的错误照样失败。
-- 示例是一棵参考应用写了两遍（`examples/zh` 与 `examples/en`，界面、注释、函数文档同语言），六个页面：`/`、`/about`、`/chat`（AI 对话）、`/counter`（信号与存储）、`/settings`（页面选项）、`/demo`（fluxen 的走查）。聊天页的六个后端行为（会话态／流式／停止／单飞／应用层两道门／模型失败变气泡）各有断言，`tools/gate_chat.py` 12 条（9 条走真 socket、3 条在真 Chromium）；走查页由 `tools/gate_demo.py` 19 条覆盖。
+- 示例是一棵参考应用写了两遍（`examples/zh` 与 `examples/en`，界面、注释、函数文档同语言），七个页面：`/`、`/about`、`/chat`（AI 对话）、`/counter`（信号与存储）、`/settings`（页面选项）、`/demo`（fluxen 的走查）、`/tree`（一棵树：折叠只改自己的集合，走过的行留住节点）。聊天页的六个后端行为（会话态／流式／停止／单飞／应用层两道门／模型失败变气泡）各有断言，`tools/gate_chat.py` 12 条（9 条走真 socket、3 条在真 Chromium）；走查页由 `tools/gate_demo.py` 19 条覆盖。
 
 ## 二、怎么跑（全绿才算数）
 
 ```
 python3 tools/vendor.py fetch                    # 先装渲染器包（不入库；离线用 build --fluxen <path>）
 python3 tools/gen_sdk.py --check                 # schema + profile → reflux/sdk（唯一的词表门）
-python3 -m unittest discover -s tests -t .       # 443 例
+python3 -m unittest discover -s tests -t .       # 571 例
 python3 tools/gate_ingest.py                     # 12 条：两道门、整帧拒收、计数（真 socket，无 chromium）
 python3 tools/gate_t0.py                         # 7 条：请求集 == versions.json、逐件哈希、深链、缺模块 404
 python3 tools/gate_t2.py                         # 12 条：八个 action 各一条 DOM 断言 + 拒收 + empty
@@ -53,10 +53,11 @@ python3 tools/gate_t10.py                        # 9 条：Rust SDK 的八帧与
 python3 tools/gate_chat.py                       # 12 条：聊天页的后端（9 条真 socket + 3 条真浏览器）
 python3 tools/gate_demo.py                       # 19 条：走查页（一域一槽、悬浮按钮四态、播放按连接）
 python3 tools/gate_settings.py                   # 14 条：设置页（options 层、调色板、折起的词表、字体栈、持久化）
+python3 tools/gate_tree.py                       # 8 条：树的画序与层级、折叠只折自己的子树、没碰过的行还是原节点
 python3 tools/probe_counter.py                   # 计数器页的一次真实点击（按一下 1、步长 3、再按 4）
 curl -s localhost:8000/v1/inspect | jq        # 应用自己声明的表（需要先注册 @app.hooks.inspect）
 python3 tools/serve.py --port 0                  # 手工起页面（不动应用；用来对着 DOM 试帧）
-python3 -m examples.zh.demo_app --port 0              # 起参考应用（`/`、`/about`、`/chat`、`/counter`、`/settings`、`/demo`）
+python3 -m examples.zh.demo_app --port 0              # 起参考应用（`/`、`/about`、`/chat`、`/counter`、`/settings`、`/demo`、`/tree`）
 python3 tools/measure.py                         # 四段测量：帧字节 / DOM 变更 / 首屏 / 服务端 CPU（约一分钟）
 python3 tools/measure.py --only bytes,cpu        #   只跑其中两段
 ```
@@ -163,7 +164,7 @@ tools/vocabulary.py            词表模型：schema + profile + 类型层的字
 tools/gen_rust.py              Rust emitter：词表 → sdks/rust/src/types.rs
 tools/gate_t10.py              T10 的门：八帧字节对拍（要 cargo；首次 build 需 crates.io）
 sdks/rust/                     第二语言的 SDK：生成的 src/types.rs + 手写的 src/{wire,markers,landings}.rs 与 src/bin/frames.rs
-tools/gate_*.py                十三道门：t0/t2/t3/t4/t6/t7/t8/t9/t10（浏览器或 cargo）、ingest（真 socket）、chat／demo／settings（真浏览器）
+tools/gate_*.py                十五道门：t0/t2/t3/t4/t6/t7/t8/t9/t10（浏览器或 cargo）、ingest（真 socket）、chat／demo／settings／tree（真浏览器）、interval（刻度梯）
 tests/types_fixture.py         15 个暴露类型的唯一一份最小节点（gate_t3 与离线测试共用）
 tests/test_page.py             清单 ↔ 磁盘 ↔ 页面三方对拍；根挂载与 /static/ 的规则
 tests/test_cli_dests.py        `reflux` 的落点表与目标解析（inspect 的那份声明里能看到的）
@@ -178,7 +179,7 @@ tools/gate_chat.py             聊天页的门：真 socket 的九条 + 真浏�
 ## 七、下一步怎么开头
 
 ```
-1. 跑一遍第二节的全套，确认基线（443 例 + 十三道门全绿；唯一一条红是 `tests/test_packaging.py` 的本地包 `-dirty` rev，发布件不会有这个后缀；`gate_t10` 需要 cargo，浏览器门需要 chromium）
+1. 跑一遍第二节的全套，确认基线（571 例 + 十五道门全绿）。`vendor.py install --rev <sha>` 或 `fetch` 装的包让 `test_packaging` 也绿；从**本地构建**装包时那个 rev 带 `-dirty`，发布件没有这个后缀。`gate_t10` 需要 cargo，浏览器门需要 chromium；每道门自己把仓库根放上 `sys.path`，不必设 `PYTHONPATH`
 2. 读 DESIGN 的「开放问题」里还没结的几条，以及第五节那条门缺口
 3. 出下一轮的计划（补小缺口，或按开放问题做一个裁决）—— 等「开」
 4. 落地、跑全套、报实测行与改动文件
