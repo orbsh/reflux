@@ -253,7 +253,7 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 | row | `frame` + `attrs.horizontal` |
 | card | `frame` + class 令牌（`tone` 三个值是令牌） |
 | field | 不是类型：字段是 `loom` 的子节点，按自己的 `tag` 打包；标签与提示是同级 `text` |
-| option | 不是类型：`picker`（旧名 `select`）的选项来自它绑的列表槽的行，行 `id` 即键 |
+| option | 不是类型：`picker`（旧名 `select`）的选项来自它 `options` 绑的列表槽的行，行 `id` 即键。写进 `source` 是死键——`source` 是它持有的那个值，不是行表，绑错的菜单整张是空的（设置页的线型就踩过这一脚） |
 | checkbox | `input` + `kind = bool`（渲染器据此给 `type="checkbox"`） |
 | switch | 同 checkbox，只差 class 令牌；`label` 降成同级 `text`，`disabled` 那边没有字段、只有 class |
 | heading | `text` + class 令牌（`level` 1–3 是令牌） |

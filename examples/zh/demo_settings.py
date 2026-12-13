@@ -374,14 +374,15 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             id=f"cfg-{name}",
         )
     elif kind == "keyword":
-        # 一个 `select` 的选项行由它的 `source` 那个槽给（这一版渲染器读的是 `source`，不是 `options`；
-        # 见 ADR 0001 §9）。值不从这里来：`tag` 让它在组里有自己的一份，组负责打包与上行。
+        # 一个 `select` 的选项行由 `options` 那个槽给（ADR 0050 §三：`source` 是它持有的那个值，
+        # `options` 是命名行的那份第二个值——读 `source` 是旧规则，写过就没人收）。值不从那里来：
+        # `tag` 让它在组里有自己的一份，组负责打包与上行。
         # 折起来的一个：页面上只站当前那个词，点开才是五个（`expand`，ADR 0049）。
         control = h.picker(
             tag=name,
             selector="cfg",
             expand=True,
-            source=Source(slot=WORDS_SLOT),
+            options=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
         )
     elif kind == "font":
