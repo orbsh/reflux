@@ -34,6 +34,17 @@
 
 from __future__ import annotations
 
+if __package__ in (None, ""):
+    # 以文件方式跑（`python3 examples/zh/demo_app.py`）：这个模块相对导入邻居，所以把仓库根目录放上
+    # 路径，再按模块名重新进来一次。于是那条命令在任何目录下都成立——只用 `-m` 时它只认仓库根目录，
+    # 换个地方报的是"没有 examples 这个包"，而调用的人从没写过这个包名。
+    import runpy
+    import sys
+    from pathlib import Path as _Path
+
+    sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
+    runpy.run_module("examples.zh.demo_app", run_name="__main__", alter_sys=True)
+
 import argparse
 import json
 from pathlib import Path

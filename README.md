@@ -129,7 +129,8 @@ in the loom — frames that name those fetch them, so it stays ~3 MB.
 ## Try the reference app
 
 ```
-python3 -m examples.zh.demo_app --port 8000
+python3 -m examples.zh.demo_app --port 8000        # 在仓库根目录
+python3 examples/zh/demo_app.py --port 8000        # 任意目录（脚本自己回到模块形态）
 ```
 
 Open <http://127.0.0.1:8000/>. It has one of each shape an application needs: an input that echoes,

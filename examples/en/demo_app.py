@@ -44,6 +44,18 @@ because the page's own shape is the runtime's contract, not an application's pri
 
 from __future__ import annotations
 
+if __package__ in (None, ""):
+    # Run as a file (`python3 examples/en/demo_app.py`): this module imports its neighbours relatively,
+    # so re-enter it as a module with the repository root on the path. The documented command works
+    # from any directory then — the `-m` form alone only worked from the repository root, and the
+    # failure it gave there was about a package the caller never named.
+    import runpy
+    import sys
+    from pathlib import Path as _Path
+
+    sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
+    runpy.run_module("examples.en.demo_app", run_name="__main__", alter_sys=True)
+
 import argparse
 import json
 from pathlib import Path
