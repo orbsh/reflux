@@ -10,6 +10,16 @@
   display: none;
 }
 
+/* 挂载点占满视口。渲染器的 reset 把 `body` 写成 `display:flex; justify-content:center`，并且只给
+   `header` / `main` / `footer` 这几个**元素** `width:100%`；而宿主的挂载点是一个 `div#main`，
+   不匹配那些元素选择器，于是它作为 flex 项按内容宽度收缩——屏幕再宽，应用也只是中间一条窄栏，
+   长得像手机界面。宽度不是这里能挑的东西：shell 是 flex/grid，视口给多宽就该多宽。 */
+#main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
 /* 令牌（profile 的 `tokens`）：生产端只写变体名（`variant="heading-1"`），SDK 低成这里
    的 class。包在 `@layer reflux` 里：main.css 先声明了
    `tokens, reset, components, utilities, custom`，新层名在它之后首次出现 → 排在 `custom`
