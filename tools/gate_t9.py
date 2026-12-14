@@ -54,6 +54,16 @@ def body(cdp: Cdp) -> str:
     return cdp.eval("document.body.innerText") or ""
 
 
+def credential(cdp: Cdp) -> str:
+    """The token the client is holding, read off the marker the framework hides in the page.
+
+    A login's evidence is the credential, not a sentence: the surface is a surface, so a word left
+    in it would stay on the page for the rest of the connection (and the words belong to the app —
+    the demo says who is bound in its own header).
+    """
+    return (cdp.eval("document.getElementById('reflux:token')?.textContent || ''") or "").strip()
+
+
 def seen(cdp: Cdp, text: str) -> bool:
     return text in body(cdp)
 
@@ -225,16 +235,16 @@ def main() -> int:
         )
 
         # 6 — the login loom is the framework's VERB: every field arrives packed and the answer is a
-        #     token plus the signed-in line, drawn into the `auth` region.
+        #     token, drawn into the `auth` region as the marker the client keeps.
         type_into(cdp, 1, "ada")
         type_into(cdp, 2, "pw")
         click_label(cdp, "登录")
-        signed_in = wait_for(lambda: "已登录 user-ada" in body(cdp))
+        signed_in = wait_for(lambda: bool(credential(cdp)))
         checks.append(
             (
                 "the login loom reaches the venue's verb and binds the connection",
                 bool(signed_in),
-                f"signed_in={'已登录 user-ada' in body(cdp)}",
+                f"credential={'yes' if credential(cdp) else 'no'}",
             )
         )
 
@@ -264,7 +274,7 @@ def main() -> int:
 
         # 9 — revoking is one row going away, and the browser hears it as an EMPTY marker.
         click_label(cdp, "退出")
-        wait_for(lambda: "已登录 user-ada" not in body(cdp))
+        wait_for(lambda: not credential(cdp))
         click_label(cdp, "私密")
         revoked = wait_for(lambda: seen(cdp, "演示登录") and "机密内容" not in body(cdp))
         checks.append(

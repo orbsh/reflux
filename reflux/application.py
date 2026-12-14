@@ -963,11 +963,12 @@ class App:
         device.data["token"] = token
         if info:
             self.sessions[user] = info
-        # The token goes out as a marker the runtime keeps; the line says who is now bound. Then the
-        # page is drawn again, because a page may answer differently for a user than for a visitor.
-        ctx.slot(AUTH_SLOT).set(
-            h.frame(token_marker(token), h.text(f"已登录 {user}", variant="muted"))
-        )
+        # The token goes out as a marker the runtime keeps, and nothing else: this slot is the login
+        # SURFACE, so what is left in it is what stays on the page for the rest of the connection.
+        # A sentence here would be a box the app cannot take back — the credential is the framework's
+        # business, the words are the app's (a shell that wants to say who is bound draws it where it
+        # belongs, and it is asked to draw again right below for exactly that reason).
+        ctx.slot(AUTH_SLOT).set(token_marker(token))
         pending = self.request_draw(device)
         if pending is not None:
             await pending
