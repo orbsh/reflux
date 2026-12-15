@@ -127,8 +127,19 @@ def hover(cdp: Cdp, expr: str) -> None:
 
 def leave(cdp: Cdp) -> None:
     """Park the pointer away from every control: a second hover has to be a real entry, and a
-    pointer that never left the chip fires no enter — the card would stay shut."""
-    cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=2, y=2, button="none")
+    pointer that never left the chip fires no enter — the card would stay shut.
+
+    The bottom-right corner, not (2, 2): an open interval card hangs under its chip at the top-left
+    and covers the origin, so parking there never leaves the picker (its `mouseleave` never fires)
+    and the open card then sits over the next chip.
+    """
+    cdp.call(
+        "Input.dispatchMouseEvent",
+        type="mouseMoved",
+        x=float(cdp.eval("innerWidth - 2") or 2),
+        y=float(cdp.eval("innerHeight - 2") or 2),
+        button="none",
+    )
     time.sleep(0.5)
 
 

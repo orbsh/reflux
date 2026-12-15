@@ -82,6 +82,7 @@ from .protocol import (
     RESERVED_PREFIX,
     ROUTES_SLOT,
     SIGNUP,
+    TOKEN_SLOT,
 )
 from .routes import Match, Routes, page_of
 from .sdk import builders as h
@@ -963,12 +964,14 @@ class App:
         device.data["token"] = token
         if info:
             self.sessions[user] = info
-        # The token goes out as a marker the runtime keeps, and nothing else: this slot is the login
-        # SURFACE, so what is left in it is what stays on the page for the rest of the connection.
-        # A sentence here would be a box the app cannot take back — the credential is the framework's
-        # business, the words are the app's (a shell that wants to say who is bound draws it where it
-        # belongs, and it is asked to draw again right below for exactly that reason).
-        ctx.slot(AUTH_SLOT).set(token_marker(token))
+        # The surface closes and the credential marker goes out in ONE frame. `auth` is the login
+        # SURFACE only — clearing it is how the modal closes (a modal panel bound to that slot shows
+        # while it is non-empty), and an empty marker is how the browser's storage hears about a
+        # logout. The token used to ride inside `auth`, which left the slot non-empty after a login
+        # and kept the surface (and its mask) open; it has its own slot now (`TOKEN_SLOT`).
+        with ctx.turn():
+            ctx.slot(AUTH_SLOT).set(None)
+            ctx.slot(TOKEN_SLOT).set(token_marker(token))
         pending = self.request_draw(device)
         if pending is not None:
             await pending
@@ -983,8 +986,12 @@ class App:
             self.tokens.drop(token)
         device.data.pop("user", None)
         # An EMPTY marker is how the browser's storage hears about it — leaving the node out would
-        # say nothing, and the next hello would present a dead token.
-        ctx.slot(AUTH_SLOT).set(h.frame(token_marker(""), await self._surface(ctx, "login")))
+        # say nothing, and the next hello would present a dead token. The surface returns to its own
+        # slot and the marker is emptied on its own, in one frame.
+        surface = await self._surface(ctx, "login")
+        with ctx.turn():
+            ctx.slot(AUTH_SLOT).set(surface)
+            ctx.slot(TOKEN_SLOT).set(token_marker(""))
         pending = self.request_draw(device)
         if pending is not None:
             await pending

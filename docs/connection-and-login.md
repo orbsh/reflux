@@ -60,7 +60,7 @@ def login_screen(ctx, state):             # state: "login" | "signup" | "refused
     )
 ```
 
-登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。
+登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。`auth` 只表示登录面本身：登录成功时框架清空它；凭据标记另有槽 `TOKEN_SLOT`（`reflux:token`），shell 用一个 `display: contents` 的读槽渲染。把 `auth` 放进模态层时，让 `panel(place="viewport", shown=ctx.slot(AUTH_SLOT))` 绑到这个槽即可：槽非空即显示，空即隐藏，点遮罩清空槽即关闭。
 
 ### 门：哪些东西要人
 
@@ -132,4 +132,4 @@ app.hooks.reflux.auth(Cookie("sid", sso)) # priority 默认 90，排在 token（
 - `app.hooks(name, event=None)` 是唯一的扩展点注册表：`login` / `login.request` / `shell`。
 - `_attempt()` 调 `login` 口子、`_verdict()` 读返回值、`_enable_auth()` 在注册口子时建 token 表并挂上三个动词。
 - `_refuse_gated()` 在投递前拦人；`_draw()` 在页面带 `auth=True` 且连接匿名时打开登录面。
-- 登录成功后：drop 旧 token → mint 新 token → `device.data["user"]` → `app.sessions[user] = info` → 重画。
+- 登录成功后：drop 旧 token → mint 新 token → `device.data["user"]` → `app.sessions[user] = info` → 同帧清空 `auth` 槽并写 `TOKEN_SLOT`（新标记）→ 重画。登出同理：`auth` 槽放回登录面，`TOKEN_SLOT` 写空标记。

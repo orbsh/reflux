@@ -139,3 +139,14 @@
 - [x] `Seams` 的工厂收进点树 — 2026-12-11，`55fa3eb`：`_seam`/`_seam_events`/`hook_event`/改名能力删除，`on_add` 承担 `shell` 的采纳与 `login` 开门的副作用
 - [x] 认证是一条链（ADR 0009）：`reflux.auth` 是有序点（`mode = "first"`），每个方法 `async (ctx) -> user id | None`，第一个认领的赢、全 `None` 即匿名；框架的 token 就是链上一员（priority 100），扩展的 `Cookie(name, verify)` 默认 90 排在它前面，顺序由此 = `priority` + 注册次序 = `enabled` 白名单的次序。握手头随连接走：`server._upgrade` 把小写键的请求头交给 `WsChannel`，`Device.headers` / `Device.cookies()` / `ctx.headers` / `ctx.cookies`；认领后无效的凭证抛 `HookRejected`，连接匿名、理由进 `device.data["auth_refused"]`，页面照画 — 2026-12-12，`tests/test_auth.py::TestTheChain` 5 例，全量 566 例；文档 `docs/connection-and-login.md` §五
 - [x] `ctx.reauth()` 不做（2026-12-12 裁决）：链跑在每次连接上，刷新即生效；「别处登录、本页自己跟上」的形态本来就要刷新，不值得把轮询策略放进框架
+
+## 登录面是模态层（2026-12-15，已落地）
+
+登录面曾被放进 shell 的 grid 行里：打开就把 header 与 body 往下推。槽只是地址，摆在哪里是外壳的事；
+模态层应当是 renderer 已有的 `panel(place="viewport", shown=slot)` 那一格（全屏固定层 + `core.css` 的
+`.layer::before` 遮罩，槽非空即显示，清空即关闭），不是布局里的一行。
+
+- [x] reflux：`AUTH_SLOT` 只装登录面本身，凭据标记另立保留槽 `TOKEN_SLOT`（`reflux:token`，`protocol.py`）。`_attempt` 登录成功同帧清空 `auth` 并写 `TOKEN_SLOT` 的新标记；`_logout` 放回登录面并写空标记。两棵参考应用的 shell 加一个 `display: contents` 的读槽 frame。`tests/test_auth.py` 的登录/登出断言改为检查清空 op 与标记槽；571 例绿
+- [x] fluxen（`9a48697`）：`set` 无 data 的清空分支把已有 handle 原地重置为默认（此前只从表里删条目，已挂载的 `shown` 读者听不到清空，下一次写入又造新 handle，模态关不上也开不回来）；`panel` 的空 `attrs.pos`（flatten `Option` 全缺省时 serde 仍给 `Some(default)`）按“未给角落”处理，落回 `LAYER_STYLE` 的全屏居中几何。`cargo test -p ui-core --lib` 98 例绿（新增 `an_empty_set_reaches_the_data_handle_already_mounted`）
+- [x] 渲染器包按 `fluxen 9a48697` 本地构建安装（`tools/vendor.py build --fluxen ../fluxen`，wasm 3.28 MB 未 strip；未发 release，`versions.json` 记的 rev 是本地 sha）
+- [x] reSKILL `layout`（依赖本仓 `TOKEN_SLOT`）：`auth` 槽改为 shell 根级 `panel(place="viewport", shown=ctx.slot(AUTH_SLOT), dismiss=True)`，grid 行恢复 `auto 1fr`；凭据标记在 `display: contents` 的 frame 里读。`tools/gate_login_modal.py` 10/10 真浏览器：层铺满视口且 position fixed、遮罩是 `.layer::before` 的着色 + blur、打开/关闭/登录前后 header 与 body 的 rect 不变、点遮罩清空槽后关闭且下一次请求能再打开、登录成功关闭并在 DOM 留下 `reflux:token`。`tests/test_layout.py` 一例钉面板形状

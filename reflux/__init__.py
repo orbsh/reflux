@@ -51,6 +51,7 @@ from .protocol import (
     RESERVED_PREFIX,
     ROUTES_SLOT,
     SIGNUP,
+    TOKEN_SLOT,
 )
 from .routes import Match, Route, Routes, RoutesError, discover
 from .sdk import builders
@@ -102,6 +103,7 @@ __all__ = [  # noqa: PLE0604
     "ROUTES_SLOT",
     "HOST_EVENTS",
     "AUTH_SLOT",
+    "TOKEN_SLOT",
     "AUTH_VERBS",
     "LOGIN",
     "SIGNUP",

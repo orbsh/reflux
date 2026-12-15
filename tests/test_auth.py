@@ -24,7 +24,7 @@ from reflux.application import create_app, App
 from reflux.auth import Auth, Cookie, Tokens
 from reflux.hooks import HookRejected
 from tests.fakes import run_sync
-from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, SIGNUP
+from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, SIGNUP, TOKEN_SLOT
 
 
 def with_login(verify: Any) -> App:
@@ -143,9 +143,13 @@ class TestTheGate(unittest.TestCase):
         self.assertEqual(len(seen), 1, "after a login the gated event reaches its handler")
         self.assertEqual(seen[0]["user"], "user-ada")
         self.assertEqual(app.stats["refused"], 0)
-        # The token went out as a marker: that is the only way the runtime can be told.
-        drawn = ops_on(channel, AUTH_SLOT)
-        self.assertTrue(any("reflux:token" in ids(op.get("data")) for op in drawn))
+        # The credential goes out as a marker on its own slot, and the surface slot is CLEARED:
+        # the auth slot is the login surface's state (a modal panel bound to it closes when empty).
+        markers = ops_on(channel, TOKEN_SLOT)
+        self.assertTrue(any("reflux:token" in ids(op.get("data")) for op in markers))
+        surface = ops_on(channel, AUTH_SLOT)
+        self.assertTrue(surface, "login clears the surface slot")
+        self.assertNotIn("data", surface[-1], "clearing is a `set` with no payload (ADR 0067)")
 
     def test_a_wrong_password_draws_the_surface_and_binds_nothing(self) -> None:
         app = with_login(verify)
@@ -228,7 +232,17 @@ class TestTheToken(unittest.TestCase):
         run_sync(app.handle(channel))
         self.assertEqual(len(app.tokens), 0, "the row is gone")
         surfaces = ops_on(channel, AUTH_SLOT)
-        self.assertEqual(len(surfaces), 2, "one surface opened the door, one put it back")
+        self.assertEqual(len(surfaces), 2, "one clear on login, one surface put back on logout")
+        self.assertIn("auth-form", ids(surfaces[-1].get("data")))
+        self.assertNotIn("reflux:token", ids(surfaces[-1].get("data")))
+        markers = ops_on(channel, TOKEN_SLOT)
+        self.assertTrue(markers, "the empty marker reaches the credential slot")
+        self.assertIn("reflux:token", ids(markers[-1].get("data")))
+        self.assertEqual(
+            markers[-1]["data"]["children"][0]["source"]["default"],
+            "",
+            "logout says the credential is gone with an EMPTY marker",
+        )
         self.assertFalse([line for line in app.dests.log if "raised" in line], app.dests.log)
 
     def test_the_idle_window_expires_a_token_on_its_lookup(self) -> None:

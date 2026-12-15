@@ -26,6 +26,7 @@ __all__ = [
     "RESERVED_PREFIX",
     "ROUTES_SLOT",
     "SIGNUP",
+    "TOKEN_SLOT",
 ]
 
 # There is no heartbeat name here, and no probe to answer: liveness belongs to the socket. The server pings
@@ -56,9 +57,16 @@ ROUTES_SLOT = "routes"
 HOST_EVENTS = ("connect", "location", "disconnect")
 
 # The slot the login surface is drawn into. `auth` is the one application-facing name the platform
-# reserves: a page declares it as a `frame` region, the framework (or the app's own `Auth.view`)
-# writes the screen into it. The name is a slot, not a verb, because the surface is a place in the page.
+# reserves: a page declares it as a `frame` region (or a `panel` layer when it should be modal), the
+# framework (or the app's own `Auth.view`) writes the screen into it. The name is a slot, not a verb,
+# because the surface is a place in the page. Clearing it closes the surface — the slot is the state.
 AUTH_SLOT = "auth"
+
+# The slot the client's credential marker is drawn into. It used to travel inside `auth`, which made
+# "the login surface is up" and "a credential was just issued" the same non-empty slot: a panel bound
+# to `auth` could not close on login. It is a marker, not surface content, so it has its own address;
+# a shell that declares authentication places one reader of it (a `display: contents` frame is enough).
+TOKEN_SLOT = f"{RESERVED_PREFIX}token"
 
 # The framework's own uplink verbs — authentication the venue owns, not the application's business.
 # They carry the reserved prefix like `reflux:hello`, so an application registering one is a startup

@@ -62,7 +62,7 @@ from pathlib import Path
 
 from reflux import signals
 from reflux.application import Context, gated
-from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT
+from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT, TOKEN_SLOT
 from reflux.sdk import h
 from reflux.sdk.types import Accrete
 from reflux.server import Request, Response
@@ -172,6 +172,9 @@ async def shell(ctx: Context) -> Accrete:
             id=ROUTES_SLOT,
             style={"min-height": "0", "overflow": "auto"},
         ),
+        # The credential marker's own slot: the marker is hidden, and `display: contents` keeps
+        # this reader from being a grid item of the shell at all.
+        h.frame(source=slots(TOKEN_SLOT), id="token-region", style={"display": "contents"}),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` would resolve against `#main`, which is a flex item sized by its content —

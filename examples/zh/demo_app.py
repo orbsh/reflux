@@ -51,7 +51,7 @@ from pathlib import Path
 
 from reflux import signals
 from reflux.application import Context, gated
-from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT
+from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, ROUTES_SLOT, TOKEN_SLOT
 from reflux.sdk import h
 from reflux.sdk.types import Accrete
 from reflux.server import Request, Response
@@ -153,6 +153,9 @@ async def shell(ctx: Context) -> Accrete:
             id=ROUTES_SLOT,
             style={"min-height": "0", "overflow": "auto"},
         ),
+        # 凭据标记有自己的槽：标记本身是隐藏节点，而这个读槽写成 `display: contents`，
+        # 于是它根本不是 shell 的 grid 条目。
+        h.frame(source=slots(TOKEN_SLOT), id="token-region", style={"display": "contents"}),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` 会对着 `#main` 解析，而它是按内容定尺寸的 flex 条目 ——
