@@ -156,7 +156,7 @@ impl FrameVariant {
         match self {
             Self::Card => &["is-card"],
             Self::MessageUser => &["nogrow", "as-end", "accent", "box", "is-border", "round", "is-shadow"],
-            Self::MessageAssistant => &["nogrow", "as-stretch", "box", "is-border", "round", "is-shadow"],
+            Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
         }
     }
 }
