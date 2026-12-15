@@ -27,6 +27,7 @@ that entry by hand until a typed lane earns its name.
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
@@ -232,9 +233,12 @@ def enum_for(type_name: str, tokens: dict[str, str]) -> list[str]:
         "}",
         "",
         f"impl {name} {{",
-        "    pub fn token(self) -> &'static str {",
+        "    pub fn tokens(self) -> &'static [&'static str] {",
         "        match self {",
-        *[f'            Self::{member} => "{token}",' for member, token in variants],
+        *[
+            f'            Self::{member} => &[{", ".join(json.dumps(slot) for slot in token.split())}],'
+            for member, token in variants
+        ],
         "        }",
         "    }",
         "}",
@@ -337,7 +341,7 @@ def attrs_block(model) -> list[str]:
         if name == "class" and model.variants:
             lines += [
                 "    if let Some(v) = variant {",
-                '        put(&mut attrs, "class", array(&[s(v.token())]));',
+                '        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));',
                 "    }",
             ]
             continue

@@ -100,7 +100,7 @@ def token_attrs(attrs: dict[str, Any] | None, variant: str | None, tag: str) -> 
         known = ", ".join(sorted(tokens)) or "none declared"
         raise ValueError(f"{tag}: {variant!r} is not a variant of this type ({known})")
     out = dict(attrs or {})
-    classes = [tokens[variant], *out.pop("class", [])]
+    classes = [*tokens[variant].split(), *out.pop("class", [])]
     # `accept` is the one attrs property declared before `class`.
     if "accept" in out:
         return {"accept": out.pop("accept"), "class": classes, **out}

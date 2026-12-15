@@ -214,7 +214,7 @@ fn home() -> Value {
                 Some(remote_sink(&add_row_sink)),
                 None,
                 Some("add-row")),
-            tiles(&[], None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows")),
+            tiles(&[], None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
             // The landing point names its event and what it accepts.
             frame(
                 &[text(Some("拖一行到这里归档"), None, None, None, None, None)],

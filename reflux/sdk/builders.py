@@ -134,9 +134,10 @@ def tiles(
     source: Any = None,
     items: list[Accrete] | None = None,
     id: str | None = None,
+    variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = drop_none(dir=dir, fields=fields, header=header, selector=selector, step=step, window=window, wrap=wrap)
+    attrs = token_attrs(drop_none(dir=dir, fields=fields, header=header, selector=selector, step=step, window=window, wrap=wrap), variant, 'tiles')
     source = as_source(source, constants=False)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, id=id, children=list(children) or None, items=items), Tiles)
 

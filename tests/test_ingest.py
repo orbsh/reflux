@@ -132,6 +132,8 @@ class TestTheNode(unittest.TestCase):
         ingest.check_frame(frame(hand("create", {"type": "entry", "children": [
             {"type": "text", "attrs": {"selector": "name"}, "source": {"default": "a"}},
         ]})))
+        # A bundle variant is a set of individual class names; each passes the closed set.
+        ingest.check_frame(frame(hand("create", {"type": "frame", "attrs": {"class": ["accent", "is-border"]}})))
 
     def test_a_leaked_python_spelling_is_refused(self) -> None:
         # `class_` is the model's name for the wire's `class`; the renderer's serde would drop it.

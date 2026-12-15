@@ -181,6 +181,15 @@ class ProfileTest(unittest.TestCase):
         node = sdk.text("Title", variant="heading-2")
         self.assertEqual(sdk.dump(node)["attrs"], {"class": ["rx-heading-2"]})
         self.assertEqual(sdk.dump(sdk.frame(sdk.text("x"), variant="card"))["attrs"], {"class": ["is-card"]})
+        # A variant bundle splits into one class per name on the wire — the wire's `class` is a
+        # list of classes, not a list of space-joined strings.
+        bubble = sdk.dump(sdk.frame(sdk.text("x"), variant="message-user"))["attrs"]
+        self.assertEqual(
+            bubble["class"],
+            ["nogrow", "as-end", "accent", "box", "is-border", "round", "is-shadow"],
+        )
+        chat = sdk.dump(sdk.tiles(variant="chat"))["attrs"]
+        self.assertEqual(chat["class"], ["box", "ac-stretch", "gap", "scrolly"])
         with self.assertRaises(ValueError) as caught:
             sdk.text("x", variant="heading-9")
         self.assertIn("heading-1", str(caught.exception))  # the refusal lists the set
@@ -190,7 +199,7 @@ class ProfileTest(unittest.TestCase):
         self.assertIn("variant", inspect.signature(sdk.text).parameters)
         self.assertNotIn("variant", inspect.signature(sdk.image).parameters)
         # Every declared token belongs to a type the builders expose, and vice versa.
-        self.assertEqual(sorted(PROFILE["tokens"]), ["frame", "text"])
+        self.assertEqual(sorted(PROFILE["tokens"]), ["frame", "text", "tiles"])
         for tag, variants in PROFILE["tokens"].items():
             self.assertTrue(PROFILE["types"][tag]["expose"], tag)
             self.assertTrue(variants, tag)

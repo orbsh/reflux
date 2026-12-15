@@ -60,6 +60,27 @@
     color: var(--error);
   }
 
+  /* 渲染器的 `.is-border` 用 `border: var(--border)`，而 `--border` 在 `:root` 合成后继承下来，
+     子元素再改 `--border-color` 已经接不上（`.accent.is-border { --border-color: var(--tone) }`
+     这条规则就落空了，测出来是 secondary 灰）。按角色把边框色补到本色：发送方的绿色边框气泡
+     靠这一条才成立。 */
+  .accent.is-border,
+  .primary.is-border,
+  .secondary.is-border,
+  .is-disabled.is-border,
+  .warn.is-border,
+  .error.is-border,
+  .tone-clear.is-border {
+    border-color: var(--tone);
+  }
+
+  /* 图片的宽高比不能变：reset 的 `img { width:100%; height:auto }` 只保住宽，调用方写了固定
+     高度时内联 height 覆盖 auto，图就被拉成交付框的形状。`object-fit: contain` 让图按自身
+     比例放进盒子，不拉伸。 */
+  img {
+    object-fit: contain;
+  }
+
   /* 卡片不是这里的样式：`variant="card"` 现在落到渲染器的 `.is-card`（面 + 圆角 + 内边距，皮肤下改由笔描边），
      见 ADR 0038 §3。这张表只保留「只有框架知道」的东西，卡片的外观归渲染器。 */
 }

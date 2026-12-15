@@ -107,8 +107,16 @@ def attrs_keys() -> dict[str, frozenset[str] | None]:
 
 @cache
 def token_values(tag: str) -> frozenset[str]:
-    """The class strings the profile declares for `tag` — the closed set behind `variant=`."""
-    return frozenset((tokens().get(tag) or {}).values())
+    """The class names the profile declares for `tag` — the closed set behind `variant=`.
+
+    A variant's value may be a bundle of several classes separated by spaces; each name is one
+    class on the wire, so the closed set is their union.
+    """
+    return frozenset(
+        name
+        for value in (tokens().get(tag) or {}).values()
+        for name in value.split()
+    )
 
 
 @lru_cache(maxsize=1)

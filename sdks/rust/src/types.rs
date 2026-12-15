@@ -147,12 +147,35 @@ fn read(given: Option<Source>, constant: Option<&str>) -> Option<Value> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameVariant {
     Card,
+    MessageUser,
+    MessageAssistant,
 }
 
 impl FrameVariant {
-    pub fn token(self) -> &'static str {
+    pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Card => "is-card",
+            Self::Card => &["is-card"],
+            Self::MessageUser => &["nogrow", "as-end", "accent", "box", "is-border", "round", "is-shadow"],
+            Self::MessageAssistant => &["nogrow", "as-stretch", "box", "is-border", "round", "is-shadow"],
+        }
+    }
+}
+
+/// The closed set of variant names the profile declares for `tiles`.
+///
+/// Each name is the profile's, and the class string behind it is the profile's too. This is
+/// the only way a class reaches the wire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TilesVariant {
+    Chat,
+    Stack,
+}
+
+impl TilesVariant {
+    pub fn tokens(self) -> &'static [&'static str] {
+        match self {
+            Self::Chat => &["box", "ac-stretch", "gap", "scrolly"],
+            Self::Stack => &["ac-stretch", "gap-sm"],
         }
     }
 }
@@ -172,14 +195,14 @@ pub enum TextVariant {
 }
 
 impl TextVariant {
-    pub fn token(self) -> &'static str {
+    pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Heading1 => "rx-heading-1",
-            Self::Heading2 => "rx-heading-2",
-            Self::Heading3 => "rx-heading-3",
-            Self::Code => "rx-code",
-            Self::Muted => "rx-muted",
-            Self::Danger => "rx-danger",
+            Self::Heading1 => &["rx-heading-1"],
+            Self::Heading2 => &["rx-heading-2"],
+            Self::Heading3 => &["rx-heading-3"],
+            Self::Code => &["rx-code"],
+            Self::Muted => &["rx-muted"],
+            Self::Danger => &["rx-danger"],
         }
     }
 }
@@ -195,7 +218,7 @@ pub fn frame(children: &[Value], accept: Option<Value>, draggable: Option<Value>
         put(&mut attrs, "accept", v.clone());
     }
     if let Some(v) = variant {
-        put(&mut attrs, "class", array(&[s(v.token())]));
+        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = draggable {
         put(&mut attrs, "draggable", v.clone());
@@ -414,8 +437,11 @@ pub fn path(value: Option<&str>, horizontal: Option<bool>, selector: Option<&str
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>) -> Value {
+pub fn tiles(children: &[Value], dir: Option<Value>, fields: Option<Value>, header: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
+    if let Some(v) = variant {
+        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
     }
@@ -670,7 +696,7 @@ pub fn picker(dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, 
 pub fn text(value: Option<&str>, format: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = variant {
-        put(&mut attrs, "class", array(&[s(v.token())]));
+        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = format {
         put(&mut attrs, "format", s(v));

@@ -25,8 +25,9 @@
     "             field's name. `class` stays hidden: the token lane is the only path to a class.",
     "submit:      a loom's timing (ADR 0032) is a plain attribute, not a channel: `enter|button|change`,",
     "             a bare string or a list on the wire, absent = [enter]. The builder takes either spelling.",
-    "tokens:      enum value -> class token, filled in when the styling layer lands (M1). Until then the",
-    "             builders offer no class strings at all — the producer cannot reach a free class."
+    "tokens:      enum value -> class token(s). A value may name several classes separated by spaces",
+    "             (a variant bundle such as a chat bubble's shape); the lane splits them into the wire's",
+    "             class list. The producer still names only a variant — it cannot reach a free class."
   ],
   "hidden_attrs": [
     "class"
@@ -44,7 +45,13 @@
       "danger": "rx-danger"
     },
     "frame": {
-      "card": "is-card"
+      "card": "is-card",
+      "message-user": "nogrow as-end accent box is-border round is-shadow",
+      "message-assistant": "nogrow as-stretch box is-border round is-shadow"
+    },
+    "tiles": {
+      "chat": "box ac-stretch gap scrolly",
+      "stack": "ac-stretch gap-sm"
     }
   },
   "types": {
