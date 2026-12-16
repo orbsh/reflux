@@ -101,6 +101,11 @@
     gap: 0.6rem;
   }
 
+  /* The bar's links are square entries: no rounded outline at rest or when current. */
+  .nav-bar .link {
+    border-radius: 0;
+  }
+
   /* The header is a primary surface; the current nav link is its inverse (on-primary ground,
      primary ink). The resting entries are plain links; only the state hook lives here. */
   .nav-bar .link[aria-current="page"] {

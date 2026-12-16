@@ -48,7 +48,7 @@
       "card": "box is-card",
       "message-user": "nogrow as-end primary box is-border round is-shadow",
       "message-assistant": "nogrow as-start box is-border round is-shadow",
-      "nav-bar": "primary fill nav-bar",
+      "nav-bar": "pad-x-lg primary fill nav-bar",
       "scroll-page": "scrolly",
       "tool-row": "gap-sm span-all",
       "zone": "gap-md",
@@ -57,7 +57,7 @@
       "skill-body": "rx-skill-body",
       "auth-card": "box is-card is-border is-shadow rx-auth-card",
       "swatch": "rx-swatch",
-      "shell": "pad-x-lg"
+      "body": "pad-x-lg"
     },
     "tiles": {
       "chat": "box ac-stretch gap scrolly",
