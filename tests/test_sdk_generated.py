@@ -180,7 +180,7 @@ class ProfileTest(unittest.TestCase):
         """`variant=` is a name the profile declares; the class behind it is the profile's."""
         node = sdk.text("Title", variant="heading-2")
         self.assertEqual(sdk.dump(node)["attrs"], {"class": ["rx-heading-2"]})
-        self.assertEqual(sdk.dump(sdk.frame(sdk.text("x"), variant="card"))["attrs"], {"class": ["is-card"]})
+        self.assertEqual(sdk.dump(sdk.frame(sdk.text("x"), variant="card"))["attrs"], {"class": ["box", "is-card"]})
         # A variant bundle splits into one class per name on the wire — the wire's `class` is a
         # list of classes, not a list of space-joined strings.
         bubble = sdk.dump(sdk.frame(sdk.text("x"), variant="message-user"))["attrs"]

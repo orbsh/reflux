@@ -60,7 +60,7 @@
     color: var(--error);
   }
 
-  /* 卡片不是这里的样式：`variant="card"` 现在落到渲染器的 `.is-card`（面 + 圆角 + 内边距，皮肤下改由笔描边），
+  /* 卡片不是这里的样式：`variant="card"` 现在落到渲染器的 `.box`（内边距）加 `.is-card`（表面 + 圆角，皮肤下改由笔描边），
      见 ADR 0038 §3。这张表只保留「只有框架知道」的东西，卡片的外观归渲染器。 */
   /* The view wall under a message: product cards fill grid tracks; tool rows and
      full-width cards (tables, charts) claim every track. Width is the track's, not each

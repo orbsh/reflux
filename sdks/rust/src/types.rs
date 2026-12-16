@@ -164,7 +164,7 @@ pub enum FrameVariant {
 impl FrameVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Card => &["is-card"],
+            Self::Card => &["box", "is-card"],
             Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
             Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
             Self::NavBar => &["primary", "fill", "nav-bar"],
@@ -174,7 +174,7 @@ impl FrameVariant {
             Self::NoticeLayer => &["grid", "gap-md", "rx-notice-layer"],
             Self::Contents => &["rx-contents"],
             Self::SkillBody => &["rx-skill-body"],
-            Self::AuthCard => &["is-card", "is-border", "is-shadow", "rx-auth-card"],
+            Self::AuthCard => &["box", "is-card", "is-border", "is-shadow", "rx-auth-card"],
             Self::Swatch => &["rx-swatch"],
             Self::Shell => &["pad-x-lg"],
         }

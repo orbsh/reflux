@@ -45,7 +45,7 @@
       "danger": "rx-danger"
     },
     "frame": {
-      "card": "is-card",
+      "card": "box is-card",
       "message-user": "nogrow as-end primary box is-border round is-shadow",
       "message-assistant": "nogrow as-start box is-border round is-shadow",
       "nav-bar": "primary fill nav-bar",
@@ -55,7 +55,7 @@
       "notice-layer": "grid gap-md rx-notice-layer",
       "contents": "rx-contents",
       "skill-body": "rx-skill-body",
-      "auth-card": "is-card is-border is-shadow rx-auth-card",
+      "auth-card": "box is-card is-border is-shadow rx-auth-card",
       "swatch": "rx-swatch",
       "shell": "pad-x-lg"
     },
