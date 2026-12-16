@@ -35,6 +35,10 @@ class Align(Enum):
 class ButtonAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     oneshot: bool | None = False
+    route: str | None = Field(
+        None,
+        description='The address this button stands for (`"\\/chat"`). It does not navigate — the enclosing loom\ndoes — it lets the runtime mark the button whose route is the page now showing\n(`aria-current="page"`), so a navigation bar can style its current entry.',
+    )
     selector: str | None = None
 
 

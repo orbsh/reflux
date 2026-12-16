@@ -189,7 +189,7 @@ class ProfileTest(unittest.TestCase):
             ["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
         )
         nav = sdk.dump(sdk.button("x", variant="nav"))["attrs"]
-        self.assertEqual(nav["class"], ["fill", "is-borderless"])
+        self.assertEqual(nav["class"], ["is-borderless"])
         chat = sdk.dump(sdk.tiles(variant="chat"))["attrs"]
         self.assertEqual(chat["class"], ["box", "ac-stretch", "gap", "scrolly"])
         with self.assertRaises(ValueError) as caught:

@@ -66,7 +66,7 @@ fn local_slot(slot: &str, path: &str) -> Source {
 /// The button of a one-button loom: its label is a `source`, and a press submits the loom, which
 /// holds the exit (ADR 0039 §2a — a button has no `sink` of its own).
 fn press(label: &str) -> Value {
-    button(Some(label), None, None, None, None, None)
+    button(Some(label), None, None, None, None, None, None)
 }
 
 /// A one-button loom — the vocabulary's only clickable, and the demo's way between pages.
@@ -125,7 +125,7 @@ fn row_node(id: &str, value: &str) -> Value {
             None,
         ),
         frame(
-            &[button(Some("删"), None, None, None, None, None)],
+            &[button(Some("删"), None, None, None, None, None, None)],
             None,
             None,
             None,

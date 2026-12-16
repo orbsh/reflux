@@ -140,6 +140,13 @@
           "default": false,
           "type": "boolean"
         },
+        "route": {
+          "description": "The address this button stands for (`\"\\/chat\"`). It does not navigate — the enclosing loom\ndoes — it lets the runtime mark the button whose route is the page now showing\n(`aria-current=\"page\"`), so a navigation bar can style its current entry.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "selector": {
           "type": [
             "string",

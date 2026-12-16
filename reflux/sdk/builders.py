@@ -178,13 +178,14 @@ def button(
     value: Any = None,
     *,
     oneshot: bool = False,
+    route: str | None = None,
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Button:
     """Build a `button` node (the wire type `button`)."""
-    attrs = token_attrs(drop_none(oneshot=oneshot, selector=selector), variant, 'button')
+    attrs = token_attrs(drop_none(oneshot=oneshot, route=route, selector=selector), variant, 'button')
     source = as_source(source, default=value)
     return parse(drop_none(type='button', attrs=attrs, source=source, id=id), Button)
 

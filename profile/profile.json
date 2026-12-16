@@ -59,7 +59,7 @@
       "swatch": "rx-swatch"
     },
     "button": {
-      "nav": "fill is-borderless"
+      "nav": "is-borderless"
     },
     "tiles": {
       "chat": "box ac-stretch gap scrolly",

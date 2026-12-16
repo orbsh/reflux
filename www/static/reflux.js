@@ -204,6 +204,16 @@ function adoptToken() {
   else if (token !== remembered()) remember(token);
 }
 
+function markCurrent(path) {
+  // 导航按钮自己带着 `data-route`；当前页的那个标上 aria-current，CSS 据此用主题色。
+  for (const el of document.querySelectorAll("[data-route]")) {
+    const route = el.getAttribute("data-route") || "";
+    const active = route === path || (route !== "/" && path.startsWith(route.replace(/\/$/, "") + "/"));
+    if (active) el.setAttribute("aria-current", "page");
+    else el.removeAttribute("aria-current");
+  }
+}
+
 function mirror() {
   const raw = marker(PATH_ID);
   // 标记里只认路径：带查询串/锚点的写法按路径处理（查询串是浏览器的，不是生产者的）
@@ -211,6 +221,7 @@ function mirror() {
   if (path && path.startsWith("/") && toBrowser(path) !== location.pathname) {
     history.pushState(null, "", toBrowser(path));
   }
+  markCurrent(path ?? toApp(location.pathname));
   const title = marker(TITLE_ID);
   if (title !== null && title !== document.title) document.title = title;
   adoptToken();

@@ -210,7 +210,7 @@ pub enum ButtonVariant {
 impl ButtonVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Nav => &["fill", "is-borderless"],
+            Self::Nav => &["is-borderless"],
         }
     }
 }
@@ -592,12 +592,15 @@ pub fn entry(children: &[Value], horizontal: Option<bool>, selector: Option<&str
 }
 
 /// Build a `button` node (the wire type `button`).
-pub fn button(value: Option<&str>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<ButtonVariant>) -> Value {
+pub fn button(value: Option<&str>, oneshot: Option<bool>, route: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<ButtonVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = variant {
         put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     put(&mut attrs, "oneshot", Value::Bool(oneshot.unwrap_or(false)));
+    if let Some(v) = route {
+        put(&mut attrs, "route", s(v));
+    }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
     }
