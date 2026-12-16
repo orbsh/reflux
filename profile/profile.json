@@ -48,7 +48,7 @@
       "card": "is-card",
       "message-user": "nogrow as-end primary box is-border round is-shadow",
       "message-assistant": "nogrow as-start box is-border round is-shadow",
-      "nav-bar": "pad-lg",
+      "nav-bar": "pad-lg primary fill nav-bar",
       "scroll-page": "scrolly",
       "tool-row": "gap-sm span-all",
       "zone": "gap-md",
@@ -59,7 +59,7 @@
       "swatch": "rx-swatch"
     },
     "button": {
-      "nav": "is-borderless"
+      "nav": "is-borderless is-shadowless is-ghost"
     },
     "tiles": {
       "chat": "box ac-stretch gap scrolly",

@@ -166,7 +166,7 @@ impl FrameVariant {
             Self::Card => &["is-card"],
             Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
             Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
-            Self::NavBar => &["pad-lg"],
+            Self::NavBar => &["pad-lg", "primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
             Self::Zone => &["gap-md"],
@@ -210,7 +210,7 @@ pub enum ButtonVariant {
 impl ButtonVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Nav => &["is-borderless"],
+            Self::Nav => &["is-borderless", "is-shadowless", "is-ghost"],
         }
     }
 }

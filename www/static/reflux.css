@@ -101,6 +101,13 @@
     gap: 0.6rem;
   }
 
+  /* The header is a primary surface; the current nav entry is its inverse (on-primary ground,
+     primary ink). The resting entries are ghost buttons; only the state hook lives here. */
+  .nav-bar .button[aria-current="page"] {
+    background-color: var(--on-primary);
+    color: var(--primary);
+  }
+
   /* The settings colour preview: the swatch's shape is a class; only the dynamic
      `background: var(--<token>)` is left as a bound style. */
   .rx-swatch {
