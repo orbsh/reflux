@@ -204,7 +204,7 @@ def state(ctx: Context) -> Run:
 # ---- the page -------------------------------------------------------------------------------
 
 # The floating control's box. `style` is written inline by the frame itself, so position is the
-# page's to say; `border: var(--border)` is a shorthand token and must not be spelled out.
+# page's to say; `border: var(--border-width) var(--border-style) var(--border-color)` is a shorthand token and must not be spelled out.
 FLOAT = {
     "position": "fixed",
     "right": "24px",
@@ -212,7 +212,7 @@ FLOAT = {
     "z-index": "50",
     "padding": "10px 14px",
     "background": "var(--bg)",
-    "border": "var(--border)",
+    "border": "var(--border-width) var(--border-style) var(--border-color)",
     "border-radius": "var(--round)",
     "box-shadow": "0 0.5rem 1.5rem rgba(0, 0, 0, 0.18)",
 }

@@ -300,13 +300,36 @@ def main() -> int:
                 )
             )
 
-            # 5. the derived tokens follow their members: --border is width, style and colour
-            border, colour = custom(cdp, "border"), custom(cdp, "border-color")
+            # 5. a border reads its three members directly: the style reaches a real `.is-border` box,
+            #    and a role's local border colour reaches the same box (no root shorthand in between)
+            border_probe = cdp.eval(
+                f"""(() => {{
+                  const m = {REGION};
+                  const probe = document.createElement('div');
+                  probe.className = 'is-border primary';
+                  const ref = document.createElement('div');
+                  ref.style.backgroundColor = 'var(--primary)';
+                  m.appendChild(probe);
+                  m.appendChild(ref);
+                  const computed = getComputedStyle(probe);
+                  const out = {{
+                    style: computed.borderTopStyle,
+                    width: computed.borderTopWidth,
+                    colour: computed.borderTopColor,
+                    want: getComputedStyle(ref).backgroundColor,
+                  }};
+                  probe.remove();
+                  ref.remove();
+                  return out;
+                }})()"""
+            ) or {}
             checks.append(
                 (
-                    "the composed --border follows the tokens it is built from",
-                    "dashed" in border and colour == custom(cdp, "border-color"),
-                    f"--border={border!r} --border-color={colour!r} border-color={custom(cdp, 'border-color')!r}",
+                    "an is-border box reads the border members, and its role colour reaches it",
+                    border_probe.get("style") == "dashed"
+                    and border_probe.get("width") == "1px"
+                    and border_probe.get("colour") == border_probe.get("want"),
+                    f"probe={border_probe!r} --border-style={custom(cdp, 'border-style')!r}",
                 )
             )
 

@@ -327,7 +327,7 @@ def home_page(ctx, match):
                         accept={"tag": "row"},
                         sink=slots / "row" / "archive",
                         grid={"place-items": "center"},
-                        style={"border": "var(--border)", "border-style": "dashed",
+                        style={"border": "var(--border-width) var(--border-style) var(--border-color)", "border-style": "dashed",
                                "min-height": "72px"},
                         id="archive",
                     ),

@@ -295,7 +295,7 @@ class TestTheTables(unittest.TestCase):
         names: set[str] = set()
         for block in (base, derived):
             names |= set(re.findall(r"--([a-z-]+)\s*:", block))
-        return names - {"border"}  # `--border` is composed from width, style and colour
+        return names
 
     def test_every_token_is_a_setting_or_documented_as_derived(self):
         # A token the renderer adds must land in exactly one of the two tables: a setting, or a documented

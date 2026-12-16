@@ -196,7 +196,7 @@ def state(ctx: Context) -> Run:
 # ---- 页面 ---------------------------------------------------------------
 
 # 浮动控件的盒子。`style` 由 frame 自己内联写出，所以位置由页面说；
-# `border: var(--border)` 是简写词元，不能摊开拼。
+# `border: var(--border-width) var(--border-style) var(--border-color)` 是简写词元，不能摊开拼。
 FLOAT = {
     "position": "fixed",
     "right": "24px",
@@ -204,7 +204,7 @@ FLOAT = {
     "z-index": "50",
     "padding": "10px 14px",
     "background": "var(--bg)",
-    "border": "var(--border)",
+    "border": "var(--border-width) var(--border-style) var(--border-color)",
     "border-radius": "var(--round)",
     "box-shadow": "0 0.5rem 1.5rem rgba(0, 0, 0, 0.18)",
 }

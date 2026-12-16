@@ -47,7 +47,7 @@
   .rx-code {
     font-family: ui-monospace, "SFMono-Regular", monospace;
     background: var(--bg);
-    border: var(--border);
+    border: var(--border-width) var(--border-style) var(--border-color);
     border-radius: var(--round);
     padding: 0.1em 0.3em;
   }

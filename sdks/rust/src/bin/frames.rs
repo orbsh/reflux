@@ -223,7 +223,7 @@ fn home() -> Value {
                 Some(json!({"place-items": "center"})),
                 None,
                 None,
-                Some(json!({"border": "var(--border)", "border-style": "dashed", "min-height": "72px"})),
+                Some(json!({"border": "var(--border-width) var(--border-style) var(--border-color)", "border-style": "dashed", "min-height": "72px"})),
                 None,
                 Some(remote_sink("row.archive")),
                 Some("archive"),

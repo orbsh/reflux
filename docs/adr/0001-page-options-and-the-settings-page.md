@@ -60,18 +60,18 @@ core.css 把层序写在第一行（`@layer options, tokens, reset, components, 
 
 | 组 | 令牌 | 种类与值 |
 |---|---|---|
-| 调色板 | `accent` `primary` `secondary`（是什么）、`disabled` `warn` `error`（什么意思） | color：`L C H` 三元组（亮度 0–1、彩度 0–0.4、色相 0–360），浏览器侧合成 `oklch(...)` |
+| 语义色 | 十三个角色／对比色：`primary` `on-primary`、`secondary` `on-secondary`、`accent` `on-accent`、`disabled` `on-disabled`、`warn` `on-warn`、`error` `on-error`、`border-color` | color：`L C H` 三元组（亮度 0–1、彩度 0–0.4、色相 0–360），浏览器侧合成 `oklch(...)` |
 | 形式 | `round` `input-round` `border-width` `focus-width` `font-size` | length：数字 0–64，浏览器侧补 `px` |
 | 形式 | `border-style` | keyword：`solid` `dashed` `dotted` `double` `none` |
 | 字 | `font-family` | font：一个字体栈——单个值、单行、≤120 字、不带 `;`／花括号／尖括号 |
 
-`tokens` 层的那批不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`fg`／`bg` 是 `light-dark()` 成对值（一个成员只能带一个值），`surface`／`wash`／`ring`／`border-color` 从它们混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色。`--border` 是宽／线型／色的拼装，测试按名字把它单独排除。**测试钉三条**：`options` 层的名字集合恰好等于 `TOKENS`（叶子不能被藏进 `DERIVED`）、两层合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
+语义层的派生段不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`fg`／`bg` 是 `light-dark()` 成对值（一个成员只能带一个值），`surface`／`muted-fg`／`wash`／`ring` 从它们混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色，字号阶是固定台阶。没有 `--border` 简写：`.is-border` 等消费点直接拼宽／线型／色（fluxen ADR 0069）。**测试钉三条**：语义基础段的名字集合恰好等于 `TOKENS` 加 `bg`／`fg`（叶子不能被藏进 `DERIVED`）、两段合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
 
 五条随之定下的事实：
 
 - **颜色空间只在一处决定**：成员值存 `L C H` 三个数，`oklch()` 只在 `reflux.js` 合成一次。服务端校验是数值区间；`oklch(0.7 0.1 200)` 这样写进来的也接受（这个值是人看着改的）。
 - **空值 = 不设**：一个组的出口把这个组的所有字段一起打包上行，空字段因此每一帧都来一趟——它们不是错误，而是把成员从状态里撤掉、把令牌交回样式表的缺省。所以 `merge` 只把"有值且不合法"记进 `rejected`，浏览器侧对空值也只是 `removeProperty`。
-- **成对值与派生色不设**：它们不是一个成员能表达的选择——设置 `fg`／`bg` 等于替两套配色一起做决定，`surface`／`wash`／`ring`／`border-color` 是配方，`ink`／`gloss` 与两条阴影是"暗就是黑、玻璃有高光"。另一条路（每种模式一个成员）留到真有需求时再开。
+- **成对值与派生色不设**：它们不是一个成员能表达的选择——设置 `fg`／`bg` 等于替两套配色一起做决定，`surface`／`muted-fg`／`wash`／`ring` 是配方，`ink`／`gloss` 与两条阴影是"暗就是黑、玻璃有高光"。另一条路（每种模式一个成员）留到真有需求时再开。
 - **尺寸是数字框**：五个长度都是 `kind="number"`，空着打包 `null`（校验器读成"不设"）——旧文本框会把空盒变成 `0`，门里当场撞到过（`border-width`／`input-round` 被写成 0）。`font-size` 是 px 的数字，根字号就是它，utilities 里那些 `rem` 跟着整页一起缩放。
 - **字体栈是一个值**：core 不注册 `--font-family`（没有哪种语法能描述一个列表），可成员只装得下一个值——所以它进文本框，校验只收单个值；`;` 之类的字符会让它看起来像一段声明，一律拒收。
 
