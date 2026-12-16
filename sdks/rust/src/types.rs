@@ -150,6 +150,7 @@ pub enum FrameVariant {
     MessageUser,
     MessageAssistant,
     NavBar,
+    ScrollPage,
 }
 
 impl FrameVariant {
@@ -159,6 +160,7 @@ impl FrameVariant {
             Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
             Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
             Self::NavBar => &["pad-lg"],
+            Self::ScrollPage => &["scrolly"],
         }
     }
 }

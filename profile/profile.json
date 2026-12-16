@@ -48,7 +48,8 @@
       "card": "is-card",
       "message-user": "nogrow as-end primary box is-border round is-shadow",
       "message-assistant": "nogrow as-start box is-border round is-shadow",
-      "nav-bar": "pad-lg"
+      "nav-bar": "pad-lg",
+      "scroll-page": "scrolly"
     },
     "button": {
       "nav": "fill is-borderless"
