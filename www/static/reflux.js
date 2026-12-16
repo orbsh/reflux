@@ -78,7 +78,6 @@ const DERIVED_FROM_BASE = [
     values: [
       ["--pad-sm", "calc(var(--pad) * 0.2)"],
       ["--pad-md", "calc(var(--pad) * 0.6)"],
-      ["--pad-wide", "calc(var(--pad) * 2) calc(var(--pad) * 8)"],
     ],
   },
   {

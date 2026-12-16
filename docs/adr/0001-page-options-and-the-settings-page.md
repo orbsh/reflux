@@ -68,7 +68,7 @@ core.css 把层序写在第一行（`@layer semantic, reset, components, utiliti
 | 装饰 | `border-style` | keyword：`solid` `dashed` `dotted` `double` `none` |
 | 装饰 | `shadow-opacity` | ratio：0–1 的无量纲数 |
 
-语义层的派生段不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`surface`／`muted-fg`／`wash`／`ring` 从 `fg`／`bg` 混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色，`pad-sm`／`pad-md`／`pad-wide` 从 `pad` 派生，字号阶是固定台阶。`fg`／`bg` 缺省是 `light-dark()` 成对值，在设置页显式赋值时按单值覆盖两套模式（清空恢复成对缺省）；`reflux.js` 在区域根上同步重写依赖基础叶子的派生值。没有 `--border` 简写：`.is-border` 等消费点直接拼宽／线型／色（fluxen ADR 0069、0070）。**测试钉三条**：语义基础段的名字集合恰好等于 `TOKENS`（叶子不能被藏进 `DERIVED`）、两段合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
+语义层的派生段不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`surface`／`muted-fg`／`wash`／`ring` 从 `fg`／`bg` 混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色，`pad-sm`／`pad-md` 从 `pad` 派生，字号阶是固定台阶。`fg`／`bg` 缺省是 `light-dark()` 成对值，在设置页显式赋值时按单值覆盖两套模式（清空恢复成对缺省）；`reflux.js` 在区域根上同步重写依赖基础叶子的派生值。没有 `--border` 简写：`.is-border` 等消费点直接拼宽／线型／色（fluxen ADR 0069、0070）。**测试钉三条**：语义基础段的名字集合恰好等于 `TOKENS`（叶子不能被藏进 `DERIVED`）、两段合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
 
 五条随之定下的事实：
 

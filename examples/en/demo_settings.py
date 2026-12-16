@@ -27,7 +27,7 @@ split into three blocks, **twenty-seven** in all — theme (thirteen colour role
 `error` / `on-error`, `border-color`), typography (`fg` / `bg`, `font-size` / `font-family`, `line-height`,
 `indent`, `pad`), and decoration (`round` / `input-round`, `border-width` / `border-style`, `focus-width`,
 `shadow-opacity`, `blur`). Derived values (`surface` / `muted-fg` / `wash` / `ring` / `ink` / `gloss` /
-`shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` / `pad-wide` / size steps) are listed in `DERIVED`.
+`shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` / size steps) are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
@@ -109,7 +109,6 @@ DERIVED: dict[str, str] = {
     "shadow-ink": "shadow-color at --shadow-opacity",
     "pad-sm": "20% of pad: the tight whitespace step",
     "pad-md": "60% of pad: the medium whitespace step",
-    "pad-wide": "2x pad vertically, 8x horizontally: the prose measure",
     "size-sm": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-md": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-lg": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",

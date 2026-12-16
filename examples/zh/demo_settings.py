@@ -21,7 +21,7 @@
 排版（文字与留白：`fg`／`bg`、`font-size`／`font-family`、`line-height`、`indent`、`pad`）、
 装饰（`round`／`input-round`、`border-width`／`border-style`、`focus-width`、`shadow-opacity`、`blur`）。
 派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`、
-`pad-sm`／`pad-md`／`pad-wide`、字号阶）列在 `DERIVED`。
+`pad-sm`／`pad-md`、字号阶）列在 `DERIVED`。
 
 **颜色是 `oklch` 三元组**：成员值存 `L C H`（三个数），`oklch(...)` 只在 `reflux.js` 里合成为一次——
 于是"颜色空间"是一个决定，不是散在十几个值里的字符串。空值 = 不设 = core 的缺省（成对的
@@ -103,7 +103,6 @@ DERIVED: dict[str, str] = {
     "shadow-ink": "shadow-color 按 --shadow-opacity 的透明覆盖",
     "pad-sm": "pad 的 20% 留白台阶",
     "pad-md": "pad 的 60% 留白台阶",
-    "pad-wide": "pad 的 2 倍纵向、8 倍横向留白",
     "size-sm": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-md": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-lg": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
