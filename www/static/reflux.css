@@ -62,4 +62,50 @@
 
   /* 卡片不是这里的样式：`variant="card"` 现在落到渲染器的 `.is-card`（面 + 圆角 + 内边距，皮肤下改由笔描边），
      见 ADR 0038 §3。这张表只保留「只有框架知道」的东西，卡片的外观归渲染器。 */
+  /* The view wall under a message: product cards fill grid tracks; tool rows and
+     full-width cards (tables, charts) claim every track. Width is the track's, not each
+     card's — no inline `flex-basis`/`width` on the item. */
+  .rx-views {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    align-items: start;
+  }
+
+  .rx-views > * {
+    min-width: 0;
+  }
+
+  .rx-views > :not(.is-card) {
+    grid-column: 1 / -1;
+  }
+
+  .rx-notice-layer {
+    position: fixed;
+    top: 72px;
+    right: 16px;
+    z-index: 40;
+  }
+
+  .rx-contents {
+    display: contents;
+  }
+
+  .rx-skill-body {
+    white-space: pre-wrap;
+    overflow: auto;
+  }
+
+  .rx-auth-card {
+    min-width: 18rem;
+    max-width: 26rem;
+    gap: 0.6rem;
+  }
+
+  /* The settings colour preview: the swatch's shape is a class; only the dynamic
+     `background: var(--<token>)` is left as a bound style. */
+  .rx-swatch {
+    border: var(--border-width) var(--border-style) var(--border-color);
+    border-radius: 6px;
+    min-height: 22px;
+  }
 }

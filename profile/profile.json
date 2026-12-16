@@ -49,14 +49,21 @@
       "message-user": "nogrow as-end primary box is-border round is-shadow",
       "message-assistant": "nogrow as-start box is-border round is-shadow",
       "nav-bar": "pad-lg",
-      "scroll-page": "scrolly"
+      "scroll-page": "scrolly",
+      "tool-row": "gap-sm span-all",
+      "zone": "gap-md",
+      "notice-layer": "grid gap-md rx-notice-layer",
+      "contents": "rx-contents",
+      "skill-body": "rx-skill-body",
+      "auth-card": "is-card is-border is-shadow rx-auth-card",
+      "swatch": "rx-swatch"
     },
     "button": {
       "nav": "fill is-borderless"
     },
     "tiles": {
       "chat": "box ac-stretch gap scrolly",
-      "stack": "ac-stretch gap-sm"
+      "stack": "grid rx-views gap-sm"
     }
   },
   "types": {

@@ -151,6 +151,13 @@ pub enum FrameVariant {
     MessageAssistant,
     NavBar,
     ScrollPage,
+    ToolRow,
+    Zone,
+    NoticeLayer,
+    Contents,
+    SkillBody,
+    AuthCard,
+    Swatch,
 }
 
 impl FrameVariant {
@@ -161,6 +168,13 @@ impl FrameVariant {
             Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
             Self::NavBar => &["pad-lg"],
             Self::ScrollPage => &["scrolly"],
+            Self::ToolRow => &["gap-sm", "span-all"],
+            Self::Zone => &["gap-md"],
+            Self::NoticeLayer => &["grid", "gap-md", "rx-notice-layer"],
+            Self::Contents => &["rx-contents"],
+            Self::SkillBody => &["rx-skill-body"],
+            Self::AuthCard => &["is-card", "is-border", "is-shadow", "rx-auth-card"],
+            Self::Swatch => &["rx-swatch"],
         }
     }
 }
@@ -179,7 +193,7 @@ impl TilesVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
             Self::Chat => &["box", "ac-stretch", "gap", "scrolly"],
-            Self::Stack => &["ac-stretch", "gap-sm"],
+            Self::Stack => &["grid", "rx-views", "gap-sm"],
         }
     }
 }
