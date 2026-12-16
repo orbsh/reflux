@@ -205,9 +205,11 @@ function adoptToken() {
 }
 
 function markCurrent(path) {
-  // 导航按钮自己带着 `data-route`；当前页的那个标上 aria-current，CSS 据此用主题色。
-  for (const el of document.querySelectorAll("[data-route]")) {
-    const route = el.getAttribute("data-route") || "";
+  // 链接/导航项自己带着路径（`href`，旧的 `data-route` 也认）；当前页的那个标上
+  // aria-current，CSS 据此用主题色。
+  for (const el of document.querySelectorAll("a[href], [data-route]")) {
+    const route = el.getAttribute("data-route") || el.getAttribute("href") || "";
+    if (!route.startsWith("/")) continue;
     const active = route === path || (route !== "/" && path.startsWith(route.replace(/\/$/, "") + "/"));
     if (active) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
@@ -273,6 +275,24 @@ export function start(ui) {
   // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次）；这里只管页面自己的事。
   addEventListener("popstate", () => {
     // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
+    ui.send("reflux:nav", where());
+  });
+  // 同源应用链接走页面切换而不是整页刷新：普通点击被拦下，地址栏与页面标记同步后送上同一条
+  // `reflux:nav`（与后退/前进同一条路）；带修饰键、target、download 或外链的回退给浏览器。
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+    const href = anchor.getAttribute("href") || "";
+    if (!href.startsWith("/")) return;
+    event.preventDefault();
+    const url = new URL(href, location.href);
+    const appPath = toApp(url.pathname);
+    const next = toBrowser(appPath) + url.search;
+    if (next !== location.pathname + location.search) history.pushState(null, "", next);
+    markCurrent(appPath);
     ui.send("reflux:nav", where());
   });
   const root = region();

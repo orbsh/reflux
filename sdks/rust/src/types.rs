@@ -198,23 +198,6 @@ impl TilesVariant {
     }
 }
 
-/// The closed set of variant names the profile declares for `button`.
-///
-/// Each name is the profile's, and the class string behind it is the profile's too. This is
-/// the only way a class reaches the wire.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ButtonVariant {
-    Nav,
-}
-
-impl ButtonVariant {
-    pub fn tokens(self) -> &'static [&'static str] {
-        match self {
-            Self::Nav => &["is-borderless", "is-shadowless", "is-ghost"],
-        }
-    }
-}
-
 /// The closed set of variant names the profile declares for `text`.
 ///
 /// Each name is the profile's, and the class string behind it is the profile's too. This is
@@ -382,8 +365,11 @@ pub fn panel(children: &[Value], direction: Option<Value>, dismiss: Option<bool>
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], flatten: Option<bool>, reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
+    if let Some(v) = flatten {
+        put(&mut attrs, "flatten", Value::Bool(v));
+    }
     if let Some(v) = reset {
         put(&mut attrs, "reset", s(v));
     }
@@ -592,15 +578,9 @@ pub fn entry(children: &[Value], horizontal: Option<bool>, selector: Option<&str
 }
 
 /// Build a `button` node (the wire type `button`).
-pub fn button(value: Option<&str>, oneshot: Option<bool>, route: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<ButtonVariant>) -> Value {
+pub fn button(value: Option<&str>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
-    if let Some(v) = variant {
-        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));
-    }
     put(&mut attrs, "oneshot", Value::Bool(oneshot.unwrap_or(false)));
-    if let Some(v) = route {
-        put(&mut attrs, "route", s(v));
-    }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
     }
@@ -616,6 +596,30 @@ pub fn button(value: Option<&str>, oneshot: Option<bool>, route: Option<&str>, s
         put(&mut node, "source", v.clone());
     }
     put(&mut node, "type", s("button"));
+    Value::Object(node)
+}
+
+/// Build a `link` node (the wire type `link`).
+pub fn link(value: Option<&str>, href: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    if let Some(v) = href {
+        put(&mut attrs, "href", s(v));
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    let source = read(source, value);
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if let Some(v) = source {
+        put(&mut node, "source", v.clone());
+    }
+    put(&mut node, "type", s("link"));
     Value::Object(node)
 }
 

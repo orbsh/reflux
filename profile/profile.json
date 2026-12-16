@@ -58,9 +58,6 @@
       "auth-card": "is-card is-border is-shadow rx-auth-card",
       "swatch": "rx-swatch"
     },
-    "button": {
-      "nav": "is-borderless is-shadowless is-ghost"
-    },
     "tiles": {
       "chat": "box ac-stretch gap scrolly",
       "stack": "grid rx-views gap-sm"
@@ -225,6 +222,17 @@
         "source": true,
         "sink": true,
         "default": false
+      }
+    },
+    "link": {
+      "expose": true,
+      "positional": "value",
+      "children": false,
+      "item": false,
+      "channels": {
+        "source": true,
+        "sink": false,
+        "default": true
       }
     }
   }

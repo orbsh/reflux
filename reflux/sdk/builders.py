@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "image", "input", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles", "tree"]
+__all__ = ["addon", "button", "entry", "frame", "image", "input", "link", "loom", "panel", "path", "payload", "picker", "svg", "text", "tiles", "tree"]
 
 def frame(
     *children: Accrete,
@@ -80,6 +80,7 @@ def panel(
 
 def loom(
     *children: Accrete,
+    flatten: bool | None = None,
     reset: ResetMode | str | None = None,
     selector: str | None = None,
     sends: int | None = None,
@@ -90,7 +91,7 @@ def loom(
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
-    attrs = drop_none(reset=reset, selector=selector, sends=sends, submit=as_set(submit))
+    attrs = drop_none(flatten=flatten, reset=reset, selector=selector, sends=sends, submit=as_set(submit))
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None, tag=tag), Loom)
@@ -178,16 +179,28 @@ def button(
     value: Any = None,
     *,
     oneshot: bool = False,
-    route: str | None = None,
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
-    variant: str | None = None,
 ) -> Button:
     """Build a `button` node (the wire type `button`)."""
-    attrs = token_attrs(drop_none(oneshot=oneshot, route=route, selector=selector), variant, 'button')
+    attrs = drop_none(oneshot=oneshot, selector=selector)
     source = as_source(source, default=value)
     return parse(drop_none(type='button', attrs=attrs, source=source, id=id), Button)
+
+
+def link(
+    value: Any = None,
+    *,
+    href: str | None = None,
+    selector: str | None = None,
+    source: Any = None,
+    id: str | None = None,
+) -> Link:
+    """Build a `link` node (the wire type `link`)."""
+    attrs = drop_none(href=href, selector=selector)
+    source = as_source(source, default=value)
+    return parse(drop_none(type='link', attrs=attrs, source=source, id=id), Link)
 
 
 def image(

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "Link", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
 
 
 
@@ -35,10 +35,6 @@ class Align(Enum):
 class ButtonAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     oneshot: bool | None = False
-    route: str | None = Field(
-        None,
-        description='The address this button stands for (`"\\/chat"`). It does not navigate — the enclosing loom\ndoes — it lets the runtime mark the button whose route is the page now showing\n(`aria-current="page"`), so a navigation bar can style its current entry.',
-    )
     selector: str | None = None
 
 
@@ -138,6 +134,15 @@ class InputKind(Enum):
     password = 'password'
     button = 'button'
     submit = 'submit'
+
+
+class LinkAttr(BaseModel):
+    class_: list[str] | None = Field(None, alias='class')
+    href: str = Field(
+        ...,
+        description='The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current="page"`).',
+    )
+    selector: str | None = None
 
 
 class PanelPlace(Enum):
@@ -439,8 +444,19 @@ class Input(BaseModel):
     type: Literal['input'] = 'input'
 
 
+class Link(BaseModel):
+    attrs: LinkAttr | None = None
+    id: str | None = None
+    source: Source | None = None
+    type: Literal['link'] = 'link'
+
+
 class LoomAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
+    flatten: bool | None = Field(
+        None,
+        description="Pull the keys of direct child looms into this loom's own scope (ADR 0072). One level only: a\nchild loom that should flatten its own children says so itself. Keys pulled in must not\ncollide with any other key in the scope.",
+    )
     reset: ResetMode | None = Field(
         None, description='What the fields become after a send. Absent = `keep`.'
     )
@@ -649,7 +665,7 @@ class Tree(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -663,6 +679,7 @@ FieldModel.model_rebuild()
 FrameAttr.model_rebuild()
 Header.model_rebuild()
 ImageAttr.model_rebuild()
+LinkAttr.model_rebuild()
 Payload.model_rebuild()
 PickerAttr.model_rebuild()
 PickerStated1.model_rebuild()
@@ -683,6 +700,7 @@ Addon.model_rebuild()
 Button.model_rebuild()
 Image.model_rebuild()
 Input.model_rebuild()
+Link.model_rebuild()
 LoomAttr.model_rebuild()
 PanelAttr.model_rebuild()
 Path.model_rebuild()

@@ -140,13 +140,6 @@
           "default": false,
           "type": "boolean"
         },
-        "route": {
-          "description": "The address this button stands for (`\"\\/chat\"`). It does not navigate — the enclosing loom\ndoes — it lets the runtime mark the button whose route is the page now showing\n(`aria-current=\"page\"`), so a navigation bar can style its current entry.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "selector": {
           "type": [
             "string",
@@ -619,8 +612,67 @@
       ],
       "type": "string"
     },
+    "Link": {
+      "description": "A link: text that navigates (an `<a href>`), not a submit control. Contrast `button`, which\ncarries no exit of its own and submits the enclosing loom; a link carries its destination and\nneeds no loom. Its label rides `source` like any text node.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "LinkAttr": {
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "href": {
+          "description": "The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current=\"page\"`).",
+          "type": "string"
+        },
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "href"
+      ],
+      "type": "object"
+    },
     "Loom": {
-      "description": "A loom packs a group of fields into one object and sends it (ADR 0032).\nIt owns the exit for its fields (`sink`), when they leave (`attrs.submit`), what they become\nafterwards (`attrs.reset`) and how many times they may (`attrs.sends`) — the field itself owns\nnothing but its value. `id` marks this submission (the instance), not the fields: fields are\nnamed by their own `tag`.",
+      "description": "A loom packs a group of fields into one object and sends it (ADR 0032).\nIt owns the exit for its fields (`sink`), when they leave (`attrs.submit`), what they become\nafterwards (`attrs.reset`) and how many times they may (`attrs.sends`) — the field itself owns\nnothing but its value. `id` marks this submission (the instance), not the fields: fields are\nnamed by their own `tag`. `attrs.flatten` pulls the keys of direct child looms into this\nloom's own scope instead of keeping them nested under the child's `tag` (ADR 0072).",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -688,6 +740,10 @@
             "array",
             "null"
           ]
+        },
+        "flatten": {
+          "description": "Pull the keys of direct child looms into this loom's own scope (ADR 0072). One level only: a\nchild loom that should flatten its own children says so itself. Keys pulled in must not\ncollide with any other key in the scope.",
+          "type": "boolean"
         },
         "reset": {
           "$ref": "#/$defs/ResetMode",
@@ -1918,6 +1974,19 @@
       "properties": {
         "type": {
           "const": "button",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Link",
+      "properties": {
+        "type": {
+          "const": "link",
           "type": "string"
         }
       },

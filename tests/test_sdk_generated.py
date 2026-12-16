@@ -188,8 +188,7 @@ class ProfileTest(unittest.TestCase):
             bubble["class"],
             ["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
         )
-        nav = sdk.dump(sdk.button("x", variant="nav"))["attrs"]
-        self.assertEqual(nav["class"], ["is-borderless", "is-shadowless", "is-ghost"])
+        self.assertEqual(sdk.dump(sdk.link("对话", href="/chat"))["attrs"], {"href": "/chat"})
         chat = sdk.dump(sdk.tiles(variant="chat"))["attrs"]
         self.assertEqual(chat["class"], ["box", "ac-stretch", "gap", "scrolly"])
         with self.assertRaises(ValueError) as caught:
@@ -201,7 +200,7 @@ class ProfileTest(unittest.TestCase):
         self.assertIn("variant", inspect.signature(sdk.text).parameters)
         self.assertNotIn("variant", inspect.signature(sdk.image).parameters)
         # Every declared token belongs to a type the builders expose, and vice versa.
-        self.assertEqual(sorted(PROFILE["tokens"]), ["button", "frame", "text", "tiles"])
+        self.assertEqual(sorted(PROFILE["tokens"]), ["frame", "text", "tiles"])
         for tag, variants in PROFILE["tokens"].items():
             self.assertTrue(PROFILE["types"][tag]["expose"], tag)
             self.assertTrue(variants, tag)

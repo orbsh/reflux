@@ -43,6 +43,7 @@ def field(tag: str, **rest: Any) -> dict:
 # A button reads its label and sends nothing itself: a press submits the enclosing loom, which
 # holds the exit (ADR 0039 §2a).
 BUTTON: dict = {"type": "button", "source": {"default": "提交"}}
+LINK: dict = {"type": "link", "attrs": {"href": "/gate"}, "source": {"default": "链接"}}
 
 
 NODES: dict[str, dict] = {
@@ -142,6 +143,7 @@ NODES: dict[str, dict] = {
     },
     # A button's label is its `source`, its uplink its `sink` (ADR 0032 dropped the `submit` kind).
     "button": BUTTON,
+    "link": LINK,
     # `image` renders an `<img>` only when it has a `default` value **and** some attrs
     # (`&& let Some(x) = accrete.attrs` in the renderer) — without attrs it draws an empty div.
     "image": {"type": "image", "attrs": {"desc": "a dot"}, "source": {"default": "/static/logo.svg"}},

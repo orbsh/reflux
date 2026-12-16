@@ -66,13 +66,13 @@ fn local_slot(slot: &str, path: &str) -> Source {
 /// The button of a one-button loom: its label is a `source`, and a press submits the loom, which
 /// holds the exit (ADR 0039 §2a — a button has no `sink` of its own).
 fn press(label: &str) -> Value {
-    button(Some(label), None, None, None, None, None, None)
+    button(Some(label), None, None, None, None)
 }
 
 /// A one-button loom — the vocabulary's only clickable, and the demo's way between pages.
 fn nav_loom(label: &str, event: &str) -> Value {
     loom(
-        &[press(label)],
+        &[press(label)], None,  // flatten,
         None,  // reset,
         None,  // selector,
         None,  // sends,
@@ -125,7 +125,7 @@ fn row_node(id: &str, value: &str) -> Value {
             None,
         ),
         frame(
-            &[button(Some("删"), None, None, None, None, None, None)],
+            &[button(Some("删"), None, None, None, None)],
             None,
             None,
             None,
@@ -139,7 +139,7 @@ fn row_node(id: &str, value: &str) -> Value {
         ),
     ];
     loom(
-        &children,
+        &children, None,  // flatten,
         None,  // reset,
         None,  // selector,
         None,  // sends,
@@ -179,7 +179,7 @@ fn home() -> Value {
                     None,
                     Some("name"),
                     Some("name-input"),
-                )],
+                )], None,  // flatten,
                 None,  // reset
                 None,  // selector
                 None,  // sends
@@ -205,7 +205,7 @@ fn home() -> Value {
                 Some(TextVariant::Muted),
             ),
             loom(
-                &[press("加一行")],
+                &[press("加一行")], None,  // flatten,
                 None,  // reset,
                 None,  // selector,
                 None,  // sends,
@@ -277,7 +277,7 @@ fn home() -> Value {
                         Some("login-press"),
                         None,
                     ),
-                ],
+                ], None,  // flatten,
                 None,  // reset,
                 None,  // selector,
                 None,  // sends,
@@ -301,7 +301,7 @@ fn home() -> Value {
                 None,
             ),
             loom(
-                &[press("私密")],
+                &[press("私密")], None,  // flatten,
                 None,  // reset,
                 None,  // selector,
                 None,  // sends,
@@ -312,7 +312,7 @@ fn home() -> Value {
                 Some("vault")),
             text(None, None, None, Some(remote_slot(SECRET)), Some("secret"), None),
             loom(
-                &[press("退出")],
+                &[press("退出")], None,  // flatten,
                 None,  // reset,
                 None,  // selector,
                 None,  // sends,
@@ -472,7 +472,7 @@ fn login_surface() -> Value {
                         Some("auth-pass"),
                     ),
                     press("确认登录"),
-                ],
+                ], None,  // flatten,
                 None,  // reset,
                 None,  // selector,
                 None,  // sends,
