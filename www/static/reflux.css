@@ -20,8 +20,8 @@
   min-width: 0;
 }
 
-/* 令牌（profile 的 `tokens`）：生产端只写变体名（`variant="heading-1"`），SDK 低成这里
-   的 class。包在 `@layer reflux` 里：core.css 先声明了
+/* 令牌（profile 的 `tokens`）：预设变体名（`variant="heading-1"`）低成这里的 class；
+   生产端也可以直接用 `classes=` 组合 core.css 的语义特质。包在 `@layer reflux` 里：core.css 先声明了
    `semantic, reset, components, utilities, custom`，新层名在它之后首次出现 → 排在 `custom`
    之后，层内最强；而 unlayered 会盖掉渲染器**所有**层（连它的布局与组件外观一起推翻），
    不可控。 */
@@ -114,11 +114,122 @@
     text-decoration: none;
   }
 
-  /* The settings colour preview: the swatch's shape is a class; only the dynamic
-     `background: var(--<token>)` is left as a bound style. */
+  /* The settings colour preview: the shape and the bound token are both classes now. */
   .rx-swatch {
     border: var(--border-width) var(--border-style) var(--border-color);
     border-radius: 6px;
     min-height: 22px;
+  }
+
+  .rx-swatch-primary { background-color: var(--primary); }
+  .rx-swatch-on-primary { background-color: var(--on-primary); }
+  .rx-swatch-secondary { background-color: var(--secondary); }
+  .rx-swatch-on-secondary { background-color: var(--on-secondary); }
+  .rx-swatch-accent { background-color: var(--accent); }
+  .rx-swatch-on-accent { background-color: var(--on-accent); }
+  .rx-swatch-disabled { background-color: var(--disabled); }
+  .rx-swatch-on-disabled { background-color: var(--on-disabled); }
+  .rx-swatch-warn { background-color: var(--warn); }
+  .rx-swatch-on-warn { background-color: var(--on-warn); }
+  .rx-swatch-error { background-color: var(--error); }
+  .rx-swatch-on-error { background-color: var(--on-error); }
+  .rx-swatch-border-color { background-color: var(--border-color); }
+  .rx-swatch-fg { background-color: var(--fg); }
+  .rx-swatch-bg { background-color: var(--bg); }
+
+  /* The reference app's /demo page: its layout is host CSS, its nodes name these classes. */
+  .rx-demo-shell {
+    width: min(1240px, 100vw);
+    margin: 0 auto;
+  }
+
+  .rx-demo-routes {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .rx-row-cargo {
+    flex: 1 1 auto;
+  }
+
+  .rx-row-remove {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+
+  .rx-dropzone {
+    border: var(--border-width) dashed var(--border-color);
+    border-radius: var(--round);
+    min-height: 72px;
+  }
+
+  .rx-login-press {
+    flex: 0 0 auto;
+    align-self: end;
+  }
+
+  .rx-demo-graph {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .rx-demo-stream {
+    overflow: auto;
+    min-height: 0;
+  }
+
+  .rx-demo-stream-column {
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+    padding-right: 18px;
+  }
+
+  .rx-demo-rail {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 12px;
+    z-index: 5;
+    border-radius: var(--round);
+  }
+
+  .rx-demo-playback {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 50;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: var(--border-width) var(--border-style) var(--border-color);
+    border-radius: var(--round);
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  }
+
+  .rx-demo-page {
+    height: calc(100vh - 97px);
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .rx-demo-fill {
+    width: 100%;
+    height: 100%;
+  }
+
+  .rx-demo-embed-car {
+    width: 100%;
+    height: 460px;
+  }
+
+  .rx-demo-embed-shoe {
+    width: 100%;
+    height: 420px;
+  }
+
+  .rx-demo-embed-code {
+    width: 100%;
+    height: 280px;
   }
 }

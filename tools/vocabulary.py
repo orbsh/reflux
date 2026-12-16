@@ -36,14 +36,8 @@ PROFILE_PATH = ROOT / "profile" / "profile.json"
 TYPES_PATH = ROOT / "reflux" / "sdk" / "types.py"
 
 SHARED_FIELDS = {"type", "attrs", "source", "sink", "children", "item", "id"}
-# `class` is the token lane's alone: a producer reaches a class by name (`variant=`), never by
-# string. `selector` is *not* here — since ADR 0031 §4 it is the name of an `entry`'s field, so it
-# is data a producer must be able to write.
-HIDDEN_ATTRS = {"class"}
-# The two directions, in flow order: in, then out (ADR 0031 §2). The read is spelled `source` on
-# most nodes and `data` on an `addon` (ADR 0059: the module's download direction is `data`, because
-# the module, not the renderer, reads it) — so a read is a SET of names, not one, and the profile
-# picks the one the schema actually carries.
+# What stays hidden is decided by the profile (`style`): traits are classes, and `class` is a
+# builder keyword like any other. `selector` is data a producer must be able to write (ADR 0031 §4).
 CHANNELS = ("source", "shown", "data", "sink")
 READ_CHANNELS = ("source", "shown", "data")
 
@@ -348,7 +342,7 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
     arms = arm_list(schema)
     defs = schema["$defs"]
     entries = profile["types"]
-    hidden = set(profile.get("hidden_attrs", [])) | HIDDEN_ATTRS
+    hidden = set(profile.get("hidden_attrs", []))
     renames = profile.get("kwarg_renames", {})
     tokens = profile.get("tokens") or {}
     classes = read_orders(types_src)
@@ -401,6 +395,10 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
                     continue
                 kw = renames.get(name, name)
                 ann, kind = keyword_type(sub, defs)
+                if name == "class":
+                    # A list of class names, or one whitespace-separated class string; `as_classes`
+                    # normalises both. The Rust side reads the same list (key kind `strlist`).
+                    ann, kind = "list[str] | str | None", "strlist"
                 model.attrs.append(Param(kw, ann, literal(sub), kind, "attrs", name))
             if not fields and attr_def.get("additionalProperties"):
                 # A FREE-FORM BAG (`AddonAttrs`, ADR 0059): the node applies whatever it is given and

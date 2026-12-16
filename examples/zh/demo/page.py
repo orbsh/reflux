@@ -195,37 +195,11 @@ def state(ctx: Context) -> Run:
 
 # ---- 页面 ---------------------------------------------------------------
 
-# 浮动控件的盒子。`style` 由 frame 自己内联写出，所以位置由页面说；
-# `border: var(--border-width) var(--border-style) var(--border-color)` 是简写词元，不能摊开拼。
-FLOAT = {
-    "position": "fixed",
-    "right": "24px",
-    "bottom": "24px",
-    "z-index": "50",
-    "padding": "10px 14px",
-    "background": "var(--bg)",
-    "border": "var(--border-width) var(--border-style) var(--border-color)",
-    "border-radius": "var(--round)",
-    "box-shadow": "0 0.5rem 1.5rem rgba(0, 0, 0, 0.18)",
-}
-
+# 浮动控件的盒子是 reflux.css 里的宿主类 `rx-demo-playback`，页面只写类名。
 # 这一页正好一个窗口高，而且用窗口自己的单位这么说。`height: 100%` 在这里
 # 没有可解析的对象：页面被挂进一个由内容定尺寸的节点（`#page-root`，
-# `flex: 1 0 auto`），所以它的百分比就是页面自己的百分比。83 px 是这一页外面
+# `flex: 1 0 auto`），所以它的百分比就是页面自己的百分比。97 px 是这一页外面
 # 那个外壳的实测值 —— 两个 16 px 内边距、12 px 间隙、39 px 的导航行。
-WINDOW = "calc(100vh - 97px)"
-
-# 落区：消息列右边缘里的一条带，压在页面上而不在页面里 ——
-# 拖拽不能移动指针下面的东西。
-RAIL = {
-    "position": "absolute",
-    "top": "0",
-    "right": "0",
-    "bottom": "0",
-    "width": "12px",
-    "z-index": "5",
-    "border-radius": "var(--round)",
-}
 
 
 def control(label: str) -> Accrete:
@@ -261,12 +235,12 @@ def page(ctx: Context, match: Match) -> None:
                     data=s / "graph",
                     updates=s / "graph_updates",
                     url=GRAPH_URL,
-                    attrs={"style": "width: 100%; height: 100%"},
+                    attrs={"class": "rx-demo-fill"},
                     options={"fit_padding_px": 56},
                     id="graph",
                 ),
                 grid={"grid-template-rows": "1fr"},
-                style={"min-height": "0", "min-width": "0"},
+                classes=["rx-demo-graph"],
                 id="demo-graph",
             ),
             h.frame(  # 右列：落下的东西、消息流、应用的答复
@@ -277,24 +251,24 @@ def page(ctx: Context, match: Match) -> None:
                 h.frame(
                     h.tiles(source=s / "stream", id="stream"),
                     grid={"grid-template-rows": "1fr"},
-                    style={"overflow": "auto", "min-height": "0"},
+                    classes=["rx-demo-stream"],
                     id="stream-box",
                 ),
                 h.text(source=s / "echo", variant="muted", id="echo"),
-                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", style=RAIL, id="rail"),
+                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", classes=["rx-demo-rail"], id="rail"),
                 grid={"grid-template-rows": "auto 1fr auto"},
-                style={"min-height": "0", "min-width": "0", "position": "relative", "padding-right": "18px"},
+                classes=["rx-demo-stream-column"],
                 id="demo-stream-column",
             ),
             h.frame(  # 控制区：固定在窗口上，只画一次
                 h.frame(source=s / "control", id="demo-control"),
                 h.text(source=s / "beat", variant="muted", id="demo-beat"),
                 grid={"grid-template-columns": "auto auto", "gap": "10px", "align-items": "center"},
-                style=FLOAT,
+                classes=["rx-demo-playback"],
                 id="demo-playback",
             ),
             grid={"grid-template-columns": "minmax(0, 1fr) minmax(360px, 620px)", "gap": "12px"},
-            style={"height": WINDOW, "min-height": "0", "box-sizing": "border-box"},
+            classes=["rx-demo-page"],
             id="demo-page",
         )
     )
@@ -349,11 +323,11 @@ def row(s: Slots) -> Accrete:
         h.text(source=s / "summary", format="md", id="say-summary"),
         h.frame(source=s / "review_form", id="review-here"),
         h.text(source=s / "say_car", format="md", id="say-car"),
-        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"style": "width: 100%; height: 460px"}, id="car"),
+        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}, id="car"),
         h.text(source=s / "say_shoe", format="md", id="say-shoe"),
-        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"style": "width: 100%; height: 420px"}, id="shoe"),
+        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}, id="shoe"),
         h.text(source=s / "say_patch", format="md", id="say-patch"),
-        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"style": "width: 100%; height: 280px"}, id="editor"),
+        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}, id="editor"),
         h.text(source=s / "say_graph", format="md", id="say-graph"),
         grid={"gap": "10px"},
         id=ROW_ID,

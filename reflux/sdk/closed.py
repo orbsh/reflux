@@ -13,9 +13,10 @@ Why a shared module rather than two walks: a node's closure is a fact about the 
 second copy of it is exactly the drift this stack keeps paying for. The two callers differ only in
 what they do with the reason.
 
-The profile's `hidden_attrs` (`class`) are subtracted here on purpose: they exist in accrete but
-not in a producer's reach, so the builders never emit them and a hand-written frame that does is
-refused. `selector` is *not* hidden: an `entry` names each of its fields with its child's
+The profile's `hidden_attrs` (`style`) are subtracted here on purpose: inline style is host-owned
+and a producer reaches appearance through the semantic classes. `class` is an ordinary attribute
+whose names are the CSS vocabulary; the boundary checks only its shape (a list of class names).
+`selector` is *not* hidden: an `entry` names each of its fields with its child's
 `attrs.selector` (ADR 0031 §4), so it is data a frame must be able to carry. The profile's `expose`
 is *not* consulted — that is the builder surface, not the wire's closure (a `stamp` node is legal
 on the wire and has no builder).
@@ -26,10 +27,10 @@ from __future__ import annotations
 from functools import cache, lru_cache
 from typing import Any, get_args
 
-from .profile import hidden_attrs, tokens
+from .profile import hidden_attrs
 from .types import Accrete, Sink, Source
 
-__all__ = ["arms", "attrs_keys", "node_keys", "problem", "token_values", "value_fields"]
+__all__ = ["arms", "attrs_keys", "node_keys", "problem", "value_fields"]
 
 
 def _names(keys: Any) -> str:
@@ -83,11 +84,9 @@ def node_keys() -> dict[str, frozenset[str]]:
 def attrs_keys() -> dict[str, frozenset[str] | None]:
     """Per node type: the attributes it may carry, minus the profile's hidden ones.
 
-    `None` is a free-form bag — nothing to close (see `_open_bag`).
-
-    `class` is the one exception, and only where the profile declares variants for the type: there
-    it is the token lane's carrier (`variant=` → one of these strings), so the key is allowed and
-    `problem` then checks every member against `token_values`.
+    `None` is a free-form bag — no named keys to close (see `_open_bag`). `class` is an ordinary
+    key wherever the schema declares it; its names are the stylesheet's vocabulary, not a closed
+    list here.
     """
     hidden = hidden_attrs()
     out: dict[str, frozenset[str] | None] = {}
@@ -98,25 +97,8 @@ def attrs_keys() -> dict[str, frozenset[str] | None]:
             out[tag] = None
             continue
         keys = _wire_keys(model) if model is not None else frozenset()
-        allowed = keys - hidden
-        if token_values(tag):
-            allowed |= keys & {"class"}
-        out[tag] = frozenset(allowed)
+        out[tag] = frozenset(keys - hidden)
     return out
-
-
-@cache
-def token_values(tag: str) -> frozenset[str]:
-    """The class names the profile declares for `tag` — the closed set behind `variant=`.
-
-    A variant's value may be a bundle of several classes separated by spaces; each name is one
-    class on the wire, so the closed set is their union.
-    """
-    return frozenset(
-        name
-        for value in (tokens().get(tag) or {}).values()
-        for name in value.split()
-    )
 
 
 @lru_cache(maxsize=1)
@@ -166,6 +148,8 @@ def problem(node: Any, where: str = "node") -> str | None:
     if attrs is not None:
         if not isinstance(attrs, dict):
             return f"{where}: attrs is {type(attrs).__name__}, not an object"
+        if "style" in attrs:
+            return f"{where}: style is host-owned; use classes"
         # `None` is a free-form bag: its members are the module's business, not the vocab's.
         keyed = attrs_keys()[tag]
         if keyed is not None:
@@ -175,10 +159,7 @@ def problem(node: Any, where: str = "node") -> str | None:
             classy = attrs.get("class")
             if classy is not None:
                 if not isinstance(classy, list) or not all(isinstance(c, str) for c in classy):
-                    return f"{where}: class must be a list of token names"
-                stray = [c for c in classy if c not in token_values(tag)]
-                if stray:
-                    return f"{where}: {_names(stray)} is not a token of {tag!r}"
+                    return f"{where}: class must be a list of class names"
 
     # A value's shape follows its direction (ADR 0039): a read is a `Source`, a write a `Sink`, and
     # a key from the other direction is a frame the server would refuse.

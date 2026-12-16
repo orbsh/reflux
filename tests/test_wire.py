@@ -170,8 +170,9 @@ class TestTheBuildersBoundary(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             wire.create({"type": "text", "name": "typo"})
         self.assertIn("'name' is not a field of 'text'", str(caught.exception))
-        with self.assertRaises(ValueError):
-            wire.set("echo", {"type": "text", "attrs": {"class": ["leak"]}})
+        with self.assertRaises(ValueError) as caught:
+            wire.set("echo", {"type": "text", "attrs": {"style": {"padding": "2px"}}})
+        self.assertIn("style is host-owned; use classes", str(caught.exception))
 
     def test_the_wire_names_are_the_models_aliases(self) -> None:
         # accrete says `class`; the model's field is `class_`. `dump` is the wire's dict, so the

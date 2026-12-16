@@ -42,7 +42,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 - **I1——线上是数据，不是代码。** 没有 eval、没有生产者下发的 JS、没有 HTML 字符串。给界面挂行为的只有渲染器自己的组件实现。
 - **I2——更新是操作，不是快照。** 一帧携带针对客户端当前状态的操作增量（结构或数据）；除（重）连接那次，不重发整棵界面。
-- **I3——词表封闭。** 组件集、每类型的属性集、事件集、操作集都收在 accrete 的类型里（闭枚举、穷举匹配），渲染器对全部类型有实现；reflux 侧是它上面的一份 profile——选哪些类型进应用面、默认值是什么、变体的闭集合落成哪些 class 令牌。扩展词表等于改那一处类型、重导一次 schema，没有运行时注册，也没有第二份手写词表。新的产品能力是既有词表上的新数据。**代价写明**：变体这类闭集合在 accrete 的属性空间里没有字段可放，只能收在 profile 的数据里、落成 class；这一层的封闭靠 profile 的数据、生成器的门与服务端入站校验，不再靠编译期类型。
+- **I3——词表封闭。** 组件集、每类型的属性集、事件集、操作集都收在 accrete 的类型里（闭枚举、穷举匹配），渲染器对全部类型有实现；reflux 侧是它上面的一份 profile——选哪些类型进应用面、默认值是什么、哪些语义类打包成可选预设。外观走 fluxen 的语义 class 特质：生产端直接用 `classes=` 组合，`profile.tokens` 的 `variant=` 只是可选预设；`style` 则归宿主，生产端见不到。扩展词表等于改那一处类型、重导一次 schema，没有运行时注册，也没有第二份手写词表。新的产品能力是既有词表上的新数据。**代价写明**：accrete 的属性空间里没有变体字段，外观只能落在 `attrs.class` 上；这一层靠生成器的门、服务端入站校验和 CSS 词表本身守，不再靠编译期类型或一份闭合的令牌白名单。
 - **I4——工作态住在前端；服务端只在事件边界拿到事件携带的那份。** 输入缓冲、展开、选中、表单暂存、焦点、滚动都是渲染器的。服务端要某份状态，就只能靠组件随事件把它送上来（**送什么由组件定**——输入送它的值、表单送它收集到的字段；我们旧形态里那份 `payload` 声明随裁决退场，见「操作」）——不允许出现「服务端悄悄持有一份界面工作态」这种影子状态。
 - **I5——词表的单一来源是 accrete 的类型。** SDK 的类型层（类型、枚举、变体、必填与默认）由它导出的 schema 生成，构造器面在生成物上加一层薄的命名与手感；不手写第二份词表。N 个 SDK 手写 N 份词表，必然漂移。
 - **I6——一个 socket 只有一套帧定义。** 就是 fluxen 那套：下行是 `Content` 的数组（一帧就是动作列表），上行是 `Outflow`。信封（`ev` / `sender` / `created`）**不是线上的词**——2026-10-29 fluxen 把 `Message` 移出核心、`stage` 接管（ADR 0021 决策 6），渲染器只解数组；reflux 这一侧只有一个动词（画），本来也不需要信封。`reflux:hello`／`reflux:nav` 走上行的 `Outflow`，要的东西由下行的一次动作列表回答（见「协议」）。
@@ -121,7 +121,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 `h.loom(h.button("登录"), sink=Sink(dest="login"), submit=["button"], id="form")` 打出来的就是它。
 
-- **`attrs` 是每类型的白名单**（accrete 那份的形状），取值是枚举或受限值域；reflux 的 profile 在它上面选与设默认。生产端见不到自由 class 字符串——变体的闭集合由 profile 落成 class 令牌；accrete 的线上是允许 class 的，收窄落在 profile 与 SDK 上（见「组件词表」）。
+- **`attrs` 是每类型的白名单**（accrete 那份的形状），取值是枚举或受限值域；reflux 的 profile 在它上面选与设默认。生产端可以写 `classes=`（低成 wire 的 `attrs.class` 列表；字符串按空白拆、列表原样），不能写 `style=`：内联样式归宿主，见「组件词表」。accrete 的线上两者都允许，收窄落在 profile 与 SDK 上。
 - **`source` 与 `sink` 是组件与事件流之间的两个方向**：线上是两个形状——`source` 是值进来的地方（`Source{slot, default, scope, path}`，`slot` 指向一个数据槽，`path` 从槽内节点里取子值），`sink` 是值出去的地方（`Sink{dest, scope, path}`，`dest` 是上行的落点）；`scope` 说这份值在哪一边作主（`remote` 在会话那一侧、`local` 在页面的 `vals` 表、`both` 本地赋值再镜像上去，缺省 `remote`）；没有 `slot` 的 `source` 是字面量，`default` 就是值。字段自己的类型不在这两个形状上：它在字段的 `kind` 里（`InputKind`，`picker` 另有 `PickerKind`）。I4 的落点就在这一行：**要什么状态，组件随事件自己带上来**——`payload` 那张「这次上行带哪几件本地态」的声明表随旧规格退场，送什么由组件的实现定。
   - `source` 怎么用由组件语义定：叶把它当自己的值画出来（`text` 的文字、`image` 的 src……），输入从 js-kind 的默认值起手（槽值它不读，见「组件词表」），容器把槽值当子节点挂（一轮数组＝列表槽，单个节点＝片段）。槽还没写过时，列表容器在首次渲染把 `children` 铸成行、值容器在渲染期读默认值，所以「先出结构、再补数据」和「一帧里都发」都成立。
   - **上行由 `loom` 的 `attrs.submit` 点名**：`button`／`enter`／`change` 三种时机，一次带上它打包的全部字段——字段自己没有出口（ADR 0039 §2）。`picker` 的一次选项点击就是一次 `change`；`addon` 模块从 `host.send` 发（图模块的 `node-click` 也走这条路）。生产端能声明的部分在字段上：`input.emit`（`{debounce: ms}`／`{throttle: ms}`，缺省 250ms 静默）说的是**一次击键多快被 loom 听见**，因此 `submit: [change]` 一秒钟能发几帧由它定；缺省值让"打字即发"变成"停顿即发"，`{debounce: 0}` 是回到每键一帧的写法。Enter 与按钮不等窗口：一次发送先取消挂起的窗口，再打包屏幕上的值。
@@ -238,9 +238,9 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 
 - **选**：哪些类型进应用面。
 - **默认**：哪个属性值是默认。
-- **收**：生产端见不到自由 class——变体收成闭集合，由 profile 低成 class 令牌（accrete 的线上允许 class，令牌就是 `attrs.class` 里的那些字符串）。
+- **藏**：`style` 归宿主——生产端不能写内联样式；外观用 `classes=` 直接组合语义特质，`tokens` 只是可选的命名预设。
 
-**令牌这一层落地的形状（2026-10-20）**：`profile.json` 的 `tokens` 是 `类型 → {变体名 → class}`（`text` 的 `heading-1/2/3`、`code`、`muted`、`danger`，`frame` 的 `card`、`message-user`、`message-assistant`，与 `tiles` 的 `chat`、`stack`）。一个变体名可以打包多个类（空格分隔）：`_parse.token_attrs` 把它拆成 wire 的 `attrs.class` 数组，`closed.py` 的闭集也按这些单独类名认，所以发送方气泡的形状（`nogrow as-end primary box is-border round is-shadow`）与消息流容器（`box ac-stretch gap scrolly`）走的是同一条 lane，生产端仍然只写一个变体名。生成器给这些类型加一个 `variant=` 关键字（值必须是那张表里的名字，错字当场报出整张表）；`reflux/sdk/closed.py` 因此把 `class` 从「一律隐藏」改成「只在这些类型上、且每个元素都必须在该类型的令牌里」——`selector` 不是隐藏项：它是 `entry` 的字段名（`tiles` 的表头与字段也按它寻址），藏起来网格就画不出来。样式在 `www/static/reflux.css` 的 `@layer reflux` 里（`core.css` 先声明了 `semantic, reset, components, utilities, custom` 五个层，新层名排在 `custom` 之后 → 层内最强；unlayered 会盖掉渲染器**所有**层，不可控）。角色边框和图片宽高比现在由渲染器负责（`.is-border` 直接拼宽／线型／颜色，全局 `img` 有 `object-fit: contain`），这张表只保留 reflux 自己的文字令牌。令牌族按需长：加一个名字＝改 profile、重出 SDK、写一条 CSS，三处各一行。
+**class 与预设的形状**：`classes=` 是每个有 `class` 字段的类型构造器的关键字（Python 保留字，落线时键仍是 `attrs.class`；字符串按空白拆成类名，列表原样收，空值不写）；`profile.json` 的 `tokens` 是可选预设 `类型 → {预设名 → class}`（`text` 的 `heading-1/2/3`、`code`、`muted`、`danger`，`frame` 的 `card`、`message-user`、`message-assistant`，与 `tiles` 的 `chat`、`stack`）。`variant=` 只做预设查找：名字错当场报出整张表；`_parse.token_attrs` 把预设的类放前面、显式 `classes=` 的类接在后面，一起落到 wire 的 `attrs.class` 数组。`closed.py` 只检查 `class` 是字符串列表，名字不查表——语义 class 的组合属于 CSS 特质层，未知名字在样式表里是惰性的。`style` 在 `hidden_attrs` 里：SDK 不生成 `style=` 参数，`closed.problem` 对任何 `attrs.style`（包括 `addon` 的自由 attr 袋）直接拒绝 `style is host-owned; use classes`——设置页色片也改用 `rx-swatch-*` 类，不再写内联背景。样式在 `www/static/reflux.css` 的 `@layer reflux` 里（`core.css` 先声明了 `semantic, reset, components, utilities, custom` 五个层，新层名排在 `custom` 之后 → 层内最强；unlayered 会盖掉渲染器**所有**层，不可控）。角色边框和图片宽高比由渲染器负责（`.is-border` 直接拼宽／线型／颜色，全局 `img` 有 `object-fit: contain`），profile 的表只保留 reflux 自己的文字与宿主类。
 
 属性侧的几处落空是**量出来的**，不是口味（见本节末尾的清单）；其中一条最容易被当成故障：`input` 只从 `source` 的 `default` 起手（不订阅槽，输入缓冲之后自己持有），所以 profile 不给它裸值形式的 `source`；字段名走 `tag`，只有 `input`／`picker`（与嵌套的 `loom`）读它——别的类型上写 `tag` 是死键。
 **`scope: local` 与它的 `path`**：`scope` 是读、写两个形状（`Source`／`Sink`）都有的字段（ADR 0031 §1），`local` 读的是**客户端槽**（`vals` 表），而那个槽里装的是页内 emit 写下的 Outflow 形状包装，要显示载荷本身就得再往里一层——`path` 因此也是 `Source` 的随行键（`slot` 与 `path` 本来就在同一个形状里）。写法是 `text(source=Source(slot="chan", scope="local", path="/data"))`；`scope` 在任一通道上都用这个词，没有第二个关键字。`gate_t2` 的 `vals` 表那条检查因此从手写 dict 换成了这个构造器——它证明的从「渲染器接受这个形状」变成「SDK 能造出这个形状、渲染器也接受」。
@@ -265,14 +265,14 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 
 同名那 8 项里还有两处不能按名字对：`button` 只在它最近的、`submit` 点名了 `button` 的 `loom` 里画出来（它就是那个组的确认键，自己不带 `sink`、**没有出口**，ADR 0039 §2a）；`input` 的类型来自 `kind`（`InputKind`），不在属性上。
 
-accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是内联样式面，`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。现在不暴露的只剩 `stamp`（`tmpl` 的替换节点；它只在展开期有意义，展开后渲染器画一个空槽）。
+accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是 fluxen 的内联样式面，但 reflux profile 对生产端隐藏它；`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。现在不暴露的只剩 `stamp`（`tmpl` 的替换节点；它只在展开期有意义，展开后渲染器画一个空槽）。
 
 每个类型声明四件事，前两件在类型里，后两件在 profile 里：
 
 - **本地态**：它内部维护什么（输入缓冲、是否展开、当前选中、滚动位置）——渲染器的。
 - **绑定**：读哪个槽（`source`）、写到哪个落点（`sink`）、上行时带哪些本地态（`loom` 按 `tag` 打的包）——形状来自 accrete 的 `Source` / `Sink`（ADR 0039 把一条 `Bind` 拆成两个）。
 - **上行时机**：在哪类事件上上行——渲染器与 profile 一起定。
-- **属性**：类型自己的白名单（闭枚举、受限值域）；变体的闭集合收在 profile 里、落成 class 令牌。
+- **属性**：类型自己的白名单（闭枚举、受限值域）；外观走 `classes` 的 CSS 语义特质，`tokens` 只是可选预设，`style` 对生产端隐藏。
 
 属性侧有几处是这次裁决认下的落空（逐项核过 accrete 的属性空间）：`disabled`（input／picker／button／loom）在那边没有字段，只有 class；`input` 的 `kind` 里 email／search 没有对应（`InputKind` 只有 bool／number／text／password／button／submit）；多行字段的高度、`loom` 的提交按钮文案、`tiles` 的 density／empty_text／follow 同样没有字段；`image.fit`、`text.wrap`、`text`／`button`／`badge` 的 size／tone／variant 都走 class 令牌。这些不构成加词表的理由——要么是外观（令牌），要么是渲染器的行为细节；真装不下的在落 profile 时逐条列出来。**还有一处落空不是属性而是机制**：我们的 `payload`（组件声明这次上行要带哪几件本地态）在那边没有位置——送什么由组件自己定（输入送它的值、`loom` 送它打的包），所以构造器不提供这个参数。
 
@@ -285,7 +285,7 @@ accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`fr
 
 **词表的厚度就是交互逻辑的表达力。** 这个模型的复杂度不在服务端，在这里：应用里凡是「依赖状态的界面行为」，只有两个去处——落进某个组件的声明式语义（本地态 + 事件 + 变体），或者走一次事件上行交给生产者。所以加组件时的判据是「有哪类交互逻辑现在无处表达」，不是「界面还缺哪种元素」。
 
-*为什么不给生产端自由 class／工具类字符串*：那等于把样式决策交回生产者，外形开始漂移，生成的界面不再可穷举，还得在客户端挂一个运行时 CSS 合成器。样式归类型与 profile，生产者只选类型与变体——换来的是确定性，代价是生产者的样式自由。accrete 的线上是允许 class 的，所以这条纪律落在 profile 与 SDK 上、不落在类型里：生产者见到的是一份闭集合，落到线上才是令牌。（逃生门留作开放问题，要有实测需求才开。）
+*为什么 class 开放、style 关闭*：fluxen 的 class 是静态样式表里的语义特质（`.is-hover-line`、`.edge-bottom`、`.primary` 这类正交组合），组合 class 只是在有限规则里挑选，未知名字是惰性的，不需要运行时 CSS 合成器；把 class 收进 profile 的令牌闭集只多出第二份会滞后的词表——link hover 的特质就因为 `link` 没有 token 表而无法在 reflux 使用，且单一 `variant` 表达不了任意边与角色色。真正越过层序、令牌和主题的是 `style`：它能写任意 CSS 声明，才是线协议里的 unsafe 块；之前把 class 锁住却放开 `style` 正好反了。现在生产端直接用 `classes=` 组合特质，`variant=` 保留为可选预设；`style` 从生产端撤掉，宿主 CSS 承担外观，设置页这类运行期值也用命名类而不是内联样式。
 
 ## 生产者（各语言 SDK）
 
@@ -615,9 +615,9 @@ def on_disconnect(device, frame):
 - **每回合发整棵树，让浏览器 diff**：带宽 O(树)，且 diff 落在最慢的一侧。
 - **把页面切换也拆成逐槽更新（或给结构加树 diff）**：页面函数是结构的唯一来源；逐槽化要求每个动态区域都显式声明并在每个 handler 维护（漏写一处就脱节），树 diff 则是被否掉的服务端重渲染路线（O(树) × 设备数，另有影子状态）。结构变化低频且小（翻页约 2.7 KB），高频的是槽里的值——两条粒度分开，见「外框与 `routes` 槽」。细粒度粒度是槽，不是节点字段；要槽内局部变化才显式 `patch`。
 - **壳里放虚拟 DOM**：按构造冗余——操作已经是增量。
-- **细粒度原语（div/span 上行）+ 自由 class 字符串**：把元素映射、样式、可访问性、本地行为全推给生产者，壳退化成 HTML 解释器，词表也不再可穷举。粗组件正是为免掉这一层存在的。
+- **细粒度原语（div/span 上行）**：把元素映射、可访问性、本地行为全推给生产者，壳退化成 HTML 解释器，词表也不再可穷举。粗组件正是为免掉这一层存在的；语义 class 的组合是接受的特质层，但不替代组件语义。
 - **运行时组件注册表**（自注册的 widget）：线上永远不是封闭 schema、SDK 无法对着它校验，「壳永不动」也就变得不可证伪。
-- **运行时 CSS 合成（工具类引擎）**：样式决策回到生产者手上、外形漂移、多一个运行时合成器；换成组件自带的变体枚举。
+- **运行时 CSS 合成（工具类引擎）**：样式决策回到生产者手上、外形漂移、多一个运行时合成器；换成 `core.css` 的语义特质类与 profile 的可选预设，不需要合成器。
 - **SDK 手写自己的组件表**：N 个语言 N 份词表，必然漂移（I5）；SDK 由规格生成。
 - **写视图的语法走 `with` 块（栈式 builder）**：它让「当前的父容器」变成隐式状态——一个影子父节点，而且一个「往当前容器追加」的辅助函数就无法返回自己那棵子树了。子节点走位置参数是显式的，组合（`ui.stack(*parts)`）也就不需要任何约定。
 - **给界面写一套文本记法**：多一套要和规格同步的语法，而规格已经是机器可读的那一份；宿主语言本身就是记法（循环、条件、函数都在手边）。
@@ -641,7 +641,7 @@ def on_disconnect(device, frame):
 留成带明确触发条件的问题，不是无限期的待办：
 
 - 第二个语言的 SDK 先做哪个？触发：Python SDK 跑通后，选一个宿主语言里已有真实需求的——它是「规格是产品」这条的验收。
-- 组件的属性白名单里要不要开一个受控的样式逃生门？触发：容器级微调的需求在多个应用里反复出现，且变体枚举装不下。
+- 组件的属性白名单里要不要开一个受控的样式逃生门？**已关闭（2026-12-16）**：class 直接开放（`classes=`），`style` 从生产端撤掉；见 ADR 0010。
 - 重定向要不要进协议？别名叠一个装饰器就够；重定向要壳改地址栏（那是壳的职责），需要一个像 `create` 那样小的机制。触发：真的出现必须换地址的场景（登录跳转、路径迁移）。
 - 路由要不要中间件与数据 loader？触发：同一段鉴权或取数逻辑在三个以上视图里重复出现。
 - 组件本地态要不要跨路由存活？触发：真实应用里出现「切走再回来表单没了」的抱怨，而组件只在事件边界把它那一份带上来。
@@ -702,4 +702,4 @@ def on_disconnect(device, frame):
 
 ## 词汇
 
-规格层的词：`component`（粗组件）、`attrs`（每组件白名单）、`source`／`sink`（accrete 的两条通道，各有自己的地址：`Source{slot, default, scope, path}` 读、`Sink{dest, scope, path}` 写，ADR 0039；`scope` 是闭集 `remote`／`local`／`both`，见「组件形状」）、`tag`（loom 里一个字段的名字）、`slot`（单项槽、列表槽，即 `data` 表与 `list` 表里的名字）、`action`（accrete 的八个操作：`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `empty`；我们的四个是退场形态的词）、`path`、`id`、`route`（一条声明：路径 pattern、处理器、layout、元数据）、`match`（一次匹配：具体路径、参数、它来自哪条 route）、`page`（一条路径上的结构：路由解析出来的，或应用自己给的）、保留前缀 `reflux:`（`reflux:hello`／`reflux:nav`，以及两个保留 id `reflux:path`／`reflux:title`——runtime 从树里读那两个标记）、`SDK`、`schema`（accrete 的类型导出的那一份，词表的对外形态）。产物侧的词：`渲染器`（fluxen 的渲染运行时，那个包）、`客户端 runtime`（框架自己那一小段：握手、URL 与标题的镜像）、`profile`（reflux 在 accrete 词表上的选择、默认与令牌）、`variant`／`令牌`（profile 声明的变体名与它落成的 `attrs.class`；生产端只写名字）、`入站校验`（服务端那一道：`reflux/ingest.py`，出帧与入站两个门；闭集的词汇在 `reflux/sdk/closed.py`，从生成的模型读）、`ctx`（一次投递的上下文：`app`、`device`、那一帧（或那次 `match`）——处理器拿到的是它；`ctx.emit` 说话、`ctx.slot` 拿槽、`ctx.turn()` 把几次写合成一帧、`ctx.page(*content)` 画页面（手动路径；`@app.page` 那条路是返回）、`ctx.devices()` 看这场、`ctx.go`／`ctx.draw()` 动页面）、`Slot`／`Slots`（一条具名数据槽的对象：名字＋`set`／`append`／`patch`／`remove` 四个动词；`ctx.slot` 是这一档槽的表）、`device`（一台设备＝一条连接；持地址、`data` 与推送目标，不是用户——`ctx.device` 拿到它）、`data`（`device.data`，业务挂在连接上的东西，框架不读）、`emit`（`device.emit(*ops)` 把 accrete 的操作作为一帧送出；`draw` 是造帧的那个函数，不送）、`uplink`／上行 `dest`（控件往上送的那一帧的落点，处理器的注册键）、`handler`（处理器）、`frame`（上行帧 `{dest, id?, data}`）、`channel`（一条 WS 连接）、`挂载表`／`mounts`（`App.mounts`：路径 → 路由，socket 也是其中一条，`CHANNEL` 那一项）、`Request`／`Response`（挂载的路由拿到与答回的只读形状）、`app`（页面钩子＋挂载表＋上行落点注册表）、`wire`（出帧层：accrete 的八个操作，一帧就是这些操作的数组）、`SDK` 的构造器（`reflux/sdk/builders.py`）、`外框`／`shell`（`App(shell=…)` 给的那一层：标题、导航、和那个 `routes` 读槽；没给时是框架的默认外框——撑满视口的 `routes`，所以页面一律写进槽）、`routes` 槽（`protocol.ROUTES_SLOT`，页面的家；读取器由外框声明——应用写的，或默认外框那一个）、`宿主事件`（`connect`／`location`／`disconnect`——注册与别的名字一样，但没有线上地址，客户端发不进来）。`spec`、`fire`／`payload`、`ui`／`ops`、以及 `Message`（`ev`／`sender`／`created`——它现在是**宿主**的信封，不在线上）是退场形态的词——只在历史节与 Why Not 里出现。别处不再另造同义词。
+规格层的词：`component`（粗组件）、`attrs`（每组件白名单）、`source`／`sink`（accrete 的两条通道，各有自己的地址：`Source{slot, default, scope, path}` 读、`Sink{dest, scope, path}` 写，ADR 0039；`scope` 是闭集 `remote`／`local`／`both`，见「组件形状」）、`tag`（loom 里一个字段的名字）、`slot`（单项槽、列表槽，即 `data` 表与 `list` 表里的名字）、`action`（accrete 的八个操作：`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `empty`；我们的四个是退场形态的词）、`path`、`id`、`route`（一条声明：路径 pattern、处理器、layout、元数据）、`match`（一次匹配：具体路径、参数、它来自哪条 route）、`page`（一条路径上的结构：路由解析出来的，或应用自己给的）、保留前缀 `reflux:`（`reflux:hello`／`reflux:nav`，以及两个保留 id `reflux:path`／`reflux:title`——runtime 从树里读那两个标记）、`SDK`、`schema`（accrete 的类型导出的那一份，词表的对外形态）。产物侧的词：`渲染器`（fluxen 的渲染运行时，那个包）、`客户端 runtime`（框架自己那一小段：握手、URL 与标题的镜像）、`profile`（reflux 在 accrete 词表上的选择、默认与可选预设）、`classes`／`class`（生产端的语义特质列表，低成 `attrs.class`；`variant`／`令牌` 是 profile 里的可选预设名与它打包的 class）、`style`（归宿主的内联样式，生产端隐藏）、`入站校验`（服务端那一道：`reflux/ingest.py`，出帧与入站两个门；闭集的词汇在 `reflux/sdk/closed.py`，从生成的模型读）、`ctx`（一次投递的上下文：`app`、`device`、那一帧（或那次 `match`）——处理器拿到的是它；`ctx.emit` 说话、`ctx.slot` 拿槽、`ctx.turn()` 把几次写合成一帧、`ctx.page(*content)` 画页面（手动路径；`@app.page` 那条路是返回）、`ctx.devices()` 看这场、`ctx.go`／`ctx.draw()` 动页面）、`Slot`／`Slots`（一条具名数据槽的对象：名字＋`set`／`append`／`patch`／`remove` 四个动词；`ctx.slot` 是这一档槽的表）、`device`（一台设备＝一条连接；持地址、`data` 与推送目标，不是用户——`ctx.device` 拿到它）、`data`（`device.data`，业务挂在连接上的东西，框架不读）、`emit`（`device.emit(*ops)` 把 accrete 的操作作为一帧送出；`draw` 是造帧的那个函数，不送）、`uplink`／上行 `dest`（控件往上送的那一帧的落点，处理器的注册键）、`handler`（处理器）、`frame`（上行帧 `{dest, id?, data}`）、`channel`（一条 WS 连接）、`挂载表`／`mounts`（`App.mounts`：路径 → 路由，socket 也是其中一条，`CHANNEL` 那一项）、`Request`／`Response`（挂载的路由拿到与答回的只读形状）、`app`（页面钩子＋挂载表＋上行落点注册表）、`wire`（出帧层：accrete 的八个操作，一帧就是这些操作的数组）、`SDK` 的构造器（`reflux/sdk/builders.py`）、`外框`／`shell`（`App(shell=…)` 给的那一层：标题、导航、和那个 `routes` 读槽；没给时是框架的默认外框——撑满视口的 `routes`，所以页面一律写进槽）、`routes` 槽（`protocol.ROUTES_SLOT`，页面的家；读取器由外框声明——应用写的，或默认外框那一个）、`宿主事件`（`connect`／`location`／`disconnect`——注册与别的名字一样，但没有线上地址，客户端发不进来）。`spec`、`fire`／`payload`、`ui`／`ops`、以及 `Message`（`ev`／`sender`／`created`——它现在是**宿主**的信封，不在线上）是退场形态的词——只在历史节与 Why Not 里出现。别处不再另造同义词。

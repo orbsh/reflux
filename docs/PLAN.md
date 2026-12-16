@@ -150,3 +150,14 @@
 - [x] fluxen（`9a48697`）：`set` 无 data 的清空分支把已有 handle 原地重置为默认（此前只从表里删条目，已挂载的 `shown` 读者听不到清空，下一次写入又造新 handle，模态关不上也开不回来）；`panel` 的空 `attrs.pos`（flatten `Option` 全缺省时 serde 仍给 `Some(default)`）按“未给角落”处理，落回 `LAYER_STYLE` 的全屏居中几何。`cargo test -p ui-core --lib` 98 例绿（新增 `an_empty_set_reaches_the_data_handle_already_mounted`）
 - [x] 渲染器包按 `fluxen 9a48697` 本地构建安装（`tools/vendor.py build --fluxen ../fluxen`，wasm 3.28 MB 未 strip；未发 release，`versions.json` 记的 rev 是本地 sha）
 - [x] reSKILL `layout`（依赖本仓 `TOKEN_SLOT`）：`auth` 槽改为 shell 根级 `panel(place="viewport", shown=ctx.slot(AUTH_SLOT), dismiss=True)`，grid 行恢复 `auto 1fr`；凭据标记在 `display: contents` 的 frame 里读。`tools/gate_login_modal.py` 10/10 真浏览器：层铺满视口且 position fixed、遮罩是 `.layer::before` 的着色 + blur、打开/关闭/登录前后 header 与 body 的 rect 不变、点遮罩清空槽后关闭且下一次请求能再打开、登录成功关闭并在 DOM 留下 `reflux:token`。`tests/test_layout.py` 一例钉面板形状
+
+## class 开放，style 归宿主（2026-12-16，已落地）
+
+token lane 被裁决为多余的第二份词表：fluxen 的 class 本身是语义、正交的静态特质，组合不该被 profile 的闭集卡住；而旧规则锁住 class 却让 `style=` 随便写，属于把 unsafe 当正常通道。改按 ADR 0010 执行：class 直接写，style 从生产端撤掉，宿主 CSS 承担外观。
+
+- [x] `profile/profile.json`：`hidden_attrs` 改为 `["style"]`；`kwarg_renames.class = "classes"`；`tokens` 保留为可选预设；`link` 不加 tokens（靠 `classes=` 组合悬停边线与角色色）
+- [x] 生成器与 SDK：`tools/vocabulary.py` 的 class 字段统一为 strlist（Python `as_classes`，Rust `strlist`）；`gen_sdk.py` 为每个有 class 字段的类型生成 `classes=`（`list[str] | str | None`，空白拆分，空值不写）；`closed.py` 只查 class 为字符串列表，`hidden_attrs` 减掉 style，`token_values` 删除；`frame` 不再有 `style=`；任何节点（含 `addon` 自由袋）的 `attrs.style` 被拒 `style is host-owned; use classes`；`reflux/sdk/{builders,types,profile}.py` 重新生成，`gen_sdk --check` 通过
+- [x] Rust SDK：`types.rs` 各构造器加 `classes: Option<&[&str]>`，`frame` 删 `style`；`frames.rs`/`markers.rs` 按新签名重排并与参考应用迁移后的类对齐（`rx-row-cargo`、`rx-row-remove`、`span-all`、`rx-dropzone`、`rx-login-press`、`rx-demo-routes`、`rx-contents`、`rx-demo-shell`）；`cargo build --offline` 通过，`gate_t10` 9/9
+- [x] 宿主 CSS：`www/static/reflux.css` 的 `@layer reflux` 增加 `.rx-swatch-*`（token 色样）与 `.rx-demo-*`／`.rx-row-*`／`.rx-dropzone`／`.rx-login-press` 等宿主类；示例 page/demo_app/demo_settings 的内联 style 全部迁到这些类；`@layer reflux` 在 core.css 的 `semantic, reset, components, utilities, custom` 之后，层内最强
+- [x] 示例与测试：en/zh 两棵示例树清掉内联 style；`test_ingest.py` 改测 class 形状与 style 拒收（含 addon）；`test_sdk_generated.py` 钉住 classes、style 不可传、预设与显式类合并、hidden_attrs；`test_wire.py`/`types_fixture.py`/`test_demo_page.py`/`gate_demo.py` 的 style 断言改为 class；离线套件 574 例绿；门 t0/t2/t3/t4/t6/t7/t8/t9/ingest/chat/settings/demo 全通过
+- [x] 文档：`docs/adr/0010-class-is-open-and-style-is-host-owned.md`；`docs/DESIGN.md`（I3、组件词表、choice 理由、Why Not、开放问题）、`docs/HANDOFF.md` 同步终态

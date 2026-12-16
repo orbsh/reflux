@@ -116,9 +116,8 @@ def row_node(text: str, row_id: str) -> Accrete:
     """
     return h.loom(
         h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"},
-                sink=slots / "row" / "move", style={"flex": "1 1 auto"}, id=f"{row_id}-cargo"),
-        h.frame(h.button("Remove"),
-                style={"flex": "0 0 auto", "align-self": "center"}),
+                sink=slots / "row" / "move", classes=["rx-row-cargo"], id=f"{row_id}-cargo"),
+        h.frame(h.button("Remove"), classes=["rx-row-remove"]),
         sink=slots / "row" / "remove",
         submit=["button"],
         id=row_id,
@@ -170,17 +169,17 @@ async def shell(ctx: Context) -> Accrete:
         h.frame(
             source=slots(ROUTES_SLOT),
             id=ROUTES_SLOT,
-            style={"min-height": "0", "overflow": "auto"},
+            classes=["rx-demo-routes"],
         ),
         # The credential marker's own slot: the marker is hidden, and `display: contents` keeps
         # this reader from being a grid item of the shell at all.
-        h.frame(source=slots(TOKEN_SLOT), id="token-region", style={"display": "contents"}),
+        h.frame(source=slots(TOKEN_SLOT), id="token-region", classes=["rx-contents"]),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` would resolve against `#main`, which is a flex item sized by its content —
         # so a narrow page would hand the shell a narrow width and the header would shrink with it.
         # The window's own units are the way out (`main.css` prints exactly this failure).
-        style={"width": "min(1240px, 100vw)", "margin": "0 auto"},
+        classes=["rx-demo-shell"],
         id="shell",
     )
 
@@ -290,7 +289,7 @@ def home_page(ctx, match):
                 grid={"grid-template-rows": "auto auto"},
                 # The title is a grid item too: it spans both columns, so the two columns of
                 # cards start under it instead of beside it.
-                style={"grid-column": "1 / -1"},
+                classes=["span-all"],
                 id="home-title",
             ),
             h.frame(
@@ -327,8 +326,7 @@ def home_page(ctx, match):
                         accept={"tag": "row"},
                         sink=slots / "row" / "archive",
                         grid={"place-items": "center"},
-                        style={"border": "var(--border-width) var(--border-style) var(--border-color)", "border-style": "dashed",
-                               "min-height": "72px"},
+                        classes=["rx-dropzone"],
                         id="archive",
                     ),
                     h.text(source=slots / "archived", id="archived"),
@@ -356,7 +354,7 @@ def home_page(ctx, match):
                     ),
                     h.frame(
                         h.button("Sign in"),
-                        style={"flex": "0 0 auto", "align-self": "end"},
+                        classes=["rx-login-press"],
                         id="login-press",
                     ),
                     sink=slots(LOGIN),
@@ -374,15 +372,15 @@ def home_page(ctx, match):
                 variant="card",
                 id="card-login",
             ),
-            # The footnote is a grid item too, and it spans: a text node has no style, so the
-            # node that carries the placement is a frame around it.
+            # The footnote is a grid item too, and it spans: keep it in a frame so the
+            # placement class lands on a box rather than on the inline text.
             h.frame(
                 h.text(
                     "accrete has no URL-bearing type: a page turns by submitting that form above, the producer"
                     "answers with a new structure plus the new path marker, and the runtime mirrors the marker into the address bar.",
                     variant="muted",
                 ),
-                style={"grid-column": "1 / -1"},
+                classes=["span-all"],
                 id="home-note",
             ),
             grid={"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px",

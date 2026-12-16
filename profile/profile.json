@@ -22,18 +22,22 @@
     "selector:    a name the renderer addresses a node by, and pure data here: an `entry`'s field is",
     "             named by its child's `attrs.selector`, and a `tiles` header/field by theirs. That is",
     "             why `selector` is a builder keyword — the wire would otherwise have no way to say a",
-    "             field's name. `class` stays hidden: the token lane is the only path to a class.",
+    "             field's name. `class` is a builder keyword too (`classes`, the Python spelling of the",
+    "             wire's reserved word); traits compose there directly and the boundary accepts the",
+    "             list. `style` is hidden: producers do not write inline style, only the host's bound",
+    "             values do.",
     "submit:      a loom's timing (ADR 0032) is a plain attribute, not a channel: `enter|button|change`,",
     "             a bare string or a list on the wire, absent = [enter]. The builder takes either spelling.",
-    "tokens:      enum value -> class token(s). A value may name several classes separated by spaces",
-    "             (a variant bundle such as a chat bubble's shape); the lane splits them into the wire's",
-    "             class list. The producer still names only a variant — it cannot reach a free class."
+    "tokens:      optional presets: name -> class token(s). A value may bundle several classes separated",
+    "             by spaces; `variant=` lowers the bundle to `attrs.class` and explicit `classes=` append",
+    "             after it. A preset is sugar, not a gate — the CSS vocabulary itself is the trait set."
   ],
   "hidden_attrs": [
-    "class"
+    "style"
   ],
   "kwarg_renames": {
-    "type": "kind"
+    "type": "kind",
+    "class": "classes"
   },
   "tokens": {
     "text": {

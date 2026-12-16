@@ -104,7 +104,7 @@ BUILDERS_IMPORTS = """from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_set, as_sink, as_source, drop_none, parse, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 """
@@ -311,9 +311,16 @@ def builders_text(models: list) -> str:
         keywords = [param(p.kwarg, p.annotation, p.default) for p in model.params]
 
         # One keyword per attribute; a set-valued one (`submit`) takes the wire's two spellings
-        # (bare string / list) and writes the list, so the frame has one shape.
+        # (bare string / list) and writes the list, so the frame has one shape. `class` is the
+        # Python-reserved wire key: its keyword is `classes` and it lands under `class`.
         def expr(p) -> str:
-            return f"{p.kwarg}=as_set({p.kwarg})" if p.rkind == "strlist" else f"{p.kwarg}={p.kwarg}"
+            if p.rkind == "strlist":
+                value = f"as_classes({p.kwarg})" if p.wire == "class" else f"as_set({p.kwarg})"
+            else:
+                value = p.kwarg
+            if p.wire != p.kwarg:
+                return f"**{{{p.wire!r}: {value}}}"
+            return f"{p.kwarg}={value}"
 
         attrs_kw = ", ".join(expr(p) for p in model.attrs if p.lane == "attrs")
         bags = [p for p in model.attrs if p.lane == "attrsbag"]

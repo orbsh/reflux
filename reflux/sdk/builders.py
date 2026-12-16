@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_set, as_sink, as_source, drop_none, parse, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
@@ -12,18 +12,18 @@ __all__ = ["addon", "button", "entry", "frame", "image", "input", "link", "loom"
 def frame(
     *children: Accrete,
     accept: Accept | dict[str, Any] | None = None,
+    classes: list[str] | str | None = None,
     draggable: Draggable | dict[str, Any] | None = None,
     grid: dict[str, Any] | None = None,
     horizontal: bool | None = None,
     selector: str | None = None,
-    style: dict[str, Any] | None = None,
     source: Any = None,
     sink: Any = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, draggable=draggable, grid=grid, horizontal=horizontal, selector=selector, style=style), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, draggable=draggable, grid=grid, horizontal=horizontal, selector=selector), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None), Frame)
@@ -60,6 +60,7 @@ def payload(
 
 def panel(
     *children: Accrete,
+    classes: list[str] | str | None = None,
     direction: Direction | str | None = None,
     dismiss: bool | None = None,
     place: PanelPlace | str | None = None,
@@ -73,13 +74,14 @@ def panel(
     id: str | None = None,
 ) -> Panel:
     """Build a `panel` node (the wire type `panel`)."""
-    attrs = drop_none(direction=direction, dismiss=dismiss, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom)
+    attrs = drop_none(**{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom)
     shown = as_source(shown, constants=False)
     return parse(drop_none(type='panel', attrs=attrs, shown=shown, id=id, children=list(children) or None), Panel)
 
 
 def loom(
     *children: Accrete,
+    classes: list[str] | str | None = None,
     flatten: bool | None = None,
     reset: ResetMode | str | None = None,
     selector: str | None = None,
@@ -91,7 +93,7 @@ def loom(
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
-    attrs = drop_none(flatten=flatten, reset=reset, selector=selector, sends=sends, submit=as_set(submit))
+    attrs = drop_none(**{'class': as_classes(classes)}, flatten=flatten, reset=reset, selector=selector, sends=sends, submit=as_set(submit))
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None, tag=tag), Loom)
@@ -99,32 +101,35 @@ def loom(
 
 def svg(
     *children: Accrete,
+    classes: list[str] | str | None = None,
     height: str | None = None,
     selector: str | None = None,
     width: str | None = None,
     id: str | None = None,
 ) -> Svg:
     """Build a `svg` node (the wire type `svg`)."""
-    attrs = drop_none(height=height, selector=selector, width=width)
+    attrs = drop_none(**{'class': as_classes(classes)}, height=height, selector=selector, width=width)
     return parse(drop_none(type='svg', attrs=attrs, id=id, children=list(children) or None), Svg)
 
 
 def path(
     value: Any = None,
     *,
+    classes: list[str] | str | None = None,
     horizontal: bool | None = None,
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
 ) -> Path:
     """Build a `path` node (the wire type `path`)."""
-    attrs = drop_none(horizontal=horizontal, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, selector=selector)
     source = as_source(source, default=value)
     return parse(drop_none(type='path', attrs=attrs, source=source, id=id), Path)
 
 
 def tiles(
     *children: Accrete,
+    classes: list[str] | str | None = None,
     dir: Dir | str | None = None,
     fields: list[Field | dict[str, Any]] | None = None,
     header: Header | dict[str, Any] | None = None,
@@ -138,7 +143,7 @@ def tiles(
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(dir=dir, fields=fields, header=header, selector=selector, step=step, window=window, wrap=wrap), variant, 'tiles')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, header=header, selector=selector, step=step, window=window, wrap=wrap), variant, 'tiles')
     source = as_source(source, constants=False)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, id=id, children=list(children) or None, items=items), Tiles)
 
@@ -146,6 +151,7 @@ def tiles(
 def tree(
     *children: Accrete,
     check: str | None = None,
+    classes: list[str] | str | None = None,
     collapsed: list[str] | None = None,
     deletable: bool | None = None,
     draggable: bool | None = None,
@@ -158,7 +164,7 @@ def tree(
     id: str | None = None,
 ) -> Tree:
     """Build a `tree` node (the wire type `tree`)."""
-    attrs = drop_none(check=check, collapsed=collapsed, deletable=deletable, draggable=draggable, guides=guides, indent=indent, selector=selector)
+    attrs = drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, draggable=draggable, guides=guides, indent=indent, selector=selector)
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='tree', attrs=attrs, source=source, sink=sink, id=id, children=list(children) or None, items=items), Tree)
@@ -166,25 +172,27 @@ def tree(
 
 def entry(
     *children: Accrete,
+    classes: list[str] | str | None = None,
     horizontal: bool | None = None,
     selector: str | None = None,
     id: str | None = None,
 ) -> Entry:
     """Build a `entry` node (the wire type `entry`)."""
-    attrs = drop_none(horizontal=horizontal, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, selector=selector)
     return parse(drop_none(type='entry', attrs=attrs, id=id, children=list(children) or None), Entry)
 
 
 def button(
     value: Any = None,
     *,
+    classes: list[str] | str | None = None,
     oneshot: bool = False,
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
 ) -> Button:
     """Build a `button` node (the wire type `button`)."""
-    attrs = drop_none(oneshot=oneshot, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, oneshot=oneshot, selector=selector)
     source = as_source(source, default=value)
     return parse(drop_none(type='button', attrs=attrs, source=source, id=id), Button)
 
@@ -192,13 +200,14 @@ def button(
 def link(
     value: Any = None,
     *,
+    classes: list[str] | str | None = None,
     href: str | None = None,
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
 ) -> Link:
     """Build a `link` node (the wire type `link`)."""
-    attrs = drop_none(href=href, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, href=href, selector=selector)
     source = as_source(source, default=value)
     return parse(drop_none(type='link', attrs=attrs, source=source, id=id), Link)
 
@@ -206,6 +215,7 @@ def link(
 def image(
     value: Any = None,
     *,
+    classes: list[str] | str | None = None,
     desc: str | None = None,
     height: str | None = None,
     selector: str | None = None,
@@ -215,13 +225,14 @@ def image(
     id: str | None = None,
 ) -> Image:
     """Build a `image` node (the wire type `image`)."""
-    attrs = drop_none(desc=desc, height=height, selector=selector, thumb=thumb, width=width)
+    attrs = drop_none(**{'class': as_classes(classes)}, desc=desc, height=height, selector=selector, thumb=thumb, width=width)
     source = as_source(source, default=value)
     return parse(drop_none(type='image', attrs=attrs, source=source, id=id), Image)
 
 
 def input(
     *,
+    classes: list[str] | str | None = None,
     horizontal: bool | None = None,
     selector: str | None = None,
     source: Any = None,
@@ -233,7 +244,7 @@ def input(
     id: str | None = None,
 ) -> Input:
     """Build a `input` node (the wire type `input`)."""
-    attrs = drop_none(horizontal=horizontal, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, selector=selector)
     source = as_source(source, constants=False)
     placeholder = as_source(placeholder)
     return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, id=id, emit=emit, kind=kind, multiline=multiline, tag=tag), Input)
@@ -241,6 +252,7 @@ def input(
 
 def picker(
     *,
+    classes: list[str] | str | None = None,
     dir: Dir | str | None = None,
     expand: bool | None = None,
     multiple: bool | None = None,
@@ -253,7 +265,7 @@ def picker(
     id: str | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
-    attrs = drop_none(dir=dir, expand=expand, multiple=multiple, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, expand=expand, multiple=multiple, selector=selector)
     source = as_source(source)
     options = as_source(options)
     return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, tag=tag), Picker)
@@ -262,6 +274,7 @@ def picker(
 def text(
     value: Any = None,
     *,
+    classes: list[str] | str | None = None,
     format: str | None = None,
     selector: str | None = None,
     source: Any = None,
@@ -269,6 +282,6 @@ def text(
     variant: str | None = None,
 ) -> Text:
     """Build a `text` node (the wire type `text`)."""
-    attrs = token_attrs(drop_none(format=format, selector=selector), variant, 'text')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, selector=selector), variant, 'text')
     source = as_source(source, default=value)
     return parse(drop_none(type='text', attrs=attrs, source=source, id=id), Text)

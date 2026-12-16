@@ -31,14 +31,16 @@ def exposed() -> list[str]:
 
 
 def hidden_attrs() -> set[str]:
-    """The attributes the builders never expose (`class` — the token lane's only path).
+    """The attributes the builders never expose (`style` — inline style is host-owned, not a
+    producer's escape hatch). `class` is not here: it is a builder keyword and the wire's list.
 
-    `selector` is not one of them: it is the name an entry's field carries (ADR 0031 §4), so a
-    producer writes it like any other attribute.
+    `selector` is not one of them either: it is the name an entry's field carries (ADR 0031 §4),
+    so a producer writes it like any other attribute.
     """
-    return set(load().get("hidden_attrs", [])) | {"class"}
+    return set(load().get("hidden_attrs", []))
 
 
 def tokens() -> dict:
-    """Enum value → class token. Empty until the styling layer lands; the producers see no classes."""
+    """Optional variant presets: name → class bundle. Empty until the styling layer lands; the
+    producers write classes directly and presets are sugar."""
     return load().get("tokens", {})

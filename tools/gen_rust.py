@@ -15,10 +15,11 @@ Two things this emitter must get right, both read from `vocabulary`, never guess
    struct order, not alphabetical). The Rust side inserts into an order-preserving
    `serde_json::Map` (the crate enables `preserve_order`) in exactly those orders, so the bytes match
    Python's without either side sorting anything.
-2. **What is closed.** The profile's variant names become real enums, so an unknown variant is a
-   compile error rather than a class the stylesheet never heard of. Schema enums stay `&str`: the
-   closure of the wire's own value domains is checked by the server's ingest for every producer
-   alike, and this SDK does not re-check the fence.
+2. **What is closed.** The profile's variant names become real enums, so a typo in a preset name is
+   a compile error. Explicit `classes` are the wire's own open list (matching Python's `classes=`),
+   so a class the stylesheet does not know is still inert; the renderer ignores it. Schema enums
+   stay `&str`: the closure of the wire's own value domains is checked by the server's ingest for
+   every producer alike, and this SDK does not re-check the fence.
 
 Known narrowing, written down rather than hidden: a `Source`'s `default` is a `String` — the minimal
 SDK carries the shapes the reference app needs. A producer that needs a structured default builds
@@ -225,8 +226,8 @@ def enum_for(type_name: str, tokens: dict[str, str]) -> list[str]:
     return [
         f"/// The closed set of variant names the profile declares for `{type_name}`.",
         "///",
-        "/// Each name is the profile's, and the class string behind it is the profile's too. This is",
-        "/// the only way a class reaches the wire.",
+        "/// Each name is the profile's; its class bundle is an optional preset. Explicit `classes`",
+        "/// append after the preset.",
         "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
         f"pub enum {name} {{",
         *[f"    {member}," for member, _ in variants],
@@ -338,10 +339,28 @@ def attrs_block(model) -> list[str]:
     lines = ["    let mut attrs = Map::new();"]
     order = [wire_name(name) for name in model.attrs_order] or list(by_wire)
     for name in order:
-        if name == "class" and model.variants:
+        if name == "class":
+            # Variant presets come first, explicit classes append after them; `classes` is the
+            # Python keyword for the wire key `class` (a reserved word there).
+            param = by_wire.get("class")
+            if not model.variants and param is None:
+                continue
+            lines.append("    let mut class_list: Vec<&str> = Vec::new();")
+            if model.variants:
+                lines += [
+                    "    if let Some(v) = variant {",
+                    "        class_list.extend_from_slice(v.tokens());",
+                    "    }",
+                ]
+            if param is not None:
+                lines += [
+                    f"    if let Some(v) = {param.kwarg} {{",
+                    "        class_list.extend_from_slice(v);",
+                    "    }",
+                ]
             lines += [
-                "    if let Some(v) = variant {",
-                '        put(&mut attrs, "class", array(&v.tokens().iter().map(|t| s(t)).collect::<Vec<Value>>()));',
+                "    if !class_list.is_empty() {",
+                '        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));',
                 "    }",
             ]
             continue

@@ -203,37 +203,11 @@ def state(ctx: Context) -> Run:
 
 # ---- the page -------------------------------------------------------------------------------
 
-# The floating control's box. `style` is written inline by the frame itself, so position is the
-# page's to say; `border: var(--border-width) var(--border-style) var(--border-color)` is a shorthand token and must not be spelled out.
-FLOAT = {
-    "position": "fixed",
-    "right": "24px",
-    "bottom": "24px",
-    "z-index": "50",
-    "padding": "10px 14px",
-    "background": "var(--bg)",
-    "border": "var(--border-width) var(--border-style) var(--border-color)",
-    "border-radius": "var(--round)",
-    "box-shadow": "0 0.5rem 1.5rem rgba(0, 0, 0, 0.18)",
-}
-
-# The page is exactly one window tall, and it says so in the window's own units. `height: 100%` has
-# nothing to resolve against here: a page is mounted into a node the renderer sizes by its content
-# (`#page-root`, `flex: 1 0 auto`), so a percentage of it is a percentage of the page itself. The 83 px
-# is the shell around this page as measured — two 16 px paddings, the 12 px gap and the 39 px nav row.
-WINDOW = "calc(100vh - 97px)"
-
-# The landing zone: a strip inside the stream column's right edge, over the page and not in it —
-# a drag must not move what is under the pointer.
-RAIL = {
-    "position": "absolute",
-    "top": "0",
-    "right": "0",
-    "bottom": "0",
-    "width": "12px",
-    "z-index": "5",
-    "border-radius": "var(--round)",
-}
+# The floating control's box is the host class `rx-demo-playback` in reflux.css; the page only
+# names the class. The page is exactly one window tall, and it says so in the window's own units:
+# `height: 100%` has nothing to resolve against here because a page is mounted into a node the
+# renderer sizes by its content (`#page-root`, `flex: 1 0 auto`). The 97 px is the measured shell
+# around this page — two 16 px paddings, the 12 px gap and the 39 px nav row.
 
 
 def control(label: str) -> Accrete:
@@ -271,12 +245,12 @@ def page(ctx: Context, match: Match) -> None:
                     data=s / "graph",
                     updates=s / "graph_updates",
                     url=GRAPH_URL,
-                    attrs={"style": "width: 100%; height: 100%"},
+                    attrs={"class": "rx-demo-fill"},
                     options={"fit_padding_px": 56},
                     id="graph",
                 ),
                 grid={"grid-template-rows": "1fr"},
-                style={"min-height": "0", "min-width": "0"},
+                classes=["rx-demo-graph"],
                 id="demo-graph",
             ),
             h.frame(  # the right column: what landed, the stream, and the app's answers
@@ -287,24 +261,24 @@ def page(ctx: Context, match: Match) -> None:
                 h.frame(
                     h.tiles(source=s / "stream", id="stream"),
                     grid={"grid-template-rows": "1fr"},
-                    style={"overflow": "auto", "min-height": "0"},
+                    classes=["rx-demo-stream"],
                     id="stream-box",
                 ),
                 h.text(source=s / "echo", variant="muted", id="echo"),
-                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", style=RAIL, id="rail"),
+                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", classes=["rx-demo-rail"], id="rail"),
                 grid={"grid-template-rows": "auto 1fr auto"},
-                style={"min-height": "0", "min-width": "0", "position": "relative", "padding-right": "18px"},
+                classes=["rx-demo-stream-column"],
                 id="demo-stream-column",
             ),
             h.frame(  # the control region: fixed to the window, drawn once
                 h.frame(source=s / "control", id="demo-control"),
                 h.text(source=s / "beat", variant="muted", id="demo-beat"),
                 grid={"grid-template-columns": "auto auto", "gap": "10px", "align-items": "center"},
-                style=FLOAT,
+                classes=["rx-demo-playback"],
                 id="demo-playback",
             ),
             grid={"grid-template-columns": "minmax(0, 1fr) minmax(360px, 620px)", "gap": "12px"},
-            style={"height": WINDOW, "min-height": "0", "box-sizing": "border-box"},
+            classes=["rx-demo-page"],
             id="demo-page",
         )
     )
@@ -361,11 +335,11 @@ def row(s: Slots) -> Accrete:
         h.text(source=s / "summary", format="md", id="say-summary"),
         h.frame(source=s / "review_form", id="review-here"),
         h.text(source=s / "say_car", format="md", id="say-car"),
-        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"style": "width: 100%; height: 460px"}, id="car"),
+        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}, id="car"),
         h.text(source=s / "say_shoe", format="md", id="say-shoe"),
-        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"style": "width: 100%; height: 420px"}, id="shoe"),
+        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}, id="shoe"),
         h.text(source=s / "say_patch", format="md", id="say-patch"),
-        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"style": "width: 100%; height: 280px"}, id="editor"),
+        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}, id="editor"),
         h.text(source=s / "say_graph", format="md", id="say-graph"),
         grid={"gap": "10px"},
         id=ROW_ID,

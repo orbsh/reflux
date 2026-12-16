@@ -480,12 +480,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
         )
     preview = (
         h.frame(
-            style={
-                "background": f"var(--{name})",
-                "border": "var(--border-width) var(--border-style) var(--border-color)",
-                "border-radius": "6px",
-                "min-height": "22px",
-            },
+            classes=["rx-swatch", f"rx-swatch-{name}"],
             id=f"here-{name}",
         )
         if kind == "color"

@@ -122,17 +122,15 @@ class PageShape(DemoCase):
 
     def test_the_control_is_the_one_region_that_is_fixed(self):
         page = self.page()
-        # `style` is an object on a `frame` (its inline style surface) but a plain CSS string on an
-        # `addon`, whose attrs bag is applied verbatim (fluxen ADR 0059) — so only the object form can
-        # be asked about `position`, and the graph module's own style is not this test's business.
+        # The control's fixed box is the host class `rx-demo-playback` (reflux.css); the page
+        # only names the class, and the browser gate reads the computed position.
         floating = [
             node
             for node in walk(page)
-            if isinstance((node.get("attrs") or {}).get("style"), dict)
-            and node["attrs"]["style"].get("position") == "fixed"
+            if "rx-demo-playback" in ((node.get("attrs") or {}).get("class") or [])
         ]
         self.assertEqual(len(floating), 1)
-        self.assertEqual(floating[0]["attrs"]["style"]["right"], "24px")
+        self.assertEqual(floating[0]["id"], "demo-playback")
 
     def test_the_rail_takes_one_tag_and_names_its_dest(self):
         """A landing zone is a frame: `accept` is the pairing rule, `sink` is where the drop goes."""

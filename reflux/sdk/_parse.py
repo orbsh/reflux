@@ -22,7 +22,7 @@ from pydantic import TypeAdapter
 from . import profile
 from .types import Accrete, Sink, Source
 
-__all__ = ["as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
+__all__ = ["as_classes", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
 
 
 @cache
@@ -190,3 +190,14 @@ def as_set(value: Any = None) -> list[Any] | None:
     if isinstance(value, str):
         return [value]
     return list(value)
+
+
+def as_classes(value: Any = None) -> list[str] | None:
+    """`classes=` — the wire's `attrs.class` list. A string is whitespace-separated class names,
+    a list is the classes themselves; both lower to one list of individual names."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value.split() or None
+    out = [name for part in value for name in str(part).split()]
+    return out or None

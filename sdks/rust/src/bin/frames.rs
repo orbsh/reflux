@@ -16,7 +16,7 @@
 use reflux_sdk::landings::Landings;
 use reflux_sdk::markers;
 use reflux_sdk::types::{
-    loom, button, frame, input, text, tiles, FrameVariant, Sink, Source, TextVariant,
+    button, frame, input, loom, text, tiles, FrameVariant, Sink, Source, TextVariant,
 };
 use reflux_sdk::wire::{append, create, draw, move_row, remove, set};
 use serde_json::{json, Value};
@@ -66,21 +66,24 @@ fn local_slot(slot: &str, path: &str) -> Source {
 /// The button of a one-button loom: its label is a `source`, and a press submits the loom, which
 /// holds the exit (ADR 0039 §2a — a button has no `sink` of its own).
 fn press(label: &str) -> Value {
-    button(Some(label), None, None, None, None)
+    button(Some(label), None, None, None, None, None)
 }
 
 /// A one-button loom — the vocabulary's only clickable, and the demo's way between pages.
 fn nav_loom(label: &str, event: &str) -> Value {
     loom(
-        &[press(label)], None,  // flatten,
-        None,  // reset,
-        None,  // selector,
-        None,  // sends,
+        &[press(label)],
+        None,
+        None, // flatten,
+        None, // reset,
+        None, // selector,
+        None, // sends,
         Some(&["button"]),
-        None,  // source,
+        None, // source,
         Some(remote_sink(event)),
         None,
-        Some(&format!("nav-{event}")))
+        Some(&format!("nav-{event}")),
+    )
 }
 
 /// A card: the `card` variant, and its children stacked at their own heights.
@@ -89,8 +92,8 @@ fn card(children: &[Value], id: &str) -> Value {
         children,
         None,
         None,
-        Some(json!({"grid-auto-rows": "auto", "gap": "10px", "align-content": "start"})),
         None,
+        Some(json!({"grid-auto-rows": "auto", "gap": "10px", "align-content": "start"})),
         None,
         None,
         None,
@@ -112,26 +115,26 @@ fn row_node(id: &str, value: &str) -> Value {
     let cargo = format!("{id}-cargo");
     let children = [
         frame(
-            &[text(Some(value), None, None, None, None, None)],
-            Some(json!({"tag": "row"})),      // accept: the row is a landing too...
-            Some(json!({"tag": "row"})),      // ...and still cargo: one frame, both ends
+            &[text(Some(value), None, None, None, None, None, None)],
+            Some(json!({"tag": "row"})),
+            Some(&["rx-row-cargo"]),     // classes
+            Some(json!({"tag": "row"})), // ...and still cargo: one frame, both ends
             None,
             None,
             None,
-            Some(json!({"flex": "1 1 auto"})),
             None,
-            Some(remote_sink("row.move")),    // a row dropped on a row swaps them
+            Some(remote_sink("row.move")), // a row dropped on a row swaps them
             Some(&cargo),
             None,
         ),
         frame(
-            &[button(Some("删"), None, None, None, None)],
+            &[button(Some("删"), None, None, None, None, None)],
+            None,
+            Some(&["rx-row-remove"]), // classes
             None,
             None,
             None,
             None,
-            None,
-            Some(json!({"flex": "0 0 auto", "align-self": "center"})),
             None,
             None,
             None,
@@ -139,15 +142,18 @@ fn row_node(id: &str, value: &str) -> Value {
         ),
     ];
     loom(
-        &children, None,  // flatten,
-        None,  // reset,
-        None,  // selector,
-        None,  // sends,
+        &children,
+        None,
+        None, // flatten,
+        None, // reset,
+        None, // selector,
+        None, // sends,
         Some(&["button"]),
-        None,  // source,
+        None, // source,
         Some(remove),
         None,
-        Some(id))
+        Some(id),
+    )
 }
 
 fn home() -> Value {
@@ -160,246 +166,85 @@ fn home() -> Value {
 
     let echo = card(
         &[
-            text(Some("回声"), None, None, None, None, Some(TextVariant::Heading3)),
-            text(
-                Some("一个输入框的出口是它所在的那个组：回车让组把 {字段: 值} 发给组的 sink，字段自己的 `tag` 就是键。"),
-                None,
-                None,
-                None,
-                None,
-                Some(TextVariant::Muted),
-            ),
-            loom(
-                &[input(
-                    None,
-                    None,
-                    None, None,
-                    None,
-                    None,
-                    None,
-                    Some("name"),
-                    Some("name-input"),
-                )], None,  // flatten,
-                None,  // reset
-                None,  // selector
-                None,  // sends
-                Some(&["enter"]),
-                None,  // source,
-                Some(remote_sink(&echo_sink)),
-                None,  // tag
-                Some("echo-form"),
-            ),
-            text(None, None, None, Some(remote_slot(ECHO)), Some("echo"), None),
+            text(Some("回声"), None, None, None, None, None, Some(TextVariant::Heading3)),
+            text(Some("一个输入框的出口是它所在的那个组：回车让组把 {字段: 值} 发给组的 sink，字段自己的 `tag` 就是键。"), None, None, None, None, None, Some(TextVariant::Muted)),
+            loom(&[input(None, None, None, None, None, None, None, None, Some("name"), Some("name-input"))], None, None, // flatten,
+                None, // reset
+                None, // selector
+                None, // sends
+                Some(&["enter"]), None, // source,
+                Some(remote_sink(&echo_sink)), None, // tag
+                Some("echo-form")),
+            text(None, None, None, None, Some(remote_slot(ECHO)), Some("echo"), None),
         ],
         "card-echo",
     );
     let rows = card(
         &[
-            text(Some("列表 · 拖拽"), None, None, None, None, Some(TextVariant::Heading3)),
-            text(
-                Some("行的身份在 id 上：✕ 按 id 删，拖到归档框按 id 归档，拖到另一行身上则换位 —— 手势本身什么都不说，只有落点说话。"),
-                None,
-                None,
-                None,
-                None,
-                Some(TextVariant::Muted),
-            ),
-            loom(
-                &[press("加一行")], None,  // flatten,
-                None,  // reset,
-                None,  // selector,
-                None,  // sends,
-                Some(&["button"]),
-                None,  // source,
-                Some(remote_sink(&add_row_sink)),
-                None,
-                Some("add-row")),
-            tiles(&[], None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
+            text(Some("列表 · 拖拽"), None, None, None, None, None, Some(TextVariant::Heading3)),
+            text(Some("行的身份在 id 上：✕ 按 id 删，拖到归档框按 id 归档，拖到另一行身上则换位 —— 手势本身什么都不说，只有落点说话。"), None, None, None, None, None, Some(TextVariant::Muted)),
+            loom(&[press("加一行")], None, None, // flatten,
+                None, // reset,
+                None, // selector,
+                None, // sends,
+                Some(&["button"]), None, // source,
+                Some(remote_sink(&add_row_sink)), None, Some("add-row")),
+            tiles(&[], None, None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
             // The landing point names its event and what it accepts.
-            frame(
-                &[text(Some("拖一行到这里归档"), None, None, None, None, None)],
-                Some(json!({"tag": "row"})),
-                None,
-                Some(json!({"place-items": "center"})),
-                None,
-                None,
-                Some(json!({"border": "var(--border-width) var(--border-style) var(--border-color)", "border-style": "dashed", "min-height": "72px"})),
-                None,
-                Some(remote_sink("row.archive")),
-                Some("archive"),
-                None,
-            ),
-            text(None, None, None, Some(remote_slot("archived")), Some("archived"), None),
+            frame(&[text(Some("拖一行到这里归档"), None, None, None, None, None, None)], Some(json!({"tag": "row"})), Some(&["rx-dropzone"]), None, Some(json!({"place-items": "center"})), None, None, None, Some(remote_sink("row.archive")), Some("archive"), None),
+            text(None, None, None, None, Some(remote_slot("archived")), Some("archived"), None),
         ],
         "card-rows",
     );
     let login = card(
         &[
-            text(Some("登录 · 门"), None, None, None, None, Some(TextVariant::Heading3)),
-            text(
-                Some("这张表单说的是框架的动词 `reflux:login`：应用只写 verify 和 view，密码它从来读不到。"),
-                None,
-                None,
-                None,
-                None,
-                Some(TextVariant::Muted),
-            ),
+            text(Some("登录 · 门"), None, None, None, None, None, Some(TextVariant::Heading3)),
+            text(Some("这张表单说的是框架的动词 `reflux:login`：应用只写 verify 和 view，密码它从来读不到。"), None, None, None, None, None, Some(TextVariant::Muted)),
             // The credential loom speaks the framework's verb: this app never sees the password.
-            loom(
-                &[
-                    frame(
-                        &[
-                            input(None, None, None, None, None, None, None, Some("user"), Some("f-user")),
-                            input(None, None, None, None, field_kind("password"), None, None,
-                                  Some("pass"), Some("f-pass")),
-                        ],
-                        None,
-                        None,
-                        Some(json!({"grid-template-rows": "auto auto", "gap": "8px"})),
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                        Some("login-fields"),
-                        None,
-                    ),
-                    frame(
-                        &[press("登录")],
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                        Some(json!({"flex": "0 0 auto", "align-self": "end"})),
-                        None,
-                        None,
-                        Some("login-press"),
-                        None,
-                    ),
-                ], None,  // flatten,
-                None,  // reset,
-                None,  // selector,
-                None,  // sends,
-                Some(&["enter", "button"]),
-                None,  // source,
-                Some(remote_sink(LOGIN)),
-                None,
-                Some("login")),
+            loom(&[
+                    frame(&[
+                            input(None, None, None, None, None, None, None, None, Some("user"), Some("f-user")),
+                            input(None, None, None, None, None, field_kind("password"), None, None, Some("pass"), Some("f-pass")),
+                        ], None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "8px"})), None, None, None, None, Some("login-fields"), None),
+                    frame(&[press("登录")], None, Some(&["rx-login-press"]), None, None, None, None, None, None, Some("login-press"), None),
+                ], None, None, // flatten,
+                None, // reset,
+                None, // selector,
+                None, // sends,
+                Some(&["enter", "button"]), None, // source,
+                Some(remote_sink(LOGIN)), None, Some("login")),
             // The reserved region the framework draws the login surface into.
-            frame(
-                &[],
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                Some(remote_slot(AUTH_SLOT)),
-                None,
-                Some("auth-region"),
-                None,
-            ),
-            loom(
-                &[press("私密")], None,  // flatten,
-                None,  // reset,
-                None,  // selector,
-                None,  // sends,
-                Some(&["button"]),
-                None,  // source,
-                Some(remote_sink(&reveal_sink)),
-                None,
-                Some("vault")),
-            text(None, None, None, Some(remote_slot(SECRET)), Some("secret"), None),
-            loom(
-                &[press("退出")], None,  // flatten,
-                None,  // reset,
-                None,  // selector,
-                None,  // sends,
-                Some(&["button"]),
-                None,  // source,
-                Some(remote_sink(LOGOUT)),
-                None,
-                Some("logout")),
+            frame(&[], None, None, None, None, None, None, Some(remote_slot(AUTH_SLOT)), None, Some("auth-region"), None),
+            loom(&[press("私密")], None, None, // flatten,
+                None, // reset,
+                None, // selector,
+                None, // sends,
+                Some(&["button"]), None, // source,
+                Some(remote_sink(&reveal_sink)), None, Some("vault")),
+            text(None, None, None, None, Some(remote_slot(SECRET)), Some("secret"), None),
+            loom(&[press("退出")], None, None, // flatten,
+                None, // reset,
+                None, // selector,
+                None, // sends,
+                Some(&["button"]), None, // source,
+                Some(remote_sink(LOGOUT)), None, Some("logout")),
         ],
         "card-login",
     );
     markers::page(
         "/",
         "演示",
-        &[frame(
-            &[
+        &[frame(&[
                 // The title is a grid item too: it spans both columns.
-                frame(
-                    &[
-                        text(Some("演示"), None, None, None, None, Some(TextVariant::Heading1)),
-                        text(
-                            Some("这个应用只用 SDK 写出来：回声、列表、表单、拖拽，加三条路由。"),
-                            None,
-                            None,
-                            None,
-                            None,
-                            Some(TextVariant::Muted),
-                        ),
-                    ],
-                    None,
-                    None,
-                    Some(json!({"grid-template-rows": "auto auto"})),
-                    None,
-                    None,
-                    Some(json!({"grid-column": "1 / -1"})),
-                    None,
-                    None,
-                    Some("home-title"),
-                    None,
-                ),
-                frame(
-                    &[echo, rows],
-                    None,
-                    None,
-                    Some(json!({"grid-template-rows": "auto auto", "gap": "16px", "align-content": "start"})),
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    Some("home-left"),
-                    None,
-                ),
+                frame(&[
+                        text(Some("演示"), None, None, None, None, None, Some(TextVariant::Heading1)),
+                        text(Some("这个应用只用 SDK 写出来：回声、列表、表单、拖拽，加三条路由。"), None, None, None, None, None, Some(TextVariant::Muted)),
+                    ], None, Some(&["span-all"]), None, Some(json!({"grid-template-rows": "auto auto"})), None, None, None, None, Some("home-title"), None),
+                frame(&[echo, rows], None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "16px", "align-content": "start"})), None, None, None, None, Some("home-left"), None),
                 login,
                 // The footnote spans as well: a text node has no style, so a frame carries it.
-                frame(
-                    &[text(
-                        Some("accrete 没有带 URL 的类型：页面之间靠上面那个表单提交，生产者回一帧新结构加上新的路径标记，runtime 把标记镜像进地址栏。"),
-                        None,
-                        None,
-                        None,
-                        None,
-                        Some(TextVariant::Muted),
-                    )],
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    Some(json!({"grid-column": "1 / -1"})),
-                    None,
-                    None,
-                    Some("home-note"),
-                    None,
-                ),
-            ],
-            None,
-            None,
-            Some(json!({"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px", "align-items": "start"})),
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some("home-grid"),
-            None,
-        )],
+                frame(&[text(Some("accrete 没有带 URL 的类型：页面之间靠上面那个表单提交，生产者回一帧新结构加上新的路径标记，runtime 把标记镜像进地址栏。"), None, None, None, None, None, Some(TextVariant::Muted))], None, Some(&["span-all"]), None, None, None, None, None, None, Some("home-note"), None),
+            ], None, None, None, Some(json!({"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px", "align-items": "start"})), None, None, None, None, Some("home-grid"), None)],
     )
 }
 
@@ -408,22 +253,8 @@ fn about() -> Value {
         "/about",
         "关于",
         &[
-            text(
-                Some("关于"),
-                None,
-                None,
-                None,
-                None,
-                Some(TextVariant::Heading1),
-            ),
-            text(
-                Some("这个示例应用只用 SDK 写出来：回声、列表、表单，加三条路由 —— /、/about 和走查。"),
-                None,
-                None,
-                None,
-                None,
-                None,
-            ),
+            text(Some("关于"), None, None, None, None, None, Some(TextVariant::Heading1)),
+            text(Some("这个示例应用只用 SDK 写出来：回声、列表、表单，加三条路由 —— /、/about 和走查。"), None, None, None, None, None, None),
             nav_loom("回到演示", "go.home"),
         ],
     )
@@ -439,10 +270,12 @@ fn login_surface() -> Value {
                 None,
                 None,
                 None,
+                None,
                 Some(TextVariant::Heading1),
             ),
             text(
                 Some("用户或密码不对"),
+                None,
                 None,
                 None,
                 None,
@@ -454,7 +287,9 @@ fn login_surface() -> Value {
                     input(
                         None,
                         None,
-                        None, None,
+                        None,
+                        None,
+                        None,
                         None,
                         None,
                         None,
@@ -464,7 +299,9 @@ fn login_surface() -> Value {
                     input(
                         None,
                         None,
-                        None, None,
+                        None,
+                        None,
+                        None,
                         field_kind("password"),
                         None,
                         None,
@@ -472,15 +309,18 @@ fn login_surface() -> Value {
                         Some("auth-pass"),
                     ),
                     press("确认登录"),
-                ], None,  // flatten,
-                None,  // reset,
-                None,  // selector,
-                None,  // sends,
+                ],
+                None,
+                None, // flatten,
+                None, // reset,
+                None, // selector,
+                None, // sends,
                 Some(&["enter", "button"]),
-                None,  // source,
+                None, // source,
                 Some(remote_sink(LOGIN)),
                 None,
-                Some("auth-form")),
+                Some("auth-form"),
+            ),
         ],
         None,
         None,
@@ -499,7 +339,10 @@ fn main() {
     let turns = [
         (
             "echo",
-            draw(&[set(ECHO, text(Some("hello"), None, None, None, None, None))]),
+            draw(&[set(
+                ECHO,
+                text(Some("hello"), None, None, None, None, None, None),
+            )]),
         ),
         (
             "add row",
@@ -522,6 +365,7 @@ fn main() {
             "local binding",
             draw(&[create(frame(
                 &[text(
+                    None,
                     None,
                     None,
                     None,

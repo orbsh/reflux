@@ -125,8 +125,7 @@ def beat_of(op: dict) -> str:
 
 
 def fixed(n: dict) -> bool:
-    style = (n.get("attrs") or {}).get("style")
-    return isinstance(style, dict) and style.get("position") == "fixed"
+    return "rx-demo-playback" in ((n.get("attrs") or {}).get("class") or [])
 
 
 def socket_phase() -> list[tuple[str, bool, str]]:

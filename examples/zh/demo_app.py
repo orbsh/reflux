@@ -100,9 +100,8 @@ def row_node(text: str, row_id: str) -> Accrete:
     """
     return h.loom(
         h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"},
-                sink=slots / "row" / "move", style={"flex": "1 1 auto"}, id=f"{row_id}-cargo"),
-        h.frame(h.button("删"),
-                style={"flex": "0 0 auto", "align-self": "center"}),
+                sink=slots / "row" / "move", classes=["rx-row-cargo"], id=f"{row_id}-cargo"),
+        h.frame(h.button("删"), classes=["rx-row-remove"]),
         sink=slots / "row" / "remove",
         submit=["button"],
         id=row_id,
@@ -151,17 +150,17 @@ async def shell(ctx: Context) -> Accrete:
         h.frame(
             source=slots(ROUTES_SLOT),
             id=ROUTES_SLOT,
-            style={"min-height": "0", "overflow": "auto"},
+            classes=["rx-demo-routes"],
         ),
         # 凭据标记有自己的槽：标记本身是隐藏节点，而这个读槽写成 `display: contents`，
         # 于是它根本不是 shell 的 grid 条目。
-        h.frame(source=slots(TOKEN_SLOT), id="token-region", style={"display": "contents"}),
+        h.frame(source=slots(TOKEN_SLOT), id="token-region", classes=["rx-contents"]),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` 会对着 `#main` 解析，而它是按内容定尺寸的 flex 条目 ——
         # 于是窄页面会把一个窄宽度交给外壳，页头跟着一起缩。
         # 出路是用窗口自己的单位（`main.css` 里印的就是这个失败）。
-        style={"width": "min(1240px, 100vw)", "margin": "0 auto"},
+        classes=["rx-demo-shell"],
         id="shell",
     )
 
@@ -263,7 +262,7 @@ def home_page(ctx, match):
                 h.text("这个应用只用 SDK 写出来：回声、列表、表单、拖拽，加三条路由。", variant="muted"),
                 grid={"grid-template-rows": "auto auto"},
                 # 标题也是个 grid 条目：它横跨两列，所以两列卡片从它下面开始，而不是在它旁边。
-                style={"grid-column": "1 / -1"},
+                classes=["span-all"],
                 id="home-title",
             ),
             h.frame(
@@ -298,8 +297,7 @@ def home_page(ctx, match):
                         accept={"tag": "row"},
                         sink=slots / "row" / "archive",
                         grid={"place-items": "center"},
-                        style={"border": "var(--border-width) var(--border-style) var(--border-color)", "border-style": "dashed",
-                               "min-height": "72px"},
+                        classes=["rx-dropzone"],
                         id="archive",
                     ),
                     h.text(source=slots / "archived", id="archived"),
@@ -327,7 +325,7 @@ def home_page(ctx, match):
                     ),
                     h.frame(
                         h.button("登录"),
-                        style={"flex": "0 0 auto", "align-self": "end"},
+                        classes=["rx-login-press"],
                         id="login-press",
                     ),
                     sink=slots(LOGIN),
@@ -345,15 +343,14 @@ def home_page(ctx, match):
                 variant="card",
                 id="card-login",
             ),
-            # 脚注也是 grid 条目，而且横跨：文本节点没有样式，所以承载位置的是套着它的
-            # 一个 frame。
+            # 脚注也是 grid 条目，而且横跨：留在 frame 里，让位置类落在一个盒子上而不是行内文本上。
             h.frame(
                 h.text(
                     "accrete 没有带 URL 的类型：页面之间靠上面那个表单提交，生产者回一帧新结构"
                     "加上新的路径标记，runtime 把标记镜像进地址栏。",
                     variant="muted",
                 ),
-                style={"grid-column": "1 / -1"},
+                classes=["span-all"],
                 id="home-note",
             ),
             grid={"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px",

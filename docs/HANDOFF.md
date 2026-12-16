@@ -80,15 +80,14 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
   没有翻译层、没有信封。M1.7 之前的 `ops` 方言已随壳删除——别照着旧文档或旧提交把它写回来。
 - **入站只认动作数组**：对象（旧信封 `{ev, sender, content}`、壳的 `{op, …}`）整帧拒收，理由点名它看到的键
   （`ingest.check_frame`）。2026-10-29 起连「信封长什么样」都不在这一层判——线上没有信封。
-- **闭集只有一份**：`reflux/sdk/closed.py` 从生成的模型算允许的键（取 alias，减 profile 的 `hidden_attrs`），
+- **闭集只管形状，不管类名**：`reflux/sdk/closed.py` 从生成的模型算允许的键（取 alias，减 profile 的 `hidden_attrs`＝`style`），
   构造期（`wire`）与边界（`ingest`）共用。别在 `ingest.py` 里再写一张类型/属性表。
 - **`profile.expose` 不是线封闭度**：它是构造器面。`stamp` 节点线上合法（`tmpl` 展开的替换节点），只是没有建造器。
 - **槽名在入站判不了**：「这个槽名声明过吗」要会话持着它发出去的树（影子状态），归 SDK 构造期。别为了它给
   session 加一份树。
 - **拒收是整帧、会话存活、计数带身份**：`App.stats["refused"]` ＋ 日志里的会话／路径／第几条 op／原因。
   渲染器的降级只有 `warn`，我们这一侧每一个数字都要自己留。
-- **令牌是唯一的 class 通路**：生产端只写 `variant=`（profile 的闭集合），SDK 低成 `attrs.class`；`closed.py`
-  只在声明过变体的类型上放行 `class`，且每个元素必须是令牌。`selector` 一律隐藏。别给生产端开自由 class。
+- **class 开放，style 归宿主**：生产端用 `classes=`（Python 关键字；wire 仍是 `attrs.class` 的字符串列表；字符串按空白拆）组合 fluxen 的语义特质；`profile.tokens` 的 `variant=` 只是可选预设（名字错当场报出整张表，预设类在前、显式类在后）；`closed.py` 只检查 `class` 是字符串列表，不查名字白名单。`style` 在 `hidden_attrs` 里：生成器不出 `style=`，`closed.problem` 对任何 `attrs.style`（含 `addon` 自由袋）拒绝 `style is host-owned; use classes`。`selector` 不是隐藏项。
 - **生产者侧两条规则在 `wire`**：一帧超过 `MAX_OPS_PER_FRAME` 拒建、一棵树里同一个 id 出现两次拒建
   （`reflux/protocol.py` 是那两个协议数字的唯一来源）。服务端那道门独立复核，两条都要留。
 - **上行的时机是渲染器的**：`input`（含 `multiline`）在 **Enter**（全仓没有 blur），空值不上行；`tag` 被 `input`／`picker`（与嵌套的 `loom`）读（回车提交进 loom，loom 的 `submit` 一次发出全部字段）；帧的 `id` = 发射节点自身，空 id 无键。写门之前先读 `ui_leptos`。
@@ -131,7 +130,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 reflux/protocol.py             协议自己的两个数字：MAX_OPS_PER_FRAME、RESERVED_PREFIX
 reflux/wire.py                 出帧层：八个 action（帧就是数组）；生产者侧两条规则（上限、树内 id 唯一）
 reflux/ingest.py               入站校验：Device.send 的出帧门 + App.handle 的入站门，整帧拒收＋计数
-reflux/sdk/closed.py           闭集：从生成的模型算允许的键（取 alias），减 profile 的 hidden_attrs
+reflux/sdk/closed.py           闭集：从生成的模型算允许的键（取 alias），减 profile 的 hidden_attrs（style）
 reflux/sdk/_parse.py           手写：parse／dump 边界（dump 补 by_alias）与 Source／Sink 组装
 reflux/sdk/markers.py          手写：两个保留 id 与 page()（`reflux:path`／`reflux:title`），不进词表
 reflux/application.py          App：挂载表 + /ws + 注册表 + 页面钩子 + 设备表 + 存储指针
@@ -152,7 +151,7 @@ examples/pacing.py             走查共用的节奏（编号步骤、一次 Ent
 tools/serve.py                 只伺服 www/，不声明页面；起法与停法是 `app.serve_forever()` 一行
 www/index.html                 页面：静态；`#main` 钉通道与编码；<base href="/">
 www/static/reflux.js           客户端 runtime：标记镜像、hello、popstate、TOKENS 上色（只读 DOM，不持 socket）
-www/static/reflux.css          @layer reflux 的令牌规则 + 藏两个保留标记
+www/static/reflux.css          @layer reflux 的令牌／宿主规则（rx-swatch-*、rx-demo-* 等）+ 藏两个保留标记
 www/static/logo.svg            页面自己的图片资产（fixture 与示例都用它）
 www/static/vendor/fluxen/      装出来的渲染器包 + versions.json（gitignore，不入仓库；`tools/vendor.py fetch` 取最新 release）
 reflux/testing/cdp.py          CDP 夹具：open_page（起服务、等启动、注入 error hook）、真鼠标/按键、Ws 客户端（`tools/cdp.py` 转发）

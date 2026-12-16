@@ -170,9 +170,21 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue(callable(getattr(sdk, const)), const)
 
     def test_the_hidden_attr_is_unreachable(self):
-        # `class` only reaches the wire through the token lane (`variant=`); there is no free string.
+        # `style` is host-owned: no builder keyword, no free inline style. `class` is a normal
+        # builder keyword (`classes`) and its list reaches the wire as it is.
         with self.assertRaises(TypeError):
-            sdk.text("x", class_=["free-form"])
+            sdk.frame(style={"padding": "2px"})
+        self.assertEqual(sdk.dump(sdk.text("x", classes=["free-form"]))["attrs"], {"class": ["free-form"]})
+        self.assertEqual(
+            sdk.dump(sdk.link("x", href="/a", classes="is-hover-line edge-bottom primary"))["attrs"],
+            {"class": ["is-hover-line", "edge-bottom", "primary"], "href": "/a"},
+        )
+        # A preset bundle and explicit classes compose: preset first, explicit after.
+        self.assertEqual(
+            sdk.dump(sdk.text("x", variant="muted", classes=["rx-custom"]))["attrs"]["class"],
+            ["rx-muted", "rx-custom"],
+        )
+        self.assertEqual(PROFILE["hidden_attrs"], ["style"])
         # `selector` is not hidden: ADR 0031 §4 makes it an entry's field name, so it is data.
         self.assertEqual(sdk.dump(sdk.text("x", selector="name"))["attrs"], {"selector": "name"})
 
@@ -196,7 +208,7 @@ class ProfileTest(unittest.TestCase):
         self.assertIn("heading-1", str(caught.exception))  # the refusal lists the set
 
     def test_only_declared_types_offer_a_variant(self):
-        """A type the profile gives no variants has no `variant=` at all — not an inert one."""
+        """`variant=` is a preset sugar: present only where the profile declares presets."""
         self.assertIn("variant", inspect.signature(sdk.text).parameters)
         self.assertNotIn("variant", inspect.signature(sdk.image).parameters)
         # Every declared token belongs to a type the builders expose, and vice versa.
@@ -205,6 +217,9 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue(PROFILE["types"][tag]["expose"], tag)
             self.assertTrue(variants, tag)
             self.assertTrue(all(isinstance(v, str) and v for v in variants.values()), tag)
+        # `classes=` is on every exposed builder whose attrs carry a class field.
+        for const in ("frame", "text", "tiles", "link", "image", "panel", "button"):
+            self.assertIn("classes", inspect.signature(getattr(sdk, const)).parameters, const)
 
     def test_builder_defaults_are_the_schema_defaults(self):
         for const, cls in ARMS:

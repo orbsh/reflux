@@ -9,8 +9,8 @@ scope, path, default), a write a `Sink` (dest, scope, path), a `loom` packs its 
 named by its own `tag`, the exit on the loom's `sink`, the timing in `attrs.submit`), and a
 multi-line field is `input` with `multiline`. The types that used to be separate are folded: `fold`/`popup`/`layer`/
 `float`/`portal` are one `panel` (`place` + `state`), `form` is `loom`, `textarea` is
-`input.multiline`, `group`/`grab`/`dock` are one `frame` (`style` / `draggable` / `accept` + `sink`),
-and a row of a grid is `entry`.
+`input.multiline`, `group`/`grab`/`dock` are one `frame` (`draggable` / `accept` + `sink`; placement
+and traits live in `classes`), and a row of a grid is `entry`.
 
 Two marks, both facts rather than taste:
 
@@ -52,15 +52,14 @@ NODES: dict[str, dict] = {
     # other one, and it is what puts a reserved id on the DOM.
     # ADR 0034: a frame is the only box that carries cargo, and the two directions share the box —
     # as a source (`draggable`, its cargo the subtree itself), as a landing (`accept` + `sink`), or
-    # both. This one is both, so the gate sees each: the drop class, the sink and the style surface
-    # `group` used to have.
+    # both. This one is both, so the gate sees each: the drop class, the sink and the classes surface.
     "frame": {
         "type": "frame",
         "id": "t3-frame",
         "attrs": {
             "draggable": {"tag": "note"},
             "accept": {"tag": "note"},
-            "style": {"padding": "2px"},
+            "class": ["box"],
         },
         "sink": {"dest": "gate.dock"},
         "children": [text("frame")],

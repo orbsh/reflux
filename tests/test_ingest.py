@@ -118,10 +118,21 @@ class TestTheNode(unittest.TestCase):
     def test_an_unknown_field(self) -> None:
         refused(self, frame(hand("create", {"type": "text", "name": "x"})), "'name' is not a field of 'text'")
 
-    def test_class_is_the_only_hidden_attribute(self) -> None:
-        # `class` reaches the wire only as the token lane (next test) — `text` has variants, so a
-        # stray name is refused by the token check, and a type without any has no `class` key at all.
-        refused(self, frame(hand("create", {"type": "text", "attrs": {"class": ["x"]}})), "'x' is not a token of 'text'")
+    def test_class_is_an_open_list_and_style_is_hidden(self) -> None:
+        # Class names are the CSS vocabulary; the boundary checks the shape (a list of strings),
+        # not membership in a profile table. Inline style is host-owned and refused everywhere.
+        ingest.check_frame(frame(hand("create", {"type": "text", "attrs": {"class": ["x"]}})))
+        ingest.check_frame(frame(hand("create", {"type": "text", "attrs": {"class": ["rx-heading-1", "rx-custom"]}})))
+        refused(
+            self,
+            frame(hand("create", {"type": "text", "attrs": {"class": "rx-muted"}})),
+            "class must be a list of class names",
+        )
+        refused(
+            self,
+            frame(hand("create", {"type": "frame", "attrs": {"style": {"padding": "2px"}}})),
+            "style is host-owned; use classes",
+        )
         refused(
             self,
             frame(hand("create", {"type": "text", "attrs": {"format": "x", "nope": 1}})),
@@ -132,7 +143,6 @@ class TestTheNode(unittest.TestCase):
         ingest.check_frame(frame(hand("create", {"type": "entry", "children": [
             {"type": "text", "attrs": {"selector": "name"}, "source": {"default": "a"}},
         ]})))
-        # A bundle variant is a set of individual class names; each passes the closed set.
         ingest.check_frame(frame(hand("create", {"type": "frame", "attrs": {"class": ["primary", "is-border"]}})))
 
     def test_a_leaked_python_spelling_is_refused(self) -> None:
@@ -173,24 +183,20 @@ class TestTheNode(unittest.TestCase):
             "'bind' is not a field of 'text'",
         )
 
-    def test_the_token_lane_is_closed_at_the_boundary(self) -> None:
-        # The builders lower a variant name to a class; a producer that hand-writes the class gets
-        # exactly the profile's set — nothing else, and no type without variants at all.
-        ingest.check_frame(frame(hand("create", {"type": "text", "attrs": {"class": ["rx-heading-1"]}})))
-        refused(
-            self,
-            frame(hand("create", {"type": "text", "attrs": {"class": ["rx-heading-9"]}})),
-            "'rx-heading-9' is not a token of 'text'",
-        )
-        refused(
-            self,
-            frame(hand("create", {"type": "image", "attrs": {"class": ["rx-card"]}})),
-            "'class' is not an attribute of 'image'",
-        )
+    def test_the_class_list_is_open_but_shaped(self) -> None:
+        # Class names are traits from the stylesheet, not a profile allowlist: any name is inert
+        # if the sheet has no rule, and combinations compose across presets.
+        ingest.check_frame(frame(hand("create", {"type": "text", "attrs": {"class": ["rx-custom"]}})))
+        ingest.check_frame(frame(hand("create", {"type": "image", "attrs": {"class": ["rx-card"]}})))
         refused(
             self,
             frame(hand("create", {"type": "text", "attrs": {"class": "rx-muted"}})),
-            "class must be a list of token names",
+            "class must be a list of class names",
+        )
+        refused(
+            self,
+            frame(hand("create", {"type": "image", "attrs": {"class": [1]}})),
+            "class must be a list of class names",
         )
 
     def test_a_free_form_bag_takes_keys_no_one_declared(self) -> None:
@@ -204,10 +210,15 @@ class TestTheNode(unittest.TestCase):
                     {
                         "type": "addon",
                         "url": "/module.js",
-                        "attrs": {"style": "height: 200px", "data-mode": "x"},
+                        "attrs": {"class": "rx-demo-fill", "data-mode": "x"},
                     },
                 )
             )
+        )
+        refused(
+            self,
+            frame(hand("create", {"type": "addon", "url": "/module.js", "attrs": {"style": "height: 200px"}})),
+            "style is host-owned; use classes",
         )
         refused(
             self,
