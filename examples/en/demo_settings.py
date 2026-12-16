@@ -22,12 +22,13 @@ is picked by kind, and the browser table checks by kind too — so the three pla
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
 
 **The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there —
-**twenty** of them: thirteen semantic colours (every fillable role has its `--on-*` foreground: `primary` /
-`on-primary`, `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` / `on-disabled`, `warn` /
-`on-warn`, `error` / `on-error`, and `border-color`), four form knobs (`round` / `input-round` / `border-width`
-/ `border-style`), and three type/focus knobs (`focus-width` / `font-size` / `font-family`). `--bg` / `--fg`
-are `light-dark(a, b)` pairs, and together with the derived section (`surface` / `muted-fg` / `wash` / `ring` /
-`ink` / `gloss` / `shadow-color` / `shadow-ink` / size steps) they are listed in `DERIVED`.
+**twenty-two** of them: the text/background endpoints (`fg` / `bg`, a `light-dark(a, b)` pair by default,
+replaced as a single value when set), thirteen semantic colours (every fillable role has its `--on-*`
+foreground: `primary` / `on-primary`, `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` /
+`on-disabled`, `warn` / `on-warn`, `error` / `on-error`, and `border-color`), four form knobs (`round` /
+`input-round` / `border-width` / `border-style`), and three type/focus knobs (`focus-width` / `font-size` /
+`font-family`). Derived values (`surface` / `muted-fg` / `wash` / `ring` / `ink` / `gloss` / `shadow-color` /
+`shadow-ink` / size steps) are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
@@ -69,6 +70,8 @@ __all__ = [
 CONFIG = "__CONFIG__"  # fluxen's page-options slot: `#main` has no `data-config`, so this is the default name
 
 TOKENS: dict[str, str] = {
+    "fg": "color",
+    "bg": "color",
     "primary": "color",
     "on-primary": "color",
     "secondary": "color",
@@ -92,8 +95,6 @@ TOKENS: dict[str, str] = {
 }
 
 DERIVED: dict[str, str] = {
-    "fg": "a light-dark pair: one member can carry one value",
-    "bg": "a light-dark pair: one member can carry one value",
     "surface": "a step mixed from bg and fg",
     "muted-fg": "55% of fg mixed toward bg: muted text",
     "wash": "12% of fg: the hover ground",
@@ -113,7 +114,7 @@ FORM = ["round", "input-round", "border-width", "border-style"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "palette",
-        "Semantic colour · thirteen roles (oklch triples L C H)",
+        "Semantic colour · fifteen roles (text, background, and thirteen roles; oklch triples L C H)",
         [n for n, k in TOKENS.items() if k == "color"],
     ),
     (
@@ -129,6 +130,8 @@ GROUPS: list[tuple[str, str, list[str]]] = [
 ]
 
 LABELS: dict[str, str] = {
+    "fg": "Text",
+    "bg": "Background",
     "primary": "Primary",
     "on-primary": "On primary",
     "secondary": "Secondary",
@@ -152,6 +155,8 @@ LABELS: dict[str, str] = {
 }
 
 CORE: dict[str, str] = {
+    "fg": "0.18 0 0",
+    "bg": "1 0 0",
     "primary": "0.7 0.12 182.49",
     "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
@@ -176,7 +181,7 @@ CORE: dict[str, str] = {
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
 
-# All thirteen semantic colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
+# All fifteen semantic colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
 # hover opens three sliders (L, C, H, each with a number box). What the field packs is the `L C H` triple, so
 # the member, the validators and the browser never learn that a control was involved. Lightness is one of the
 # three now — there is no per-token constant pinning it any more.
@@ -488,7 +493,7 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's semantic layer: the colour set is **thirteen roles**, each a swatch with a copyable "
+            "core.css's semantic layer: the colour set is **fifteen roles** (text, background, and thirteen roles), each a swatch with a copyable "
             "`oklch()` literal — a hover opens the L / C / H sliders; form is numbers (radii, border width) and "
             "a style to click; type is a size (number) and a font stack (text). What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "

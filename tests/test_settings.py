@@ -305,7 +305,7 @@ class TestTheTables(unittest.TestCase):
         root = self.token_names()
         self.assertEqual(sorted(root), sorted(set(settings.TOKENS) | set(settings.DERIVED)))
         base_names = set(re.findall(r"--([a-z-]+)\s*:", base))
-        self.assertEqual(sorted(base_names), sorted(set(settings.TOKENS) | {"bg", "fg"}), "the semantic base is the table plus bg/fg")
+        self.assertEqual(sorted(base_names), sorted(settings.TOKENS), "the semantic base is the table")
 
     def test_the_browser_table_is_the_server_table(self):
         script = (Path(__file__).resolve().parent.parent / "www/static/reflux.js").read_text(encoding="utf-8")

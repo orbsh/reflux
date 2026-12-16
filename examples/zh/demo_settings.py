@@ -15,12 +15,11 @@
 么种类"，页面按它生成控件、校验按种类选，浏览器侧那张表也按种类查。三处于是只有一份事实——名字
 （去掉 `--` 就是 `:root` 上的变量名）与种类；加一个令牌是往表里加一行，不是改三处。
 
-**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子放在那里，一共**二十个**——十三个语义
-颜色（每个可填充的角色都带它的 `--on-*` 前景：`primary`／`on-primary`、`secondary`／`on-secondary`、
+**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子放在那里，一共**二十二个**——文字与背景（`fg`／`bg`，缺省是 `light-dark(a,b)` 成对值，显式设置时覆盖成单值）、
+十三个语义颜色（每个可填充的角色都带它的 `--on-*` 前景：`primary`／`on-primary`、`secondary`／`on-secondary`、
 `accent`／`on-accent`、`disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error` 与 `border-color`）、
 四个形式（`round`／`input-round`／`border-width`／`border-style`）、三个字／焦点值（`focus-width`／`font-size`／`font-family`）。
-`--bg`／`--fg` 是 `light-dark(a, b)` 成对值，和派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／
-`shadow-color`／`shadow-ink`／字号阶）一起列在 `DERIVED`。
+派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`／字号阶）列在 `DERIVED`。
 
 **颜色是 `oklch` 三元组**：成员值存 `L C H`（三个数），`oklch(...)` 只在 `reflux.js` 里合成为一次——
 于是"颜色空间"是一个决定，不是散在十几个值里的字符串。空值 = 不设 = core 的缺省（成对的
@@ -62,6 +61,8 @@ __all__ = [
 CONFIG = "__CONFIG__"  # fluxen 的页面选项槽：`#main` 上没有 `data-config`，就是缺省名
 
 TOKENS: dict[str, str] = {
+    "fg": "color",
+    "bg": "color",
     "primary": "color",
     "on-primary": "color",
     "secondary": "color",
@@ -85,8 +86,6 @@ TOKENS: dict[str, str] = {
 }
 
 DERIVED: dict[str, str] = {
-    "fg": "light-dark 成对值：一个成员只能带一个值",
-    "bg": "light-dark 成对值：一个成员只能带一个值",
     "surface": "从 bg / fg 混出来的层",
     "muted-fg": "fg 与 bg 的 55% 混合：弱化文字",
     "wash": "fg 的 12% 覆盖：指针停留的底色",
@@ -106,7 +105,7 @@ FORM = ["round", "input-round", "border-width", "border-style"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "palette",
-        "语义色 · 十三个颜色（oklch 三元组 L C H）",
+        "语义色 · 十五个颜色（文字／背景与十三个角色，oklch 三元组 L C H）",
         [n for n, k in TOKENS.items() if k == "color"],
     ),
     (
@@ -122,6 +121,8 @@ GROUPS: list[tuple[str, str, list[str]]] = [
 ]
 
 LABELS: dict[str, str] = {
+    "fg": "文字颜色",
+    "bg": "背景颜色",
     "primary": "主色",
     "on-primary": "主色上的字",
     "secondary": "次色",
@@ -145,6 +146,8 @@ LABELS: dict[str, str] = {
 }
 
 CORE: dict[str, str] = {
+    "fg": "0.18 0 0",
+    "bg": "1 0 0",
     "primary": "0.7 0.12 182.49",
     "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
@@ -470,7 +473,7 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("设置", variant="heading-1"),
         h.text(
-            "core.css 的 semantic 层：语义色是**十三个角色**，每个都是一块方片加可复制的 `oklch()` 字面量——"
+            "core.css 的 semantic 层：语义色是**十五个角色**（文字、背景与十三个角色），每个都是一块方片加可复制的 `oklch()` 字面量——"
             "悬浮展开 L／C／H 三根滑块；形式填数字（圆角、边框宽）与一个线型；字是字号（数字）与字体栈（文本）。"
             "存的是 oklch 三元组 `L C H`（亮度 0–1、彩度 0–0.4、色相 0–360）。值一变本机立刻生效，同时上行到服务端记住（ADR 0001）。",
             variant="muted",

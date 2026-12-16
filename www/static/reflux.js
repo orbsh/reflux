@@ -29,6 +29,8 @@ const TOKEN_KEY = "reflux:token";
 // core.css 的 `:root` 令牌面 -> 种类。表是白名单：成员不在表里，就不上色。变量名由成员名加 `--` 得到，
 // 所以没有第二张对照表；加一个令牌是加一行（服务端那张表是同一份事实，测试钉着两边相等）。
 const TOKENS = {
+  fg: "color",
+  bg: "color",
   primary: "color",
   "on-primary": "color",
   secondary: "color",
@@ -53,8 +55,15 @@ const TOKENS = {
 
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
 
-// 区域根只覆写表里的叶子；不再有 `--border` 简写需要在根上重算——`.is-border` 直接读
-// `--border-width` / `--border-style` / `--border-color`，后者的局部值就在区域根上生效。
+// 区域根只覆写表里的叶子；`--fg`/`--bg` 是根上派生值（surface/muted-fg/wash/ring）的输入，
+// 而 `var()` 在声明处（`:root`）代入，所以这里只在它们被设置时把四个派生值按同一配方重写到
+// 区域根；清空后撤掉，缺省继承回 `:root`。`sketch` 的 `--surface: var(--bg) !important` 仍胜出。
+const MODE_DERIVED = [
+  ["--surface", "color-mix(in oklab, var(--bg) 95%, var(--fg))"],
+  ["--muted-fg", "color-mix(in oklab, var(--fg) 55%, var(--bg))"],
+  ["--wash", "color-mix(in oklab, var(--fg) 12%, transparent)"],
+  ["--ring", "color-mix(in oklab, var(--fg) 18%, transparent)"],
+];
 
 // 一个成员值 -> 这个成员该写进 `--*` 的东西。null 表示"不设"（空值）或"不合法"，两种都撤掉属性：
 // 前者是用户的意图（回到样式表的缺省），后者是不猜一个近似的。
@@ -92,6 +101,12 @@ function paint() {
     const variable = `--${member}`;
     if (value === null) root.style.removeProperty(variable);
     else root.style.setProperty(variable, value);
+  }
+  const modeSet =
+    root.style.getPropertyValue("--fg") !== "" || root.style.getPropertyValue("--bg") !== "";
+  for (const [variable, value] of MODE_DERIVED) {
+    if (modeSet) root.style.setProperty(variable, value);
+    else root.style.removeProperty(variable);
   }
 }
 
