@@ -4,7 +4,7 @@ Status: **Accepted**（2026-11-25），**已落地**：`examples/{zh,en}/demo_se
 
 ## 1. 三条需求，一个已有的机制
 
-设置页要能改 core.css 的 **`@layer options`**——十三个宿主可以整体替换的叶子：六个调色板名字、四个形式（圆角、输入框圆角、边框宽、线型）、三个字（焦点环宽、字号、字族）——加线框模式（手绘边框），以及"刷新之后还是我选的那样"。前两样看着像渲染器的事，其实 fluxen 已经把机制做完了，本仓要做的只是用它。
+设置页要能改 core.css 的 **`@layer semantic` 基础段**——二十七个宿主可以整体替换的叶子，分主题（十三个颜色角色）、排版（文字／背景、字号、字体栈、行距、缩进、留白）与装饰（圆角、边框、焦点环、阴影浓度、模糊）三块——加线框模式（手绘边框），以及"刷新之后还是我选的那样"。前两样看着像渲染器的事，其实 fluxen 已经把机制做完了，本仓要做的只是用它。
 
 fluxen ADR 0038 §2 定的形状：**页面选项是一个槽里的一个对象**，槽名由 `#main[data-config]` 给（缺省 `__CONFIG__`，本仓的 `#main` 没写这个属性，所以就是缺省），成员**逐个**决定——页面自己那一半先，远侧（生产端）在后。§3 再给一条：生效的对象按**标量成员**镜像成文档根上的 `data-<member>` 属性，一个 effect、一个成员一条属性。线框是 `sketch` 成员：`true` 时渲染器自己用 roughr 画边框（§3-4），`normal` 时一个节点都不多。
 
@@ -54,18 +54,21 @@ fluxen ADR 0038 §2 定的形状：**页面选项是一个槽里的一个对象*
 - 不新增线上词汇：没有 settings 帧、没有新动作、没有第二个协议。
 - 不把持久化放进框架：`App` 不碰磁盘，落盘属于示例应用（`--settings <path>`，缺省 `./.demo-settings.json`，入 `.gitignore`）。
 - 不在 `reflux.js` 里做"任意属性 → 任意变量"：表就是白名单，校验也在表里。浏览器不是可信的一侧，服务端另有一道。
-## 8. 导出的令牌面（2026-12-16：就是 `@layer semantic` 基础段的二十二个叶子）
+## 8. 导出的令牌面（2026-12-16：就是 `@layer semantic` 基础段的二十七个叶子，分主题／排版／装饰三块）
 
-core.css 把层序写在第一行（`@layer options, tokens, reset, components, utilities, custom;`）；`options` 是最弱的一层，也是**宿主唯一该写的一层**——往后追加就赢，同一层、后出现，不打架、不用 `!important`、不碰皮肤（fluxen ADR 0055）。这一层的叶子是十三项，设置页的表就是它：
+core.css 把层序写在第一行（`@layer semantic, reset, components, utilities, custom;`）；`semantic` 是最弱的一层，也是**宿主唯一该写的一层**——往后追加就赢，同一层、后出现，不打架、不用 `!important`、不碰皮肤（fluxen ADR 0069、0070）。这一层的叶子是二十七项，分主题／排版／装饰三块，设置页的表就是它：
 
-| 组 | 令牌 | 种类与值 |
+| 块 | 令牌 | 种类与值 |
 |---|---|---|
-| 语义色 | 文字与背景端点 `fg` `bg`，以及十三个角色／对比色：`primary` `on-primary`、`secondary` `on-secondary`、`accent` `on-accent`、`disabled` `on-disabled`、`warn` `on-warn`、`error` `on-error`、`border-color` | color：`L C H` 三元组（亮度 0–1、彩度 0–0.4、色相 0–360），浏览器侧合成 `oklch(...)` |
-| 形式 | `round` `input-round` `border-width` `focus-width` `font-size` | length：数字 0–64，浏览器侧补 `px` |
-| 形式 | `border-style` | keyword：`solid` `dashed` `dotted` `double` `none` |
-| 字 | `font-family` | font：一个字体栈——单个值、单行、≤120 字、不带 `;`／花括号／尖括号 |
+| 主题 | `primary` `on-primary` `secondary` `on-secondary` `accent` `on-accent` `disabled` `on-disabled` `warn` `on-warn` `error` `on-error` `border-color` | color：`L C H` 三元组（亮度 0–1、彩度 0–0.4、色相 0–360），浏览器侧合成 `oklch(...)` |
+| 排版 | `fg` `bg` `font-size` `indent` `pad` | color 或 length（`fg`/`bg` 缺省成对 `light-dark()`，赋值按单值覆盖） |
+| 排版 | `line-height` | number：0.5–3 的无量纲数 |
+| 排版 | `font-family` | font：一个字体栈——单个值、单行、≤120 字、不带 `;`／花括号／尖括号 |
+| 装饰 | `round` `input-round` `border-width` `focus-width` `blur` | length：数字 0–64，浏览器侧补 `px` |
+| 装饰 | `border-style` | keyword：`solid` `dashed` `dotted` `double` `none` |
+| 装饰 | `shadow-opacity` | ratio：0–1 的无量纲数 |
 
-语义层的派生段不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`surface`／`muted-fg`／`wash`／`ring` 从 `fg`／`bg` 混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色，字号阶是固定台阶。`fg`／`bg` 缺省是 `light-dark()` 成对值，在设置页显式赋值时按单值覆盖两套模式（清空恢复成对缺省）；`reflux.js` 在区域根上同步重写依赖它们的四个派生值。没有 `--border` 简写：`.is-border` 等消费点直接拼宽／线型／色（fluxen ADR 0069）。**测试钉三条**：语义基础段的名字集合恰好等于 `TOKENS`（叶子不能被藏进 `DERIVED`）、两段合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
+语义层的派生段不在表里，在 `DERIVED` 里逐条写着为什么不是一个设置项：`surface`／`muted-fg`／`wash`／`ring` 从 `fg`／`bg` 混出来，`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色，`pad-sm`／`pad-md`／`pad-wide` 从 `pad` 派生，字号阶是固定台阶。`fg`／`bg` 缺省是 `light-dark()` 成对值，在设置页显式赋值时按单值覆盖两套模式（清空恢复成对缺省）；`reflux.js` 在区域根上同步重写依赖基础叶子的派生值。没有 `--border` 简写：`.is-border` 等消费点直接拼宽／线型／色（fluxen ADR 0069、0070）。**测试钉三条**：语义基础段的名字集合恰好等于 `TOKENS`（叶子不能被藏进 `DERIVED`）、两段合起来每个令牌都在 `TOKENS` 或 `DERIVED` 里、浏览器侧那张表与服务端相等。
 
 五条随之定下的事实：
 
@@ -78,7 +81,7 @@ core.css 把层序写在第一行（`@layer options, tokens, reset, components, 
 ## 9. 颜色是点出来的（`oklch` 颜色字段，2026-11-25；控件 2026-11-26 换过）
 
 颜色最初是文本框：让人手写 `L C H` 三个数。那样"能调"是能调，但它不是调色板——挑颜色的人看着一片颜色，
-而不是一串数字。现在**六个颜色令牌共用同一个颜色字段**（渲染器的 `color` 节点——2026-11-25 叫 `disc`，
+而不是一串数字。现在**十五个颜色令牌共用同一个颜色字段**（渲染器的 `color` 节点——2026-11-25 叫 `disc`，
 fluxen ADR 0048；2026-11-26 换了这个手势，ADR 0052）：
 
 - **行内只站一块方片**：16px 的色块，右边是它可复制的 `oklch()` 字面量，高度就是一行字。六个令牌排下来不再被

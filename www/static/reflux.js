@@ -29,40 +29,62 @@ const TOKEN_KEY = "reflux:token";
 // core.css 的 `:root` 令牌面 -> 种类。表是白名单：成员不在表里，就不上色。变量名由成员名加 `--` 得到，
 // 所以没有第二张对照表；加一个令牌是加一行（服务端那张表是同一份事实，测试钉着两边相等）。
 const TOKENS = {
-  fg: "color",
-  bg: "color",
-  primary: "color",
+  "primary": "color",
   "on-primary": "color",
-  secondary: "color",
+  "secondary": "color",
   "on-secondary": "color",
-  accent: "color",
+  "accent": "color",
   "on-accent": "color",
-  disabled: "color",
+  "disabled": "color",
   "on-disabled": "color",
-  warn: "color",
+  "warn": "color",
   "on-warn": "color",
-  error: "color",
+  "error": "color",
   "on-error": "color",
   "border-color": "color",
-  round: "length",
+  "fg": "color",
+  "bg": "color",
+  "font-size": "length",
+  "font-family": "font",
+  "line-height": "number",
+  "indent": "length",
+  "pad": "length",
+  "round": "length",
   "input-round": "length",
   "border-width": "length",
   "border-style": "keyword",
   "focus-width": "length",
-  "font-size": "length",
-  "font-family": "font",
+  "shadow-opacity": "ratio",
+  "blur": "length",
 };
 
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
 
-// 区域根只覆写表里的叶子；`--fg`/`--bg` 是根上派生值（surface/muted-fg/wash/ring）的输入，
-// 而 `var()` 在声明处（`:root`）代入，所以这里只在它们被设置时把四个派生值按同一配方重写到
-// 区域根；清空后撤掉，缺省继承回 `:root`。`sketch` 的 `--surface: var(--bg) !important` 仍胜出。
-const MODE_DERIVED = [
-  ["--surface", "color-mix(in oklab, var(--bg) 95%, var(--fg))"],
-  ["--muted-fg", "color-mix(in oklab, var(--fg) 55%, var(--bg))"],
-  ["--wash", "color-mix(in oklab, var(--fg) 12%, transparent)"],
-  ["--ring", "color-mix(in oklab, var(--fg) 18%, transparent)"],
+// 区域根只覆写表里的叶子；有些叶子喂着 `:root` 上的派生值，而 `var()` 在声明处代入，
+// 所以某组触发令牌被设置时，把对应派生值按 core.css 的同一配方重写到区域根；清空后撤掉。
+// `sketch` 的 `--surface: var(--bg) !important` 仍胜出。
+const DERIVED_FROM_BASE = [
+  {
+    when: ["--fg", "--bg"],
+    values: [
+      ["--surface", "color-mix(in oklab, var(--bg) 95%, var(--fg))"],
+      ["--muted-fg", "color-mix(in oklab, var(--fg) 55%, var(--bg))"],
+      ["--wash", "color-mix(in oklab, var(--fg) 12%, transparent)"],
+      ["--ring", "color-mix(in oklab, var(--fg) 18%, transparent)"],
+    ],
+  },
+  {
+    when: ["--pad"],
+    values: [
+      ["--pad-sm", "calc(var(--pad) * 0.2)"],
+      ["--pad-md", "calc(var(--pad) * 0.6)"],
+      ["--pad-wide", "calc(var(--pad) * 2) calc(var(--pad) * 8)"],
+    ],
+  },
+  {
+    when: ["--shadow-opacity"],
+    values: [["--shadow-ink", "oklch(from var(--shadow-color) l c h / var(--shadow-opacity))"]],
+  },
 ];
 
 // 一个成员值 -> 这个成员该写进 `--*` 的东西。null 表示"不设"（空值）或"不合法"，两种都撤掉属性：
@@ -77,6 +99,14 @@ function tokenValue(kind, raw) {
     if (![light, chroma, hue].every(Number.isFinite)) return null;
     if (light < 0 || light > 1 || chroma < 0 || chroma > 0.4 || hue < 0 || hue > 360) return null;
     return `oklch(${light} ${chroma} ${hue})`;
+  }
+  if (kind === "number") {
+    const value = Number(text);
+    return Number.isFinite(value) && value >= 0.5 && value <= 3 ? `${value}` : null;
+  }
+  if (kind === "ratio") {
+    const value = Number(text);
+    return Number.isFinite(value) && value >= 0 && value <= 1 ? `${value}` : null;
   }
   if (kind === "length") {
     const value = Number(text.replace(/px$/i, ""));
@@ -102,11 +132,12 @@ function paint() {
     if (value === null) root.style.removeProperty(variable);
     else root.style.setProperty(variable, value);
   }
-  const modeSet =
-    root.style.getPropertyValue("--fg") !== "" || root.style.getPropertyValue("--bg") !== "";
-  for (const [variable, value] of MODE_DERIVED) {
-    if (modeSet) root.style.setProperty(variable, value);
-    else root.style.removeProperty(variable);
+  for (const group of DERIVED_FROM_BASE) {
+    const active = group.when.some((token) => root.style.getPropertyValue(token) !== "");
+    for (const [variable, value] of group.values) {
+      if (active) root.style.setProperty(variable, value);
+      else root.style.removeProperty(variable);
+    }
   }
 }
 

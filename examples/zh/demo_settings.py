@@ -15,11 +15,13 @@
 么种类"，页面按它生成控件、校验按种类选，浏览器侧那张表也按种类查。三处于是只有一份事实——名字
 （去掉 `--` 就是 `:root` 上的变量名）与种类；加一个令牌是往表里加一行，不是改三处。
 
-**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子放在那里，一共**二十二个**——文字与背景（`fg`／`bg`，缺省是 `light-dark(a,b)` 成对值，显式设置时覆盖成单值）、
-十三个语义颜色（每个可填充的角色都带它的 `--on-*` 前景：`primary`／`on-primary`、`secondary`／`on-secondary`、
-`accent`／`on-accent`、`disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error` 与 `border-color`）、
-四个形式（`round`／`input-round`／`border-width`／`border-style`）、三个字／焦点值（`focus-width`／`font-size`／`font-family`）。
-派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`／字号阶）列在 `DERIVED`。
+**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子分成三块，一共**二十七个**——
+主题（十三个颜色角色：`primary`／`on-primary`、`secondary`／`on-secondary`、`accent`／`on-accent`、
+`disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error`、`border-color`）、
+排版（文字与留白：`fg`／`bg`、`font-size`／`font-family`、`line-height`、`indent`、`pad`）、
+装饰（`round`／`input-round`、`border-width`／`border-style`、`focus-width`、`shadow-opacity`、`blur`）。
+派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`、
+`pad-sm`／`pad-md`／`pad-wide`、字号阶）列在 `DERIVED`。
 
 **颜色是 `oklch` 三元组**：成员值存 `L C H`（三个数），`oklch(...)` 只在 `reflux.js` 里合成为一次——
 于是"颜色空间"是一个决定，不是散在十几个值里的字符串。空值 = 不设 = core 的缺省（成对的
@@ -61,8 +63,6 @@ __all__ = [
 CONFIG = "__CONFIG__"  # fluxen 的页面选项槽：`#main` 上没有 `data-config`，就是缺省名
 
 TOKENS: dict[str, str] = {
-    "fg": "color",
-    "bg": "color",
     "primary": "color",
     "on-primary": "color",
     "secondary": "color",
@@ -76,13 +76,20 @@ TOKENS: dict[str, str] = {
     "error": "color",
     "on-error": "color",
     "border-color": "color",
+    "fg": "color",
+    "bg": "color",
+    "font-size": "length",
+    "font-family": "font",
+    "line-height": "number",
+    "indent": "length",
+    "pad": "length",
     "round": "length",
     "input-round": "length",
     "border-width": "length",
     "border-style": "keyword",
     "focus-width": "length",
-    "font-size": "length",
-    "font-family": "font",
+    "shadow-opacity": "ratio",
+    "blur": "length",
 }
 
 DERIVED: dict[str, str] = {
@@ -93,7 +100,10 @@ DERIVED: dict[str, str] = {
     "ink": "阴影的绝对黑",
     "gloss": "玻璃的绝对白",
     "shadow-color": "var(--ink)",
-    "shadow-ink": "shadow-color 的 10% 覆盖",
+    "shadow-ink": "shadow-color 按 --shadow-opacity 的透明覆盖",
+    "pad-sm": "pad 的 20% 留白台阶",
+    "pad-md": "pad 的 60% 留白台阶",
+    "pad-wide": "pad 的 2 倍纵向、8 倍横向留白",
     "size-sm": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-md": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-lg": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
@@ -101,28 +111,19 @@ DERIVED: dict[str, str] = {
     "size-xxl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
 }
 
-FORM = ["round", "input-round", "border-width", "border-style"]
+THEME = [
+    "primary", "on-primary", "secondary", "on-secondary", "accent", "on-accent",
+    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color",
+]
+TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
+DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
 GROUPS: list[tuple[str, str, list[str]]] = [
-    (
-        "palette",
-        "语义色 · 十五个颜色（文字／背景与十三个角色，oklch 三元组 L C H）",
-        [n for n, k in TOKENS.items() if k == "color"],
-    ),
-    (
-        "form",
-        "形式 · 圆角、边框宽与线型",
-        FORM,
-    ),
-    (
-        "type",
-        "字与焦点 · 焦点环宽、字号、字族",
-        [n for n in TOKENS if n not in FORM and TOKENS[n] != "color"],
-    ),
+    ("theme", "主题 · 配色（十三个角色）", THEME),
+    ("typography", "排版 · 文字与留白", TYPOGRAPHY),
+    ("decoration", "装饰 · 边框、阴影与模糊", DECORATION),
 ]
 
 LABELS: dict[str, str] = {
-    "fg": "文字颜色",
-    "bg": "背景颜色",
     "primary": "主色",
     "on-primary": "主色上的字",
     "secondary": "次色",
@@ -136,18 +137,23 @@ LABELS: dict[str, str] = {
     "error": "错误",
     "on-error": "错误上的字",
     "border-color": "边框",
+    "fg": "文字颜色",
+    "bg": "背景颜色",
+    "font-size": "字号",
+    "font-family": "字体栈",
+    "line-height": "行距",
+    "indent": "缩进",
+    "pad": "留白",
     "round": "圆角",
     "input-round": "输入框圆角",
     "border-width": "边框宽",
     "border-style": "边框线型",
     "focus-width": "焦点环宽",
-    "font-size": "字号",
-    "font-family": "字体栈",
+    "shadow-opacity": "阴影浓度",
+    "blur": "模糊",
 }
 
 CORE: dict[str, str] = {
-    "fg": "0.18 0 0",
-    "bg": "1 0 0",
     "primary": "0.7 0.12 182.49",
     "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
@@ -161,18 +167,25 @@ CORE: dict[str, str] = {
     "error": "0.63 0.19 23.03",
     "on-error": "0.98 0 0",
     "border-color": "0.93 0 0",
+    "fg": "0.18 0 0",
+    "bg": "1 0 0",
+    "font-size": "20（1.25rem）",
+    "font-family": "Helvetica Neue, Tahoma, Arial, PingFangSC-Regular, Hiragino Sans GB, Microsoft Yahei, sans-serif",
+    "line-height": "1.5",
+    "indent": "20（1rem）",
+    "pad": "10（0.5rem）",
     "round": "10",
     "input-round": "0.35em（≈5.6px）",
     "border-width": "1",
     "border-style": "solid",
     "focus-width": "max(2px, 0.15em)",
-    "font-size": "20（1.25rem）",
-    "font-family": "Helvetica Neue, Tahoma, Arial, PingFangSC-Regular, Hiragino Sans GB, Microsoft Yahei, sans-serif",
+    "shadow-opacity": "0.1",
+    "blur": "10",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
 
-# 十三个语义颜色令牌共用一个**方片**：行内只站一块色块和它的 `oklch()` 字面量，悬浮才展开三根滑块
+# 十五个颜色令牌共用一个**方片**：行内只站一块色块和它的 `oklch()` 字面量，悬浮才展开三根滑块
 # （L、C、H 各一根，各带一个数字框）。字段打包的就是 `L C H` 三元组，所以成员值、校验器、浏览器那侧
 # 都不必知道有个控件。亮度也在这三根里——这一版没有「按令牌钉住」的常量了。
 
@@ -245,7 +258,35 @@ def _font(value: Any) -> str | None:
     return re.sub(r"\s*,\s*", ", ", text)
 
 
-_BY_KIND = {"color": _color, "length": _length, "keyword": _keyword, "font": _font}
+def _number(value: Any) -> str | None:
+    """无量纲数字，范围要读得通（行距 0.5–3）。"""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.5 <= number <= 3.0:
+        return None
+    return f"{number:g}"
+
+
+def _ratio(value: Any) -> str | None:
+    """0–1 的无量纲比例（透明度）。"""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.0 <= number <= 1.0:
+        return None
+    return f"{number:g}"
+
+
+_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font}
 
 MEMBERS: dict[str, Any] = {"sketch": _bool, **{name: _BY_KIND[kind] for name, kind in TOKENS.items()}}
 
@@ -473,8 +514,8 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("设置", variant="heading-1"),
         h.text(
-            "core.css 的 semantic 层：语义色是**十五个角色**（文字、背景与十三个角色），每个都是一块方片加可复制的 `oklch()` 字面量——"
-            "悬浮展开 L／C／H 三根滑块；形式填数字（圆角、边框宽）与一个线型；字是字号（数字）与字体栈（文本）。"
+            "core.css 的 semantic 层：主题／排版／装饰三块设置（主题十三个颜色角色，排版文字与留白，装饰边框、阴影与模糊）；颜色每个都是一块方片加可复制的 `oklch()` 字面量——"
+            "悬浮展开 L／C／H 三根滑块；其余填数字（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊）、线型或字体栈。"
             "存的是 oklch 三元组 `L C H`（亮度 0–1、彩度 0–0.4、色相 0–360）。值一变本机立刻生效，同时上行到服务端记住（ADR 0001）。",
             variant="muted",
         ),

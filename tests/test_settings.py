@@ -93,6 +93,22 @@ class TestMerge(unittest.TestCase):
                 self.assertEqual(rejected, ["round"], "bool is an int subclass and must not pass")
                 self.assertNotIn("round", merged)
 
+    def test_a_number_is_unitless_and_bounded(self):
+        self.assertEqual(settings.merge(self.base(), {"line-height": "1.8"})[0]["line-height"], "1.8")
+        self.assertEqual(settings.merge(self.base(), {"line-height": " 1.50 "})[0]["line-height"], "1.5")
+        for bad in ("0.2", "3.5", "18px", "wide", True, 6):
+            self.assertEqual(settings.merge(self.base(), {"line-height": bad})[1], ["line-height"])
+
+    def test_a_ratio_is_between_zero_and_one(self):
+        self.assertEqual(settings.merge(self.base(), {"shadow-opacity": "0.25"})[0]["shadow-opacity"], "0.25")
+        self.assertEqual(settings.merge(self.base(), {"shadow-opacity": "0"})[0]["shadow-opacity"], "0")
+        for bad in ("-0.1", "1.2", "10px", "wide", True):
+            self.assertEqual(settings.merge(self.base(), {"shadow-opacity": bad})[1], ["shadow-opacity"])
+
+    def test_the_three_blocks_partition_the_table(self):
+        listed = [name for _key, _title, names in settings.GROUPS for name in names]
+        self.assertEqual(listed, list(settings.TOKENS), "每个令牌恰好属于三块之一，顺序即表顺序")
+
     def test_a_keyword_is_one_of_the_five(self):
         self.assertEqual(settings.merge(self.base(), {"border-style": "solid"})[0]["border-style"], "solid")
         self.assertEqual(settings.merge(self.base(), {"border-style": "DASHED"})[0]["border-style"], "dashed")
@@ -310,7 +326,7 @@ class TestTheTables(unittest.TestCase):
     def test_the_browser_table_is_the_server_table(self):
         script = (Path(__file__).resolve().parent.parent / "www/static/reflux.js").read_text(encoding="utf-8")
         block = script[script.index("const TOKENS = {") : script.index("};", script.index("const TOKENS = {"))]
-        pairs = re.findall(r'"?([a-z-]+)"?:\s*"(color|length|keyword|font)"', block)
+        pairs = re.findall(r'"?([a-z-]+)"?:\s*"(color|length|number|ratio|keyword|font)"', block)
         self.assertEqual(dict(pairs), settings.TOKENS, "reflux.js and the page must name the same tokens")
 
     def test_both_trees_export_the_same_tokens(self):

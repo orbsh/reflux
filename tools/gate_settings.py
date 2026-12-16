@@ -35,14 +35,14 @@ from examples.zh import demo_settings
 
 PAGE = "/settings"
 
-# What the page draws, in order: the sketch switch, then one row per token in table order. The palette is six
-# colour fields (a swatch with a panel behind it), form is three number boxes and a folded picker, and type is a
-# number box plus a text box (the font stack) — the thirteen leaves `@layer options` names.
-COLOURS = [name for name, kind in demo_settings.TOKENS.items() if kind == "color"]
-LENGTHS = [name for name, kind in demo_settings.TOKENS.items() if kind == "length"]
-FONTS = [name for name, kind in demo_settings.TOKENS.items() if kind == "font"]
-SELECTS = [name for name, kind in demo_settings.TOKENS.items() if kind == "keyword"]
-INPUTS = ["sketch", *LENGTHS, *FONTS]
+# What the page draws, in order: the sketch switch, then one row per token in group order (theme, typography,
+# decoration). Colours are fields with a panel; the rest are number/text inputs or the folded line-style picker.
+ORDERED = [name for _key, _title, names in demo_settings.GROUPS for name in names]
+COLOURS = [name for name in ORDERED if demo_settings.TOKENS[name] == "color"]
+LENGTHS = [name for name in ORDERED if demo_settings.TOKENS[name] == "length"]
+FONTS = [name for name in ORDERED if demo_settings.TOKENS[name] == "font"]
+SELECTS = [name for name in ORDERED if demo_settings.TOKENS[name] == "keyword"]
+INPUTS = ["sketch", *[name for name in ORDERED if demo_settings.TOKENS[name] in ("length", "number", "ratio", "font")]]
 CONTROLS = len(INPUTS) + len(SELECTS) + len(COLOURS)
 
 START = {"sketch": False, "accent": "0.7 0.12 200"}  # what the server already remembers

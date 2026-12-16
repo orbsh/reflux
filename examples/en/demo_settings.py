@@ -21,14 +21,13 @@ can be set on their own, and what kind each one is. The page generates the contr
 is picked by kind, and the browser table checks by kind too — so the three places share one fact (the name,
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
 
-**The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there —
-**twenty-two** of them: the text/background endpoints (`fg` / `bg`, a `light-dark(a, b)` pair by default,
-replaced as a single value when set), thirteen semantic colours (every fillable role has its `--on-*`
-foreground: `primary` / `on-primary`, `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` /
-`on-disabled`, `warn` / `on-warn`, `error` / `on-error`, and `border-color`), four form knobs (`round` /
-`input-round` / `border-width` / `border-style`), and three type/focus knobs (`focus-width` / `font-size` /
-`font-family`). Derived values (`surface` / `muted-fg` / `wash` / `ring` / `ink` / `gloss` / `shadow-color` /
-`shadow-ink` / size steps) are listed in `DERIVED`.
+**The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there,
+split into three blocks, **twenty-seven** in all — theme (thirteen colour roles: `primary` / `on-primary`,
+`secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` / `on-disabled`, `warn` / `on-warn`,
+`error` / `on-error`, `border-color`), typography (`fg` / `bg`, `font-size` / `font-family`, `line-height`,
+`indent`, `pad`), and decoration (`round` / `input-round`, `border-width` / `border-style`, `focus-width`,
+`shadow-opacity`, `blur`). Derived values (`surface` / `muted-fg` / `wash` / `ring` / `ink` / `gloss` /
+`shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` / `pad-wide` / size steps) are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
@@ -70,8 +69,6 @@ __all__ = [
 CONFIG = "__CONFIG__"  # fluxen's page-options slot: `#main` has no `data-config`, so this is the default name
 
 TOKENS: dict[str, str] = {
-    "fg": "color",
-    "bg": "color",
     "primary": "color",
     "on-primary": "color",
     "secondary": "color",
@@ -85,13 +82,20 @@ TOKENS: dict[str, str] = {
     "error": "color",
     "on-error": "color",
     "border-color": "color",
+    "fg": "color",
+    "bg": "color",
+    "font-size": "length",
+    "font-family": "font",
+    "line-height": "number",
+    "indent": "length",
+    "pad": "length",
     "round": "length",
     "input-round": "length",
     "border-width": "length",
     "border-style": "keyword",
     "focus-width": "length",
-    "font-size": "length",
-    "font-family": "font",
+    "shadow-opacity": "ratio",
+    "blur": "length",
 }
 
 DERIVED: dict[str, str] = {
@@ -102,7 +106,10 @@ DERIVED: dict[str, str] = {
     "ink": "the absolute black of a shadow",
     "gloss": "the absolute white of glass",
     "shadow-color": "var(--ink)",
-    "shadow-ink": "10% of shadow-color",
+    "shadow-ink": "shadow-color at --shadow-opacity",
+    "pad-sm": "20% of pad: the tight whitespace step",
+    "pad-md": "60% of pad: the medium whitespace step",
+    "pad-wide": "2x pad vertically, 8x horizontally: the prose measure",
     "size-sm": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-md": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-lg": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
@@ -110,28 +117,19 @@ DERIVED: dict[str, str] = {
     "size-xxl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
 }
 
-FORM = ["round", "input-round", "border-width", "border-style"]
+THEME = [
+    "primary", "on-primary", "secondary", "on-secondary", "accent", "on-accent",
+    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color",
+]
+TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
+DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
 GROUPS: list[tuple[str, str, list[str]]] = [
-    (
-        "palette",
-        "Semantic colour · fifteen roles (text, background, and thirteen roles; oklch triples L C H)",
-        [n for n, k in TOKENS.items() if k == "color"],
-    ),
-    (
-        "form",
-        "Form · radii, border width and style",
-        FORM,
-    ),
-    (
-        "type",
-        "Type and focus · ring width, size, family",
-        [n for n in TOKENS if n not in FORM and TOKENS[n] != "color"],
-    ),
+    ("theme", "Theme · colour roles (thirteen)", THEME),
+    ("typography", "Typography · type and whitespace", TYPOGRAPHY),
+    ("decoration", "Decoration · border, shadow, blur", DECORATION),
 ]
 
 LABELS: dict[str, str] = {
-    "fg": "Text",
-    "bg": "Background",
     "primary": "Primary",
     "on-primary": "On primary",
     "secondary": "Secondary",
@@ -145,18 +143,23 @@ LABELS: dict[str, str] = {
     "error": "Error",
     "on-error": "On error",
     "border-color": "Border",
+    "fg": "Text",
+    "bg": "Background",
+    "font-size": "Font size",
+    "font-family": "Font stack",
+    "line-height": "Line height",
+    "indent": "Indent",
+    "pad": "Whitespace",
     "round": "Radius",
     "input-round": "Input radius",
     "border-width": "Border width",
     "border-style": "Border style",
     "focus-width": "Focus width",
-    "font-size": "Font size",
-    "font-family": "Font stack",
+    "shadow-opacity": "Shadow opacity",
+    "blur": "Blur",
 }
 
 CORE: dict[str, str] = {
-    "fg": "0.18 0 0",
-    "bg": "1 0 0",
     "primary": "0.7 0.12 182.49",
     "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
@@ -170,18 +173,25 @@ CORE: dict[str, str] = {
     "error": "0.63 0.19 23.03",
     "on-error": "0.98 0 0",
     "border-color": "0.93 0 0",
+    "fg": "0.18 0 0",
+    "bg": "1 0 0",
+    "font-size": "20 (1.25rem)",
+    "font-family": "Helvetica Neue, Tahoma, Arial, PingFangSC-Regular, Hiragino Sans GB, Microsoft Yahei, sans-serif",
+    "line-height": "1.5",
+    "indent": "20 (1rem)",
+    "pad": "10 (0.5rem)",
     "round": "10",
     "input-round": "0.35em (≈5.6px)",
     "border-width": "1",
     "border-style": "solid",
     "focus-width": "max(2px, 0.15em)",
-    "font-size": "20 (1.25rem)",
-    "font-family": "Helvetica Neue, Tahoma, Arial, PingFangSC-Regular, Hiragino Sans GB, Microsoft Yahei, sans-serif",
+    "shadow-opacity": "0.1",
+    "blur": "10",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
 
-# All fifteen semantic colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
+# All fifteen colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
 # hover opens three sliders (L, C, H, each with a number box). What the field packs is the `L C H` triple, so
 # the member, the validators and the browser never learn that a control was involved. Lightness is one of the
 # three now — there is no per-token constant pinning it any more.
@@ -256,7 +266,35 @@ def _font(value: Any) -> str | None:
     return re.sub(r"\s*,\s*", ", ", text)
 
 
-_BY_KIND = {"color": _color, "length": _length, "keyword": _keyword, "font": _font}
+def _number(value: Any) -> str | None:
+    """A unitless number in a readable range (line-height: 0.5–3)."""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.5 <= number <= 3.0:
+        return None
+    return f"{number:g}"
+
+
+def _ratio(value: Any) -> str | None:
+    """A unitless ratio in 0–1 (an opacity)."""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.0 <= number <= 1.0:
+        return None
+    return f"{number:g}"
+
+
+_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font}
 
 MEMBERS: dict[str, Any] = {"sketch": _bool, **{name: _BY_KIND[kind] for name, kind in TOKENS.items()}}
 
@@ -493,9 +531,9 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's semantic layer: the colour set is **fifteen roles** (text, background, and thirteen roles), each a swatch with a copyable "
-            "`oklch()` literal — a hover opens the L / C / H sliders; form is numbers (radii, border width) and "
-            "a style to click; type is a size (number) and a font stack (text). What travels is an oklch triple "
+            "core.css's semantic layer: three blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur); colours are each a swatch with a copyable "
+            "`oklch()` literal — a hover opens the L / C / H sliders; the rest are number fields (size, line height, "
+            "indent, whitespace, radii, border width, focus width, shadow opacity, blur), a line style, or a font stack. What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "
             "to the server to be remembered (ADR 0001).",
             variant="muted",
