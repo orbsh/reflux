@@ -158,6 +158,7 @@ pub enum FrameVariant {
     SkillBody,
     AuthCard,
     Swatch,
+    Shell,
 }
 
 impl FrameVariant {
@@ -166,7 +167,7 @@ impl FrameVariant {
             Self::Card => &["is-card"],
             Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
             Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
-            Self::NavBar => &["pad-lg", "primary", "fill", "nav-bar"],
+            Self::NavBar => &["primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
             Self::Zone => &["gap-md"],
@@ -175,6 +176,7 @@ impl FrameVariant {
             Self::SkillBody => &["rx-skill-body"],
             Self::AuthCard => &["is-card", "is-border", "is-shadow", "rx-auth-card"],
             Self::Swatch => &["rx-swatch"],
+            Self::Shell => &["pad-x-lg"],
         }
     }
 }
