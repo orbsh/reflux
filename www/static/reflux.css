@@ -21,8 +21,8 @@
 }
 
 /* 令牌（profile 的 `tokens`）：生产端只写变体名（`variant="heading-1"`），SDK 低成这里
-   的 class。包在 `@layer reflux` 里：main.css 先声明了
-   `tokens, reset, components, utilities, custom`，新层名在它之后首次出现 → 排在 `custom`
+   的 class。包在 `@layer reflux` 里：core.css 先声明了
+   `semantic, reset, components, utilities, custom`，新层名在它之后首次出现 → 排在 `custom`
    之后，层内最强；而 unlayered 会盖掉渲染器**所有**层（连它的布局与组件外观一起推翻），
    不可控。 */
 @layer reflux {
@@ -53,32 +53,11 @@
   }
 
   .rx-muted {
-    color: var(--secondary);
+    color: var(--muted-fg);
   }
 
   .rx-danger {
     color: var(--error);
-  }
-
-  /* 渲染器的 `.is-border` 用 `border: var(--border)`，而 `--border` 在 `:root` 合成后继承下来，
-     子元素再改 `--border-color` 已经接不上（`.accent.is-border { --border-color: var(--tone) }`
-     这条规则就落空了，测出来是 secondary 灰）。按角色把边框色补到本色：发送方的绿色边框气泡
-     靠这一条才成立。 */
-  .accent.is-border,
-  .primary.is-border,
-  .secondary.is-border,
-  .is-disabled.is-border,
-  .warn.is-border,
-  .error.is-border,
-  .tone-clear.is-border {
-    border-color: var(--tone);
-  }
-
-  /* 图片的宽高比不能变：reset 的 `img { width:100%; height:auto }` 只保住宽，调用方写了固定
-     高度时内联 height 覆盖 auto，图就被拉成交付框的形状。`object-fit: contain` 让图按自身
-     比例放进盒子，不拉伸。 */
-  img {
-    object-fit: contain;
   }
 
   /* 卡片不是这里的样式：`variant="card"` 现在落到渲染器的 `.is-card`（面 + 圆角 + 内边距，皮肤下改由笔描边），

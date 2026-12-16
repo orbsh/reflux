@@ -305,8 +305,8 @@ def main() -> int:
             checks.append(
                 (
                     "the composed --border follows the tokens it is built from",
-                    "dashed" in border and colour == custom(cdp, "secondary"),
-                    f"--border={border!r} --border-color={colour!r} secondary={custom(cdp, 'secondary')!r}",
+                    "dashed" in border and colour == custom(cdp, "border-color"),
+                    f"--border={border!r} --border-color={colour!r} border-color={custom(cdp, 'border-color')!r}",
                 )
             )
 

@@ -21,14 +21,13 @@ can be set on their own, and what kind each one is. The page generates the contr
 is picked by kind, and the browser table checks by kind too — so the three places share one fact (the name,
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
 
-**The table is `@layer options`**: core keeps the leaves a host may replace whole in that layer — **thirteen**
-of them: six palette names (three say what a thing IS: `accent` / `primary` / `secondary`; three say what it
-MEANS: `disabled` / `warn` / `error`), four form knobs (`round` / `input-round` / `border-width` /
-`border-style`), and three type knobs (`focus-width` / `font-size` / `font-family`). The paired endpoints and
-derivatives in `tokens` are not in the table but in `DERIVED`: `fg` / `bg` are `light-dark(a, b)` pairs (one
-member can carry one value, so setting one decides for both schemes), `surface` / `wash` / `ring` /
-`border-color` are mixed from them, and `ink` / `gloss` / `shadow-color` / `shadow-ink` are the two absolutes
-a shadow is built from.
+**The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there —
+**twenty** of them: thirteen semantic colours (every fillable role has its `--on-*` foreground: `primary` /
+`on-primary`, `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` / `on-disabled`, `warn` /
+`on-warn`, `error` / `on-error`, and `border-color`), four form knobs (`round` / `input-round` / `border-width`
+/ `border-style`), and three type/focus knobs (`focus-width` / `font-size` / `font-family`). `--bg` / `--fg`
+are `light-dark(a, b)` pairs, and together with the derived section (`surface` / `muted-fg` / `wash` / `ring` /
+`ink` / `gloss` / `shadow-color` / `shadow-ink` / size steps) they are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
@@ -69,16 +68,20 @@ __all__ = [
 
 CONFIG = "__CONFIG__"  # fluxen's page-options slot: `#main` has no `data-config`, so this is the default name
 
-# `@layer options` in core.css is the list that counts: **thirteen** leaves a host may replace whole — six
-# palette names, four form knobs, three type knobs. The order is the order of the page's controls. Everything
-# else lives in `tokens` (paired endpoints and derivatives) and is listed in `DERIVED`.
 TOKENS: dict[str, str] = {
-    "accent": "color",
     "primary": "color",
+    "on-primary": "color",
     "secondary": "color",
+    "on-secondary": "color",
+    "accent": "color",
+    "on-accent": "color",
     "disabled": "color",
+    "on-disabled": "color",
     "warn": "color",
+    "on-warn": "color",
     "error": "color",
+    "on-error": "color",
+    "border-color": "color",
     "round": "length",
     "input-round": "length",
     "border-width": "length",
@@ -88,14 +91,11 @@ TOKENS: dict[str, str] = {
     "font-family": "font",
 }
 
-# The `tokens` layer, with why each is not a setting: paired endpoints or values computed from the options.
-# The form only offers choices a person makes directly. `--border` is not here: it is the composition of
-# width, style and colour, and the test excludes it by name.
 DERIVED: dict[str, str] = {
     "fg": "a light-dark pair: one member can carry one value",
     "bg": "a light-dark pair: one member can carry one value",
     "surface": "a step mixed from bg and fg",
-    "border-color": "var(--secondary): the line follows the secondary colour",
+    "muted-fg": "55% of fg mixed toward bg: muted text",
     "wash": "12% of fg: the hover ground",
     "ring": "18% of fg: the focus ring's colour",
     "ink": "the absolute black of a shadow",
@@ -109,14 +109,11 @@ DERIVED: dict[str, str] = {
     "size-xxl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
 }
 
-# How the page groups them: layout only, no part of the checks. Three sections follow the options layer's own
-# split — what a thing is / means, form, type. Order matches `TOKENS` (the gate addresses by position within a
-# kind); colours are one group, the four form knobs are named here, and every other non-colour is the third.
 FORM = ["round", "input-round", "border-width", "border-style"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "palette",
-        "Palette · six colours (oklch triples L C H)",
+        "Semantic colour · thirteen roles (oklch triples L C H)",
         [n for n, k in TOKENS.items() if k == "color"],
     ),
     (
@@ -132,32 +129,44 @@ GROUPS: list[tuple[str, str, list[str]]] = [
 ]
 
 LABELS: dict[str, str] = {
-    "accent": "Accent",
     "primary": "Primary",
+    "on-primary": "On primary",
     "secondary": "Secondary",
+    "on-secondary": "On secondary",
+    "accent": "Accent",
+    "on-accent": "On accent",
     "disabled": "Disabled",
+    "on-disabled": "On disabled",
     "warn": "Warning",
+    "on-warn": "On warning",
     "error": "Error",
-    "round": "Corner radius",
+    "on-error": "On error",
+    "border-color": "Border",
+    "round": "Radius",
     "input-round": "Input radius",
     "border-width": "Border width",
     "border-style": "Border style",
-    "focus-width": "Focus ring width",
+    "focus-width": "Focus width",
     "font-size": "Font size",
     "font-family": "Font stack",
 }
 
-# core.css's defaults, used only as the inputs' placeholders and as documentation: the real default lives in
-# the stylesheet, and this file never writes it.
 CORE: dict[str, str] = {
-    "accent": "0.7 0.12 182.49",
-    "primary": "0.98 0.06 107.14",
+    "primary": "0.7 0.12 182.49",
+    "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
+    "on-secondary": "0.18 0 0",
+    "accent": "0.98 0.06 107.14",
+    "on-accent": "0.18 0 0",
     "disabled": "0.6 0 0",
+    "on-disabled": "0.98 0 0",
     "warn": "0.84 0.12 92.82",
+    "on-warn": "0.18 0 0",
     "error": "0.63 0.19 23.03",
+    "on-error": "0.98 0 0",
+    "border-color": "0.93 0 0",
     "round": "10",
-    "input-round": "0.35em (about 5.6px)",
+    "input-round": "0.35em (≈5.6px)",
     "border-width": "1",
     "border-style": "solid",
     "focus-width": "max(2px, 0.15em)",
@@ -167,7 +176,7 @@ CORE: dict[str, str] = {
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
 
-# All six colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
+# All thirteen semantic colour tokens share one **swatch**: the row holds a colour square and its `oklch()` literal, and a
 # hover opens three sliders (L, C, H, each with a number box). What the field packs is the `L C H` triple, so
 # the member, the validators and the browser never learn that a control was involved. Lightness is one of the
 # three now — there is no per-token constant pinning it any more.
@@ -479,7 +488,7 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's options layer: the palette is **six colours**, each a swatch with a copyable "
+            "core.css's semantic layer: the colour set is **thirteen roles**, each a swatch with a copyable "
             "`oklch()` literal — a hover opens the L / C / H sliders; form is numbers (radii, border width) and "
             "a style to click; type is a size (number) and a font stack (text). What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "

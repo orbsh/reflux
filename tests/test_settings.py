@@ -264,24 +264,48 @@ class TestTheTables(unittest.TestCase):
         css = (Path(__file__).resolve().parent.parent / "www/static/vendor/fluxen/assets/core.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)  # the doc comments carry `:root { … }` examples
         start = css.index(f"@layer {name} {{")
-        begin = css.index(":root {", start)
-        return css[begin : css.index("}", begin)]
+        end = css.index("}\n}", start)  # the semantic layer holds two :root blocks
+        return css[start:end + 2]
+
+    def root_blocks(self) -> tuple[str, str]:
+        layer = self.layer_root("semantic")
+        blocks = []
+        rest = layer
+        while True:
+            begin = rest.find(":root {")
+            if begin == -1:
+                break
+            depth = 0
+            for i, ch in enumerate(rest[begin:], start=begin):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        blocks.append(rest[begin:i + 1])
+                        rest = rest[i + 1:]
+                        break
+        self.assertEqual(len(blocks), 2, "semantic layer carries a base and a derived :root block")
+        return blocks[0], blocks[1]
 
     def token_names(self) -> set[str]:
-        # Two layers since fluxen ADR 0055: `options` holds the leaves a host may swap, `tokens` what they compute.
+        # Two semantic sections (ADR 0070): the base holds direct leaves + the bg/fg mode pair,
+        # the derived section holds values computed from them.
+        base, derived = self.root_blocks()
         names: set[str] = set()
-        for layer in ("options", "tokens"):
-            names |= set(re.findall(r"--([a-z-]+)\s*:", self.layer_root(layer)))
+        for block in (base, derived):
+            names |= set(re.findall(r"--([a-z-]+)\s*:", block))
         return names - {"border"}  # `--border` is composed from width, style and colour
 
     def test_every_token_is_a_setting_or_documented_as_derived(self):
         # A token the renderer adds must land in exactly one of the two tables: a setting, or a documented
-        # reason why it is not one. The options layer itself is checked against TOKENS alone, so a swapped-out
-        # leaf cannot hide in DERIVED.
+        # reason why it is not one. The semantic base itself is checked against TOKENS plus the mode pair,
+        # so a swapped-out leaf cannot hide in DERIVED.
+        base, _derived = self.root_blocks()
         root = self.token_names()
         self.assertEqual(sorted(root), sorted(set(settings.TOKENS) | set(settings.DERIVED)))
-        options = set(re.findall(r"--([a-z-]+)\s*:", self.layer_root("options")))
-        self.assertEqual(sorted(options), sorted(settings.TOKENS), "the options layer is the table")
+        base_names = set(re.findall(r"--([a-z-]+)\s*:", base))
+        self.assertEqual(sorted(base_names), sorted(set(settings.TOKENS) | {"bg", "fg"}), "the semantic base is the table plus bg/fg")
 
     def test_the_browser_table_is_the_server_table(self):
         script = (Path(__file__).resolve().parent.parent / "www/static/reflux.js").read_text(encoding="utf-8")

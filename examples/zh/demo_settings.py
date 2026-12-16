@@ -15,12 +15,12 @@
 么种类"，页面按它生成控件、校验按种类选，浏览器侧那张表也按种类查。三处于是只有一份事实——名字
 （去掉 `--` 就是 `:root` 上的变量名）与种类；加一个令牌是往表里加一行，不是改三处。
 
-**表就是 `@layer options`**：core 把宿主能整体替换的叶子放在那一层，一共**十三个**——六个调色板名字（三个
-说"是什么"：`accent`／`primary`／`secondary`；三个说"什么意思"：`disabled`／`warn`／`error`）、四个形式
-（`round`／`input-round`／`border-width`／`border-style`）、三个字（`focus-width`／`font-size`／`font-family`）。
-`tokens` 层里的成对端点与派生不在表里，列在 `DERIVED`：`fg`／`bg` 是 `light-dark(a, b)` 成对值（一个成员
-只能带一个值，设置它就是替两套配色一起做决定），`surface`／`wash`／`ring`／`border-color` 从它们混出来，
-`ink`／`gloss`／`shadow-color`／`shadow-ink` 是阴影的两个绝对色。
+**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子放在那里，一共**二十个**——十三个语义
+颜色（每个可填充的角色都带它的 `--on-*` 前景：`primary`／`on-primary`、`secondary`／`on-secondary`、
+`accent`／`on-accent`、`disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error` 与 `border-color`）、
+四个形式（`round`／`input-round`／`border-width`／`border-style`）、三个字／焦点值（`focus-width`／`font-size`／`font-family`）。
+`--bg`／`--fg` 是 `light-dark(a, b)` 成对值，和派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／
+`shadow-color`／`shadow-ink`／字号阶）一起列在 `DERIVED`。
 
 **颜色是 `oklch` 三元组**：成员值存 `L C H`（三个数），`oklch(...)` 只在 `reflux.js` 里合成为一次——
 于是"颜色空间"是一个决定，不是散在十几个值里的字符串。空值 = 不设 = core 的缺省（成对的
@@ -61,15 +61,20 @@ __all__ = [
 
 CONFIG = "__CONFIG__"  # fluxen 的页面选项槽：`#main` 上没有 `data-config`，就是缺省名
 
-# core.css 的 `@layer options` 是权威清单：**十三个**宿主可以整体替换的叶子——六个调色板名字、四个形式、
-# 三个字。顺序就是页面上控件的顺序。表外的令牌都在 `tokens` 层（成对端点与派生），逐条列在 `DERIVED`。
 TOKENS: dict[str, str] = {
-    "accent": "color",
     "primary": "color",
+    "on-primary": "color",
     "secondary": "color",
+    "on-secondary": "color",
+    "accent": "color",
+    "on-accent": "color",
     "disabled": "color",
+    "on-disabled": "color",
     "warn": "color",
+    "on-warn": "color",
     "error": "color",
+    "on-error": "color",
+    "border-color": "color",
     "round": "length",
     "input-round": "length",
     "border-width": "length",
@@ -79,13 +84,11 @@ TOKENS: dict[str, str] = {
     "font-family": "font",
 }
 
-# `tokens` 层的那批，逐个说清为什么不是一个设置项：它们是成对端点或从选项算出来的值。设置页只做"人能
-# 直接做的选择"。`--border` 不在这里：它是宽／线型／色的拼装，测试单独把它排除。
 DERIVED: dict[str, str] = {
     "fg": "light-dark 成对值：一个成员只能带一个值",
     "bg": "light-dark 成对值：一个成员只能带一个值",
     "surface": "从 bg / fg 混出来的层",
-    "border-color": "var(--secondary)：边框色跟着次色走",
+    "muted-fg": "fg 与 bg 的 55% 混合：弱化文字",
     "wash": "fg 的 12% 覆盖：指针停留的底色",
     "ring": "fg 的 18% 覆盖：焦点环的颜色",
     "ink": "阴影的绝对黑",
@@ -99,13 +102,11 @@ DERIVED: dict[str, str] = {
     "size-xxl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
 }
 
-# 页面上的分组：只是排版，不参与校验。三段跟着 options 层自己的分法——是什么／什么意思，形式，字。
-# 顺序与 `TOKENS` 一致（门按种类的位置寻址）；颜色一组、形式四个写在这里，剩下非颜色的都归第三段。
 FORM = ["round", "input-round", "border-width", "border-style"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "palette",
-        "调色板 · 六个颜色（oklch 三元组 L C H）",
+        "语义色 · 十三个颜色（oklch 三元组 L C H）",
         [n for n, k in TOKENS.items() if k == "color"],
     ),
     (
@@ -121,12 +122,19 @@ GROUPS: list[tuple[str, str, list[str]]] = [
 ]
 
 LABELS: dict[str, str] = {
-    "accent": "强调色",
     "primary": "主色",
+    "on-primary": "主色上的字",
     "secondary": "次色",
+    "on-secondary": "次色上的字",
+    "accent": "强调色",
+    "on-accent": "强调色上的字",
     "disabled": "禁用",
+    "on-disabled": "禁用上的字",
     "warn": "警告",
+    "on-warn": "警告上的字",
     "error": "错误",
+    "on-error": "错误上的字",
+    "border-color": "边框",
     "round": "圆角",
     "input-round": "输入框圆角",
     "border-width": "边框宽",
@@ -136,14 +144,20 @@ LABELS: dict[str, str] = {
     "font-family": "字体栈",
 }
 
-# core.css 里的缺省，只用来当输入框的占位与页面上的说明：真正的缺省在样式表里，这里从不写它。
 CORE: dict[str, str] = {
-    "accent": "0.7 0.12 182.49",
-    "primary": "0.98 0.06 107.14",
+    "primary": "0.7 0.12 182.49",
+    "on-primary": "0.18 0 0",
     "secondary": "0.93 0 0",
+    "on-secondary": "0.18 0 0",
+    "accent": "0.98 0.06 107.14",
+    "on-accent": "0.18 0 0",
     "disabled": "0.6 0 0",
+    "on-disabled": "0.98 0 0",
     "warn": "0.84 0.12 92.82",
+    "on-warn": "0.18 0 0",
     "error": "0.63 0.19 23.03",
+    "on-error": "0.98 0 0",
+    "border-color": "0.93 0 0",
     "round": "10",
     "input-round": "0.35em（≈5.6px）",
     "border-width": "1",
@@ -155,7 +169,7 @@ CORE: dict[str, str] = {
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
 
-# 六个颜色令牌共用一个**方片**：行内只站一块色块和它的 `oklch()` 字面量，悬浮才展开三根滑块
+# 十三个语义颜色令牌共用一个**方片**：行内只站一块色块和它的 `oklch()` 字面量，悬浮才展开三根滑块
 # （L、C、H 各一根，各带一个数字框）。字段打包的就是 `L C H` 三元组，所以成员值、校验器、浏览器那侧
 # 都不必知道有个控件。亮度也在这三根里——这一版没有「按令牌钉住」的常量了。
 
@@ -456,7 +470,7 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("设置", variant="heading-1"),
         h.text(
-            "core.css 的 options 层：调色板是**六个颜色**，每个都是一块方片加可复制的 `oklch()` 字面量——"
+            "core.css 的 semantic 层：语义色是**十三个角色**，每个都是一块方片加可复制的 `oklch()` 字面量——"
             "悬浮展开 L／C／H 三根滑块；形式填数字（圆角、边框宽）与一个线型；字是字号（数字）与字体栈（文本）。"
             "存的是 oklch 三元组 `L C H`（亮度 0–1、彩度 0–0.4、色相 0–360）。值一变本机立刻生效，同时上行到服务端记住（ADR 0001）。",
             variant="muted",

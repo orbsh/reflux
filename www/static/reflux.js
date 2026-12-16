@@ -29,12 +29,19 @@ const TOKEN_KEY = "reflux:token";
 // core.css 的 `:root` 令牌面 -> 种类。表是白名单：成员不在表里，就不上色。变量名由成员名加 `--` 得到，
 // 所以没有第二张对照表；加一个令牌是加一行（服务端那张表是同一份事实，测试钉着两边相等）。
 const TOKENS = {
-  accent: "color",
   primary: "color",
+  "on-primary": "color",
   secondary: "color",
+  "on-secondary": "color",
+  accent: "color",
+  "on-accent": "color",
   disabled: "color",
+  "on-disabled": "color",
   warn: "color",
+  "on-warn": "color",
   error: "color",
+  "on-error": "color",
+  "border-color": "color",
   round: "length",
   "input-round": "length",
   "border-width": "length",
@@ -47,10 +54,9 @@ const TOKENS = {
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
 
 // 派生令牌里**由成员算出来的**那几个，要在区域根上重写一次：`var()` 是在声明它的那个元素上代入的，
-// core.css 把它们写在 `:root`，于是区域根的 `--secondary` 到不了那里——这里写的值与 core.css 逐字
+// core.css 把它们写在 `:root`，于是区域根的 `--border-color` 到不了那里——这里写的值与 core.css 逐字
 // 相同，重的是位置，不是决定（画法仍是样式表的）。
 const DERIVED_FROM_MEMBERS = [
-  ["--border-color", "var(--secondary)"],
   ["--border", "var(--border-width) var(--border-style) var(--border-color)"],
 ];
 
