@@ -294,11 +294,7 @@ class Server:
 
     def serve_forever(self) -> None:
         """Block until `shutdown()` — the loop itself has been running since construction."""
-        # Windows cannot raise Ctrl+C into a thread parked in an unbounded `Event.wait()` (the
-        # console handler only marks the interrupt; the main thread must reach a bytecode
-        # boundary). Waiting in slices gives it one, so `KeyboardInterrupt` still ends the site.
-        while not self._stopped.wait(0.5):
-            pass
+        self._stopped.wait()
 
     def shutdown(self) -> None:
         """Stop the site, close the loop and let the thread go. Safe to call twice."""
