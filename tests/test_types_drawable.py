@@ -25,9 +25,11 @@ class TestTheVocabularyIsComplete(unittest.TestCase):
     def test_the_fixture_covers_exactly_the_exposed_types(self) -> None:
         exposed = set(profile.exposed())
         self.assertEqual(set(NODES), exposed, "a type without a node would shrink what the gate draws")
-        # The one wire type with no builder: `stamp` is the substitution node `tmpl` expands.
+        # The wire types with no builder: `stamp` is the substitution node `tmpl` expands, and
+        # `upload` waits for reflux to mount the upload host hook (profile marks it unexposed).
         self.assertNotIn("stamp", NODES)
-        self.assertEqual(set(closed.arms()) - set(NODES), {"stamp"})
+        self.assertNotIn("upload", NODES)
+        self.assertEqual(set(closed.arms()) - set(NODES), {"stamp", "upload"})
 
     def test_the_asset_backed_type_is_named(self) -> None:
         # The one module host needs a deployment artifact (`addon`, ADR 0059).

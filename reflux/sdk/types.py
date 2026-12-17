@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Button", "Emit", "Image", "Input", "Link", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Entry", "Frame", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Link", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -169,6 +169,10 @@ class PickerAttr(BaseModel):
     multiple: bool | None = Field(
         None,
         description='Whether more than one option may be chosen. A single choice is one key; several are a list of them,\nwhich is what the field then packs.',
+    )
+    pill: bool | None = Field(
+        None,
+        description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
     )
     selector: str | None = None
 
@@ -394,13 +398,6 @@ class Addon(BaseModel):
     type: Literal['addon'] = 'addon'
 
 
-class Button(BaseModel):
-    attrs: ButtonAttr | None = None
-    id: str | None = None
-    source: Source | None = None
-    type: Literal['button'] = 'button'
-
-
 class Emit(RootModel[Debounce | Throttle]):
     root: Debounce | Throttle = Field(
         ...,
@@ -442,13 +439,6 @@ class Input(BaseModel):
         description="The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
     )
     type: Literal['input'] = 'input'
-
-
-class Link(BaseModel):
-    attrs: LinkAttr | None = None
-    id: str | None = None
-    source: Source | None = None
-    type: Literal['link'] = 'link'
 
 
 class LoomAttr(BaseModel):
@@ -544,6 +534,17 @@ class TilesAttr(BaseModel):
     )
 
 
+class Button(BaseModel):
+    attrs: ButtonAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="The button's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
+    )
+    id: str | None = None
+    source: Source | None = None
+    type: Literal['button'] = 'button'
+
+
 class Entry(BaseModel):
     attrs: ClassAttr | None = None
     children: list[Accrete] | None = Field(
@@ -570,6 +571,17 @@ class Frame(BaseModel):
     )
     source: Source | None = None
     type: Literal['frame'] = 'frame'
+
+
+class Link(BaseModel):
+    attrs: LinkAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="The link's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
+    )
+    id: str | None = None
+    source: Source | None = None
+    type: Literal['link'] = 'link'
 
 
 class Loom(BaseModel):
@@ -663,9 +675,41 @@ class Tree(BaseModel):
     type: Literal['tree'] = 'tree'
 
 
+class Upload(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    accept: str | None = Field(
+        None,
+        description='Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.',
+    )
+    attrs: ClassAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="The choose button's label content, composed as nodes; `placeholder` is the string fallback\nwhen absent (ADR 0077).",
+    )
+    id: str | None = None
+    multiple: bool | None = Field(
+        None,
+        description='Several files at once: the field value is a list of records rather than one record.',
+    )
+    placeholder: Source | None = Field(
+        None, description='The button label (literal or slot). Absent = "Upload".'
+    )
+    source: Source | None = Field(
+        None,
+        description='The current value (a record, or a list of records with `multiple`) and its prefill.',
+    )
+    tag: str | None = Field(
+        None,
+        description="The field's name inside an enclosing loom (same rule as an input's `tag`).",
+    )
+    type: Literal['upload'] = 'upload'
+
+
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -697,20 +741,21 @@ Throttle.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
-Button.model_rebuild()
 Image.model_rebuild()
 Input.model_rebuild()
-Link.model_rebuild()
 LoomAttr.model_rebuild()
 PanelAttr.model_rebuild()
 Path.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
+Button.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()
+Link.model_rebuild()
 Loom.model_rebuild()
 Panel.model_rebuild()
 Picker.model_rebuild()
 Svg.model_rebuild()
 Tiles.model_rebuild()
 Tree.model_rebuild()
+Upload.model_rebuild()

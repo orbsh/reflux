@@ -778,7 +778,7 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -795,6 +795,9 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>
     }
     if let Some(v) = multiple {
         put(&mut attrs, "multiple", Value::Bool(v));
+    }
+    if let Some(v) = pill {
+        put(&mut attrs, "pill", Value::Bool(v));
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));

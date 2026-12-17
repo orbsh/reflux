@@ -106,6 +106,16 @@
             }
           ]
         },
+        "children": {
+          "description": "The button's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "id": {
           "type": [
             "string",
@@ -625,6 +635,16 @@
             }
           ]
         },
+        "children": {
+          "description": "The link's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "id": {
           "type": [
             "string",
@@ -1068,7 +1088,7 @@
       "type": "object"
     },
     "PickerAttr": {
-      "description": "The three shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).",
+      "description": "The shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).\nADR 0075 adds `pill`: the menu drawn as one horizontal capsule with a sliding thumb — a shape of\nthe menu, not a second menu kind.",
       "properties": {
         "class": {
           "items": {
@@ -1099,6 +1119,13 @@
         },
         "multiple": {
           "description": "Whether more than one option may be chosen. A single choice is one key; several are a list of them,\nwhich is what the field then packs.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "pill": {
+          "description": "The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.",
           "type": [
             "boolean",
             "null"
@@ -1798,6 +1825,79 @@
       },
       "type": "object"
     },
+    "Upload": {
+      "additionalProperties": false,
+      "description": "An upload field: a tagged field whose value is a file reference (ADR 0074). Like any field it\nhas no exit of its own — the enclosing loom packs its value and owns `submit`/`reset`/`sends`.\nThe bytes never touch the wire: the host's upload hook carries them, the field holds the\nresult `{name, size?, type?, value?}` (one record, or a list with `multiple`).",
+      "properties": {
+        "accept": {
+          "description": "Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClassAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "children": {
+          "description": "The choose button's label content, composed as nodes; `placeholder` is the string fallback\nwhen absent (ADR 0077).",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "multiple": {
+          "description": "Several files at once: the field value is a list of records rather than one record.",
+          "type": "boolean"
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The button label (literal or slot). Absent = \"Upload\"."
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The current value (a record, or a list of records with `multiple`) and its prefill."
+        },
+        "tag": {
+          "description": "The field's name inside an enclosing loom (same rule as an input's `tag`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Window": {
       "additionalProperties": false,
       "description": "How much of the slot a `tiles` node puts on stage at once (ADR 0031 §4). Absent = every item is\nlaid out, the way the frame's CSS says; `{size: 1}` = one at a time, occupying the whole area —\nthe marquee, and also the page; `{size: N}` = a moving window of N consecutive items, which is\nwhat a paged table needs (and what `rack.view.count` used to be). Nothing about the container\nchanges between the three: a window is a count, not a mode.\n\nThere is no default: a frame that says nothing has no window at all, and a window of zero would\nbe a box that can never show anything, so it is refused at decode.",
@@ -2013,6 +2113,19 @@
       "properties": {
         "type": {
           "const": "input",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Upload",
+      "properties": {
+        "type": {
+          "const": "upload",
           "type": "string"
         }
       },

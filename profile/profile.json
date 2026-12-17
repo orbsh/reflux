@@ -239,6 +239,14 @@
         "sink": false,
         "default": true
       }
+    },
+    "upload": {
+      "expose": false,
+      "positional": null,
+      "children": false,
+      "item": false,
+      "channels": {},
+      "why": "reflux does not mount the upload host hook yet; expose it when the page does"
     }
   }
 }

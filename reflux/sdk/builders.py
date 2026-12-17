@@ -256,6 +256,7 @@ def picker(
     dir: Dir | str | None = None,
     expand: bool | None = None,
     multiple: bool | None = None,
+    pill: bool | None = None,
     selector: str | None = None,
     source: Any = None,
     emit: Emit | dict[str, Any] | None = None,
@@ -265,7 +266,7 @@ def picker(
     id: str | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, expand=expand, multiple=multiple, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, expand=expand, multiple=multiple, pill=pill, selector=selector)
     source = as_source(source)
     options = as_source(options)
     return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, tag=tag), Picker)
