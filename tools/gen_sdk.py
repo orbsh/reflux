@@ -309,6 +309,8 @@ def builders_text(models: list) -> str:
         else:
             head.append("*")
         keywords = [param(p.kwarg, p.annotation, p.default) for p in model.params]
+        if model.children and model.positional != "children":
+            keywords.append("children: list[Accrete] | None = None")
 
         # One keyword per attribute; a set-valued one (`submit`) takes the wire's two spellings
         # (bare string / list) and writes the list, so the frame has one shape. `class` is the
@@ -360,6 +362,8 @@ def builders_text(models: list) -> str:
         node_args.append("id=id")
         if model.positional == "children":
             node_args.append("children=list(children) or None")
+        elif model.children:
+            node_args.append("children=list(children) if children else None")
         if model.item:
             node_args.append("item=list(item) if item else None")
         node_args += [f"{p.kwarg}={p.kwarg}" for p in model.extras]

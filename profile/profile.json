@@ -160,7 +160,7 @@
     "button": {
       "expose": true,
       "positional": "value",
-      "children": false,
+      "children": true,
       "item": false,
       "channels": {
         "source": true,
@@ -232,7 +232,7 @@
     "link": {
       "expose": true,
       "positional": "value",
-      "children": false,
+      "children": true,
       "item": false,
       "channels": {
         "source": true,

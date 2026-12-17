@@ -351,6 +351,24 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual([n["type"] for n in wire["children"]], ["entry"])
         self.assertEqual(wire["children"][0]["children"][0]["attrs"], {"selector": "name"})
 
+    def test_label_controls_take_children_beside_the_positional_value(self):
+        """ADR 0077: button/link keep the positional string as `source.default` and take label
+        nodes as `children` (an upload builder stays unexposed until reflux mounts its hook)."""
+        glyph = sdk.text("↑")
+        for node, cls in (
+            (sdk.button("发送", children=[glyph, sdk.text("Send")]), sdk.types.Button),
+            (sdk.link("打开", href="/x", children=[glyph, sdk.text("Open")]), sdk.types.Link),
+        ):
+            wire = sdk.dump(node)
+            self.assertIsInstance(node, cls)
+            self.assertEqual(
+                wire["source"]["default"], "发送" if isinstance(node, sdk.types.Button) else "打开"
+            )
+            self.assertEqual([n["type"] for n in wire["children"]], ["text", "text"])
+            self.assertEqual(wire["children"][0]["source"]["default"], "↑")
+        self.assertNotIn("children", sdk.dump(sdk.button("plain")))
+        self.assertNotIn("children", sdk.dump(sdk.link("plain", href="/x")))
+
     def test_a_grid_is_tiles_with_typed_attrs(self):
         """ADR 0031 §4 / 0035: `fields` projects an entry's fields; `dir`, `wrap`, `window`, `step`,
         `header` are their own shapes."""

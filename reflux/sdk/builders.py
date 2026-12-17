@@ -190,11 +190,12 @@ def button(
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
+    children: list[Accrete] | None = None,
 ) -> Button:
     """Build a `button` node (the wire type `button`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, oneshot=oneshot, selector=selector)
     source = as_source(source, default=value)
-    return parse(drop_none(type='button', attrs=attrs, source=source, id=id), Button)
+    return parse(drop_none(type='button', attrs=attrs, source=source, id=id, children=list(children) if children else None), Button)
 
 
 def link(
@@ -205,11 +206,12 @@ def link(
     selector: str | None = None,
     source: Any = None,
     id: str | None = None,
+    children: list[Accrete] | None = None,
 ) -> Link:
     """Build a `link` node (the wire type `link`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, href=href, selector=selector)
     source = as_source(source, default=value)
-    return parse(drop_none(type='link', attrs=attrs, source=source, id=id), Link)
+    return parse(drop_none(type='link', attrs=attrs, source=source, id=id, children=list(children) if children else None), Link)
 
 
 def image(

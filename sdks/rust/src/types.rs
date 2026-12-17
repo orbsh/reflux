@@ -633,7 +633,7 @@ pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `button` node (the wire type `button`).
-pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -651,6 +651,11 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
+    if let Some(v) = children {
+        if !v.is_empty() {
+            put(&mut node, "children", array(v));
+        }
+    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
@@ -662,7 +667,7 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
 }
 
 /// Build a `link` node (the wire type `link`).
-pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -681,6 +686,11 @@ pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, s
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = children {
+        if !v.is_empty() {
+            put(&mut node, "children", array(v));
+        }
     }
     if let Some(v) = id {
         put(&mut node, "id", s(v));

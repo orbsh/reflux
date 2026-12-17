@@ -306,6 +306,8 @@ def signature(model) -> list[str]:
                 params.append("id: Option<&str>")
         elif param.lane == "variant":
             params.append(f"variant: Option<{camel(model.wire)}Variant>")
+    if model.children and model.positional != "children":
+        params.append("children: Option<&[Value]>")
     return params
 
 
@@ -399,6 +401,14 @@ def node_block(model, has_attrs: bool) -> list[str]:
                 lines += ["    if let Some(v) = attrs {", '        put(&mut node, "attrs", v);', "    }"]
         elif name == "children" and model.positional == "children":
             lines += ["    if !children.is_empty() {", '        put(&mut node, "children", array(children));', "    }"]
+        elif name == "children" and model.children:
+            lines += [
+                "    if let Some(v) = children {",
+                "        if !v.is_empty() {",
+                '            put(&mut node, "children", array(v));',
+                "        }",
+                "    }",
+            ]
         elif name == "id":
             lines += ["    if let Some(v) = id {", '        put(&mut node, "id", s(v));', "    }"]
         elif name == "item" and model.item:

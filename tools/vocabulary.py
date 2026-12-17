@@ -185,6 +185,7 @@ class TypeModel:
         "attrs",
         "attrs_order",
         "channels",
+        "children",
         "cls",
         "extras",
         "item",
@@ -203,6 +204,7 @@ class TypeModel:
         self.extras: list[Param] = []
         self.channels: list[Channel] = []
         self.values: list[Param] = []
+        self.children = False
         self.item = False
         self.variants: dict[str, str] = {}
         self.node_order: list[str] = []
@@ -378,6 +380,7 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
 
         model = TypeModel(const, cls, positional)
         model.variants = dict(tokens.get(const) or {})
+        model.children = bool(entry.get("children")) or positional == "children"
         model.item = bool(entry.get("item"))
         model.node_order = classes.get(cls, [])
         model.channels = [Channel(name, bool(facts.get("default")) if name in READ_CHANNELS else False)
