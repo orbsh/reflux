@@ -22,12 +22,13 @@ is picked by kind, and the browser table checks by kind too — so the three pla
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
 
 **The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there,
-split into three blocks, **twenty-seven** in all — theme (thirteen colour roles: `primary` / `on-primary`,
+split into four blocks, **twenty-nine** in all — theme (thirteen colour roles: `primary` / `on-primary`,
 `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` / `on-disabled`, `warn` / `on-warn`,
 `error` / `on-error`, `border-color`), typography (`fg` / `bg`, `font-size` / `font-family`, `line-height`,
-`indent`, `pad`), and decoration (`round` / `input-round`, `border-width` / `border-style`, `focus-width`,
-`shadow-opacity`, `blur`). Derived values (`surface` / `muted-fg` / `wash` / `ring` / `ink` / `gloss` /
-`shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` / size steps) are listed in `DERIVED`.
+`indent`, `pad`), decoration (`round` / `input-round`, `border-width` / `border-style`, `focus-width`,
+`shadow-opacity`, `blur`), and motion (`motion-duration` / `motion-easing`). Derived values (`surface` /
+`muted-fg` / `wash` / `ring` / `ink` / `gloss` / `shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` /
+size steps / `motion-fast` / `motion-slow`) are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
@@ -96,6 +97,8 @@ TOKENS: dict[str, str] = {
     "focus-width": "length",
     "shadow-opacity": "ratio",
     "blur": "length",
+    "motion-duration": "duration",
+    "motion-easing": "easing",
 }
 
 DERIVED: dict[str, str] = {
@@ -114,6 +117,8 @@ DERIVED: dict[str, str] = {
     "size-lg": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-xl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
     "size-xxl": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",
+    "motion-fast": "half of motion-duration: the fast motion step",
+    "motion-slow": "twice motion-duration: the slow motion step",
 }
 
 THEME = [
@@ -122,10 +127,12 @@ THEME = [
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
+MOTION = ["motion-duration", "motion-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     ("theme", "Theme · colour roles (thirteen)", THEME),
     ("typography", "Typography · type and whitespace", TYPOGRAPHY),
     ("decoration", "Decoration · border, shadow, blur", DECORATION),
+    ("motion", "Motion · duration and easing", MOTION),
 ]
 
 LABELS: dict[str, str] = {
@@ -156,6 +163,8 @@ LABELS: dict[str, str] = {
     "focus-width": "Focus width",
     "shadow-opacity": "Shadow opacity",
     "blur": "Blur",
+    "motion-duration": "Motion duration (ms)",
+    "motion-easing": "Motion easing",
 }
 
 CORE: dict[str, str] = {
@@ -186,6 +195,8 @@ CORE: dict[str, str] = {
     "focus-width": "max(2px, 0.15em)",
     "shadow-opacity": "0.1",
     "blur": "10",
+    "motion-duration": "180",
+    "motion-easing": "ease",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
@@ -293,7 +304,47 @@ def _ratio(value: Any) -> str | None:
     return f"{number:g}"
 
 
-_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font}
+def _duration(value: Any) -> str | None:
+    """A time in milliseconds (0–5000); the browser appends `ms`. An `ms` suffix is accepted and removed."""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    if isinstance(text, str) and text.lower().endswith("ms"):
+        text = text[:-2]
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.0 <= number <= 5000.0:
+        return None
+    return f"{number:g}"
+
+
+_EASING_WORDS = ("linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end")
+_CUBIC = re.compile(
+    r"cubic-bezier\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,"
+    r"\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*\)"
+)
+
+
+def _easing(value: Any) -> str | None:
+    """A CSS easing: a named curve, or cubic-bezier(x1, y1, x2, y2) with x values in range."""
+    text = value.strip() if isinstance(value, str) else ""
+    if not text or len(text) > 80 or any(ch in text for ch in "{};<>") or "\n" in text:
+        return None
+    lowered = text.lower()
+    if lowered in _EASING_WORDS:
+        return lowered
+    match = _CUBIC.fullmatch(lowered)
+    if not match:
+        return None
+    x1, y1, x2, y2 = (float(part) for part in match.groups())
+    if not (0.0 <= x1 <= 1.0 and 0.0 <= x2 <= 1.0 and -10.0 <= y1 <= 10.0 and -10.0 <= y2 <= 10.0):
+        return None
+    return "cubic-bezier(" + ", ".join(f"{part:g}" for part in (x1, y1, x2, y2)) + ")"
+
+
+_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font, "duration": _duration, "easing": _easing}
 
 MEMBERS: dict[str, Any] = {"sketch": _bool, **{name: _BY_KIND[kind] for name, kind in TOKENS.items()}}
 
@@ -455,9 +506,9 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             source=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
         )
-    elif kind == "font":
-        # A font stack is one value, not a word list: a text box, checked once on the server and once in the
-        # browser (it may only be a single value).
+    elif kind in ("font", "easing"):
+        # A font stack and an easing are each one value, not a word list: a text box, checked once on the
+        # server and once in the browser.
         control = h.input(
             tag=name,
             kind="text",
@@ -525,9 +576,9 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's semantic layer: three blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur); colours are each a swatch with a copyable "
+            "core.css's semantic layer: four blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur), motion (duration and easing); colours are each a swatch with a copyable "
             "`oklch()` literal — a hover opens the L / C / H sliders; the rest are number fields (size, line height, "
-            "indent, whitespace, radii, border width, focus width, shadow opacity, blur), a line style, or a font stack. What travels is an oklch triple "
+            "indent, whitespace, radii, border width, focus width, shadow opacity, blur, motion duration), a line style, an easing, or a font stack. What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "
             "to the server to be remembered (ADR 0001).",
             variant="muted",

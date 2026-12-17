@@ -15,13 +15,14 @@
 么种类"，页面按它生成控件、校验按种类选，浏览器侧那张表也按种类查。三处于是只有一份事实——名字
 （去掉 `--` 就是 `:root` 上的变量名）与种类；加一个令牌是往表里加一行，不是改三处。
 
-**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子分成三块，一共**二十七个**——
+**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子分成四块，一共**二十九个**——
 主题（十三个颜色角色：`primary`／`on-primary`、`secondary`／`on-secondary`、`accent`／`on-accent`、
 `disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error`、`border-color`）、
 排版（文字与留白：`fg`／`bg`、`font-size`／`font-family`、`line-height`、`indent`、`pad`）、
-装饰（`round`／`input-round`、`border-width`／`border-style`、`focus-width`、`shadow-opacity`、`blur`）。
+装饰（`round`／`input-round`、`border-width`／`border-style`、`focus-width`、`shadow-opacity`、`blur`）、
+动效（`motion-duration`／`motion-easing`）。
 派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`、
-`pad-sm`／`pad-md`、字号阶）列在 `DERIVED`。
+`pad-sm`／`pad-md`、字号阶、`motion-fast`／`motion-slow`）列在 `DERIVED`。
 
 **颜色是 `oklch` 三元组**：成员值存 `L C H`（三个数），`oklch(...)` 只在 `reflux.js` 里合成为一次——
 于是"颜色空间"是一个决定，不是散在十几个值里的字符串。空值 = 不设 = core 的缺省（成对的
@@ -90,6 +91,8 @@ TOKENS: dict[str, str] = {
     "focus-width": "length",
     "shadow-opacity": "ratio",
     "blur": "length",
+    "motion-duration": "duration",
+    "motion-easing": "easing",
 }
 
 DERIVED: dict[str, str] = {
@@ -108,6 +111,8 @@ DERIVED: dict[str, str] = {
     "size-lg": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-xl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
     "size-xxl": "类型刻度的固定台阶：设置项只给一个字号，整条 scale 不逐项开放",
+    "motion-fast": "motion-duration 的一半：快档动效",
+    "motion-slow": "motion-duration 的两倍：慢档动效",
 }
 
 THEME = [
@@ -116,10 +121,12 @@ THEME = [
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
+MOTION = ["motion-duration", "motion-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     ("theme", "主题 · 配色（十三个角色）", THEME),
     ("typography", "排版 · 文字与留白", TYPOGRAPHY),
     ("decoration", "装饰 · 边框、阴影与模糊", DECORATION),
+    ("motion", "动效 · 时长与缓动", MOTION),
 ]
 
 LABELS: dict[str, str] = {
@@ -150,6 +157,8 @@ LABELS: dict[str, str] = {
     "focus-width": "焦点环宽",
     "shadow-opacity": "阴影浓度",
     "blur": "模糊",
+    "motion-duration": "动效时长（毫秒）",
+    "motion-easing": "缓动曲线",
 }
 
 CORE: dict[str, str] = {
@@ -180,6 +189,8 @@ CORE: dict[str, str] = {
     "focus-width": "max(2px, 0.15em)",
     "shadow-opacity": "0.1",
     "blur": "10",
+    "motion-duration": "180",
+    "motion-easing": "ease",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
@@ -285,7 +296,47 @@ def _ratio(value: Any) -> str | None:
     return f"{number:g}"
 
 
-_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font}
+def _duration(value: Any) -> str | None:
+    """一个毫秒数（0–5000），浏览器侧补 `ms`；`ms` 后缀可写，会被去掉。"""
+    if isinstance(value, bool):
+        return None
+    text = value.strip() if isinstance(value, str) else value
+    if isinstance(text, str) and text.lower().endswith("ms"):
+        text = text[:-2]
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return None
+    if not 0.0 <= number <= 5000.0:
+        return None
+    return f"{number:g}"
+
+
+_EASING_WORDS = ("linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end")
+_CUBIC = re.compile(
+    r"cubic-bezier\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,"
+    r"\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*\)"
+)
+
+
+def _easing(value: Any) -> str | None:
+    """一个 CSS 缓动：具名曲线，或坐标在界内的 cubic-bezier(x1, y1, x2, y2)。"""
+    text = value.strip() if isinstance(value, str) else ""
+    if not text or len(text) > 80 or any(ch in text for ch in "{};<>") or "\n" in text:
+        return None
+    lowered = text.lower()
+    if lowered in _EASING_WORDS:
+        return lowered
+    match = _CUBIC.fullmatch(lowered)
+    if not match:
+        return None
+    x1, y1, x2, y2 = (float(part) for part in match.groups())
+    if not (0.0 <= x1 <= 1.0 and 0.0 <= x2 <= 1.0 and -10.0 <= y1 <= 10.0 and -10.0 <= y2 <= 10.0):
+        return None
+    return "cubic-bezier(" + ", ".join(f"{part:g}" for part in (x1, y1, x2, y2)) + ")"
+
+
+_BY_KIND = {"color": _color, "length": _length, "number": _number, "ratio": _ratio, "keyword": _keyword, "font": _font, "duration": _duration, "easing": _easing}
 
 MEMBERS: dict[str, Any] = {"sketch": _bool, **{name: _BY_KIND[kind] for name, kind in TOKENS.items()}}
 
@@ -442,8 +493,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             options=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
         )
-    elif kind == "font":
-        # 字体栈是一个值，不是一个词表：文本框，校验在服务端与浏览器侧各一次（只能是单个值）。
+    elif kind in ("font", "easing"):
+        # 字体栈与缓动都是一个值，不是一个词表：文本框，校验在服务端与浏览器侧各一次。
         control = h.input(
             tag=name,
             kind="text",
@@ -508,8 +559,8 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("设置", variant="heading-1"),
         h.text(
-            "core.css 的 semantic 层：主题／排版／装饰三块设置（主题十三个颜色角色，排版文字与留白，装饰边框、阴影与模糊）；颜色每个都是一块方片加可复制的 `oklch()` 字面量——"
-            "悬浮展开 L／C／H 三根滑块；其余填数字（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊）、线型或字体栈。"
+            "core.css 的 semantic 层：主题／排版／装饰／动效四块设置（主题十三个颜色角色，排版文字与留白，装饰边框、阴影与模糊，动效时长与缓动）；颜色每个都是一块方片加可复制的 `oklch()` 字面量——"
+            "悬浮展开 L／C／H 三根滑块；其余填数字（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊、动效时长）、线型、缓动曲线或字体栈。"
             "存的是 oklch 三元组 `L C H`（亮度 0–1、彩度 0–0.4、色相 0–360）。值一变本机立刻生效，同时上行到服务端记住（ADR 0001）。",
             variant="muted",
         ),

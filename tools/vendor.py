@@ -51,9 +51,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "www" / "static" / "vendor" / "fluxen"
 PREFIX = "vendor/fluxen/"
 CORE = ("assets/core.css", "assets/custom.css")
-# The artifact also carries the renderer's own default page. It is not ours to serve — reflux has its
-# own `www/index.html` and its own boot (ADR 0046/0047) — so it is accepted and ignored, not a failure.
-NOT_OURS = ("index.html",)
+# The artifact also carries the renderer's own default page and the optional JS host library. Neither is
+# ours to serve — reflux has its own `www/index.html` and its own boot (ADR 0046/0047) — so both are
+# accepted and ignored, not a failure.
+NOT_OURS = ("index.html", "fluxen-host.js")
 # Who publishes the bundle. No rev is recorded ahead of time: `fetch` asks for the newest release.
 RELEASE_REPO = "orbsh/fluxen"
 

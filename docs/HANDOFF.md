@@ -21,7 +21,7 @@
   `app.start(...)` / `app.stop()`（嵌入与测试：自己拥有 server，可重复停）；`app.http` 是服务期的共享
   `ClientSession`，`@app.startup` / `@app.shutdown` 建与关。手写的 WebSocket 编解码（`accept_key`／`is_upgrade`／
   `upgrade`／`Channel`）随旧传输删除，`channel.py` 只剩 `WsChannel` 这个包装。
-- 设置页已落地（ADR 0001）：`/settings` 导出 core.css 的 `@layer semantic` 基础段——二十七个叶子，分主题／排版／装饰三块——加 `sketch`，
+- 设置页已落地（ADR 0001）：`/settings` 导出 core.css 的 `@layer semantic` 基础段——二十九个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
   走页面选项槽 `__CONFIG__`——组的出口 `Sink(dest="__CONFIG__", scope="both", path="/")` 让改本地立刻生效、同时上行；
   `www/static/reflux.js` 的 `TOKENS` 表把渲染器镜像的 `data-*` 落到 `:root` 的 `--*`（名字加 `--` 即变量名，闭集 + 按种类校验，
   颜色成员存 `L C H`、由这里合成 `oklch()`；空值或非法值就撤掉那条属性）。十五个颜色都是同一个颜色字段（`color`：一块方片加可复制的 `oklch()` 字面量，悬浮出 L/C/H 三根滑块），其余是数字框、折起来的线型 `picker` 与字体栈文本框（ADR 0001 §9）；派生段逐条列在 `DERIVED` 里、不设（ADR 0001 §8）。服务端 `on_config` 做白名单与值域、节流原子落盘
@@ -52,7 +52,7 @@ python3 tools/gate_t9.py                         # 17 条：参考应用（回�
 python3 tools/gate_t10.py                        # 9 条：Rust SDK 的八帧与 Python 逐字节相等（要 cargo）
 python3 tools/gate_chat.py                       # 12 条：聊天页的后端（9 条真 socket + 3 条真浏览器）
 python3 tools/gate_demo.py                       # 19 条：走查页（一域一槽、悬浮按钮四态、播放按连接）
-python3 tools/gate_settings.py                   # 14 条：设置页（semantic 基础段三块、颜色字段、线型词表、字体栈、持久化）
+python3 tools/gate_settings.py                   # 14 条：设置页（semantic 基础段四块、颜色字段、线型词表、缓动/字体栈、持久化）
 python3 tools/gate_tree.py                       # 8 条：树的画序与层级、折叠只折自己的子树、没碰过的行还是原节点
 python3 tools/probe_counter.py                   # 计数器页的一次真实点击（按一下 1、步长 3、再按 4）
 curl -s localhost:8000/v1/inspect | jq        # 应用自己声明的表（需要先注册 @app.hooks.inspect）
@@ -169,7 +169,7 @@ tests/test_page.py             清单 ↔ 磁盘 ↔ 页面三方对拍；根挂
 tests/test_cli_dests.py        `reflux` 的落点表与目标解析（inspect 的那份声明里能看到的）
 tests/test_app.py              路由解析、内置 404、demo 的种子与导航提交
 tests/test_chat_example.py     聊天页后端 27 例：窗口、两道门、流式、停止、失败、SSE（本地 stub）
-tests/test_settings.py         设置页 29 例：白名单与值域、节流、原子写、首帧 seed
+tests/test_settings.py         设置页 34 例：白名单与值域（含 duration／easing）、节流、原子写、首帧 seed
 tests/test_signals.py          信号与声明链 17 例
 tests/test_stores.py           存储 22 例：匿名／用户／sqlite 跨 app／拒绝／KV／按名字
 tools/gate_chat.py             聊天页的门：真 socket 的九条 + 真浏览器的三条

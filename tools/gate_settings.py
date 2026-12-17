@@ -42,7 +42,7 @@ COLOURS = [name for name in ORDERED if demo_settings.TOKENS[name] == "color"]
 LENGTHS = [name for name in ORDERED if demo_settings.TOKENS[name] == "length"]
 FONTS = [name for name in ORDERED if demo_settings.TOKENS[name] == "font"]
 SELECTS = [name for name in ORDERED if demo_settings.TOKENS[name] == "keyword"]
-INPUTS = ["sketch", *[name for name in ORDERED if demo_settings.TOKENS[name] in ("length", "number", "ratio", "font")]]
+INPUTS = ["sketch", *[name for name in ORDERED if demo_settings.TOKENS[name] in ("length", "number", "ratio", "font", "duration", "easing")]]
 CONTROLS = len(INPUTS) + len(SELECTS) + len(COLOURS)
 
 START = {"sketch": False, "accent": "0.7 0.12 200"}  # what the server already remembers

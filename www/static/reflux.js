@@ -56,9 +56,12 @@ const TOKENS = {
   "focus-width": "length",
   "shadow-opacity": "ratio",
   "blur": "length",
+  "motion-duration": "duration",
+  "motion-easing": "easing",
 };
 
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
+const EASING_WORDS = new Set(["linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end"]);
 
 // 区域根只覆写表里的叶子；有些叶子喂着 `:root` 上的派生值，而 `var()` 在声明处代入，
 // 所以某组触发令牌被设置时，把对应派生值按 core.css 的同一配方重写到区域根；清空后撤掉。
@@ -110,6 +113,22 @@ function tokenValue(kind, raw) {
   if (kind === "length") {
     const value = Number(text.replace(/px$/i, ""));
     return Number.isFinite(value) && value >= 0 && value <= 64 ? `${value}px` : null;
+  }
+  if (kind === "duration") {
+    const cleaned = text.replace(/ms$/i, "");
+    if (cleaned.trim() === "") return null;
+    const value = Number(cleaned);
+    return Number.isFinite(value) && value >= 0 && value <= 5000 ? `${value}ms` : null;
+  }
+  if (kind === "easing") {
+    const lowered = text.toLowerCase();
+    if (EASING_WORDS.has(lowered)) return lowered;
+    const match = /^cubic-bezier\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*\)$/.exec(lowered);
+    if (!match) return null;
+    const [x1, y1, x2, y2] = match.slice(1).map(Number);
+    if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+    if (x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1 || y1 < -10 || y1 > 10 || y2 < -10 || y2 > 10) return null;
+    return `cubic-bezier(${[x1, y1, x2, y2].map((n) => Number(n.toPrecision(12))).join(", ")})`;
   }
   if (kind === "font") {
     // A font stack is one value: no rule separators, no braces, one line, bounded length.

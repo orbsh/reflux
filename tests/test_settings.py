@@ -105,9 +105,9 @@ class TestMerge(unittest.TestCase):
         for bad in ("-0.1", "1.2", "10px", "wide", True):
             self.assertEqual(settings.merge(self.base(), {"shadow-opacity": bad})[1], ["shadow-opacity"])
 
-    def test_the_three_blocks_partition_the_table(self):
+    def test_the_four_blocks_partition_the_table(self):
         listed = [name for _key, _title, names in settings.GROUPS for name in names]
-        self.assertEqual(listed, list(settings.TOKENS), "每个令牌恰好属于三块之一，顺序即表顺序")
+        self.assertEqual(listed, list(settings.TOKENS), "每个令牌恰好属于四块之一，顺序即表顺序")
 
     def test_a_keyword_is_one_of_the_five(self):
         self.assertEqual(settings.merge(self.base(), {"border-style": "solid"})[0]["border-style"], "solid")
@@ -128,6 +128,24 @@ class TestMerge(unittest.TestCase):
         merged, rejected = settings.merge({"accent": "0.7 0.1 200"}, {"accent": "   "})
         self.assertEqual(rejected, [], "an empty field arrives on every frame and is not a mistake")
         self.assertNotIn("accent", merged)
+
+    def test_a_duration_is_ms_in_range(self):
+        for written, expected in (("180", "180"), ("240ms", "240"), ("0.5", "0.5"), (180, "180")):
+            with self.subTest(written=written):
+                self.assertEqual(settings.merge(self.base(), {"motion-duration": written})[0]["motion-duration"], expected)
+        for bad in (-1, 5001, True, "slow", "10s"):
+            with self.subTest(bad=bad):
+                self.assertEqual(settings.merge(self.base(), {"motion-duration": bad})[1], ["motion-duration"])
+
+    def test_an_easing_is_a_named_curve_or_cubic_bezier(self):
+        self.assertEqual(settings.merge(self.base(), {"motion-easing": "EASE-OUT"})[0]["motion-easing"], "ease-out")
+        self.assertEqual(
+            settings.merge(self.base(), {"motion-easing": "cubic-bezier(0.4, 0, 0.2, 1)"})[0]["motion-easing"],
+            "cubic-bezier(0.4, 0, 0.2, 1)",
+        )
+        for bad in ("wobble", "cubic-bezier(1.4, 0, 0.2, 1)", "ease; color: red", "cubic-bezier(0.4, 0, 0.2)"):
+            with self.subTest(bad=bad):
+                self.assertEqual(settings.merge(self.base(), {"motion-easing": bad})[1], ["motion-easing"])
 
     def test_sketch_takes_a_bool_or_its_two_spellings(self):
         self.assertTrue(settings.merge(self.base(), {"sketch": True})[0]["sketch"])
@@ -326,7 +344,7 @@ class TestTheTables(unittest.TestCase):
     def test_the_browser_table_is_the_server_table(self):
         script = (Path(__file__).resolve().parent.parent / "www/static/reflux.js").read_text(encoding="utf-8")
         block = script[script.index("const TOKENS = {") : script.index("};", script.index("const TOKENS = {"))]
-        pairs = re.findall(r'"?([a-z-]+)"?:\s*"(color|length|number|ratio|keyword|font)"', block)
+        pairs = re.findall(r'"?([a-z-]+)"?:\s*"(color|length|number|ratio|keyword|font|duration|easing)"', block)
         self.assertEqual(dict(pairs), settings.TOKENS, "reflux.js and the page must name the same tokens")
 
     def test_both_trees_export_the_same_tokens(self):
