@@ -119,6 +119,19 @@ class Shell(Point):
     mode = "read"
 
 
+class Upload(Point):
+    """`(request, file) -> JSON value | Response`: where an `upload` field's bytes go (ADR 0074).
+
+    Fired over HTTP, not the socket: the framework parses the multipart body and hands the handler
+    the request's facts (headers, cookies, the token-resolved `request.user`) plus the file. The
+    returned value is JSON-encoded as the field record's `value`; a `Response` or `(status, body)`
+    passes through unchanged, so a refusal (401, 413, ...) shows its message in the field.
+    """
+
+    uniq = True
+    mode = "read"
+
+
 class RefluxHook(Group):
     """reflux's own points. Prefixed in the table (`reflux.*`) because the table is shared."""
 
@@ -126,6 +139,7 @@ class RefluxHook(Group):
     login: Login
     login_request: LoginRequest
     shell: Shell
+    upload: Upload
 
 
 class Hooks(Group):

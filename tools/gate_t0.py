@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the reflux pa
 
 from cdp import console_errors, external_requests, open_page, report
 
+from reflux.protocol import BOOT_PATH
+
 REPO = Path(__file__).resolve().parent.parent
 WWW = REPO / "www"
 VERSIONS = WWW / "static" / "vendor" / "fluxen" / "versions.json"
@@ -67,6 +69,7 @@ def main() -> int:
         STATIC + "reflux.css",
         STATIC + "reflux.js",
         STATIC + "vendor/fluxen/versions.json",
+        BOOT_PATH,
     }
     checks: list[tuple[str, bool, str]] = []
 

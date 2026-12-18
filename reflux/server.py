@@ -18,6 +18,7 @@ callers — the gates, `tools/serve.py`, `tools/cdp.py` — already speak.
 from __future__ import annotations
 
 import asyncio
+import json
 import mimetypes
 import threading
 import traceback
@@ -29,11 +30,16 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 
+from .protocol import BOOT_PATH
 from .settle import maybe
 
 # A mount entry that is the websocket channel rather than a callable: the socket is one route in the
 # same table as the app's own paths, and nothing in the table knows it is special until it is served.
 CHANNEL = object()
+
+# The upload endpoint (ADR 0074) — the same shape as CHANNEL: one framework route in the app's mount
+# table, put there when the app declares `reflux.upload`, movable by unmount + mount.
+UPLOAD = object()
 
 # aiohttp's typed keys for what a request needs to reach: strings would warn on every run, and a
 # typo in one would be a KeyError at request time rather than at import.
@@ -60,6 +66,26 @@ class Request:
     headers: Mapping[str, str] = field(default_factory=dict)
     peer: str | None = None
     body: bytes = b""
+    # The account this request acts as: resolved from the `X-Reflux-Token` header against the app's
+    # token table (the page runtime sends it with an upload); None for an anonymous request or an
+    # ordinary route that presented no token.
+    user: str | None = None
+
+
+@dataclass(frozen=True)
+class UploadFile:
+    """One uploaded file as the `reflux.upload` seam receives it (ADR 0074).
+
+    The bytes are already parsed out of the multipart body and never touch the wire: `name` is the
+    browser-reported filename, `size`/`body` the bytes, and `id` the upload node's id from the frame
+    when it had one (one page may hold several upload fields).
+    """
+
+    name: str
+    content_type: str
+    size: int
+    body: bytes
+    id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -162,10 +188,13 @@ def build_application(
     app: Any,
     mounts: dict[str, Path],
     heartbeat: float = CHANNEL_HEARTBEAT,
+    max_body: int | None = None,
 ) -> web.Application:
     """One aiohttp application for a mount table, with the app's own routes in front of it."""
 
-    application = web.Application()
+    application = (
+        web.Application(client_max_size=int(max_body)) if max_body is not None else web.Application()
+    )
     application[MOUNTS_KEY] = mounts
     application[APP_KEY] = app
     application[HEARTBEAT_KEY] = heartbeat
@@ -178,12 +207,23 @@ def build_application(
 
     async def serve(request: web.Request) -> web.StreamResponse:
         page = request.path
+
+        # The page's boot config: whether the app declared an upload seam, and the path its sentinel
+        # currently sits at (ADR 0074). One small GET before `mount()`; the page stays static.
+        if page == BOOT_PATH:
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="the boot config is a GET")
+            return web.json_response(app.boot() if app is not None else {"upload": None})
+
         route = (app.mounts.get(page) if app is not None else None)
 
         if route is CHANNEL:
             if request.headers.get("Upgrade", "").lower() != "websocket":
                 return web.Response(status=426, text="this route is the websocket channel")
             return await _upgrade(app, request)
+
+        if route is UPLOAD:
+            return await _upload(app, request)
 
         if route is not None and not isinstance(route, (str, Path)):
             return await _route(app, route, page, request)
@@ -225,13 +265,15 @@ def build_application(
 async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.Response:
     """The app's own callable route: a `Request` in, a `Response` / pair / body out."""
     length = request.content_length or 0
+    headers = {key.lower(): value for key, value in request.headers.items()}
     facts = Request(
         method=request.method,
         path=page,
         query={key: list(values) for key, values in request.query.items()},
-        headers={key.lower(): value for key, value in request.headers.items()},
+        headers=headers,
         peer=request.remote,
         body=await request.read() if length else b"",
+        user=_user_of(app, headers),
     )
     try:
         answered = route(facts)
@@ -241,6 +283,68 @@ async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.R
         print(f"[http] route {page!r} raised: {bad!r}", flush=True)
         return web.Response(status=500, text="the route raised")
     return _response(as_response(answered))
+
+
+def _user_of(app: Any, headers: Mapping[str, str]) -> str | None:
+    """The account a request's `X-Reflux-Token` header names — None when it names nobody."""
+    token = headers.get("x-reflux-token")
+    tokens = getattr(app, "tokens", None)
+    if not token or tokens is None:
+        return None
+    return tokens.touch(token)
+
+
+async def _upload(app: Any, request: web.Request) -> web.Response:
+    """The framework's upload endpoint: multipart in, the seam's JSON value out (ADR 0074)."""
+    if request.method != "POST":
+        return web.Response(status=405, text="uploads are POSTed here")
+    handler = app.hook("upload")
+    if handler is None:
+        return web.Response(status=404, text="no upload handler")
+    try:
+        form = await request.post()
+    except web.HTTPException:
+        raise
+    except Exception:  # noqa: BLE001 — a malformed multipart body is the client's defect
+        return web.Response(status=400, text="multipart/form-data expected")
+    field_value = form.get("file")
+    if not isinstance(field_value, web.FileField):
+        return web.Response(status=400, text='the multipart field "file" is required')
+    body = field_value.file.read()
+    node_id = form.get("id")
+    file = UploadFile(
+        name=field_value.filename or "",
+        content_type=field_value.content_type or "application/octet-stream",
+        size=len(body),
+        body=body,
+        id=node_id if isinstance(node_id, str) and node_id else None,
+    )
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    facts = Request(
+        method=request.method,
+        path=request.path,
+        query={key: list(values) for key, values in request.query.items()},
+        headers=headers,
+        peer=request.remote,
+        user=_user_of(app, headers),
+    )
+    try:
+        answer = await maybe(handler, facts, file)
+    except asyncio.CancelledError:
+        raise
+    except Exception as bad:  # noqa: BLE001 — an upload handler's defect is a refusal, not a crash
+        traceback.print_exc()
+        print(f"[upload] handler raised: {bad!r}", flush=True)
+        return web.Response(status=500, text="the upload handler raised")
+    if isinstance(answer, Response):
+        return _response(answer)
+    if isinstance(answer, tuple) and len(answer) == 2:
+        return _response(as_response(answer))
+    return web.Response(
+        status=200,
+        body=json.dumps(answer, ensure_ascii=False, default=str).encode("utf-8"),
+        content_type="application/json",
+    )
 
 
 async def _upgrade(app: Any, request: web.Request) -> web.StreamResponse:
@@ -375,6 +479,7 @@ def make_server(
     *,
     mounts: dict[str, str | Path] | None = None,
     heartbeat: float = CHANNEL_HEARTBEAT,
+    max_body: int | None = None,
 ) -> Server:
     """Return a bound (not yet serving) server for `root`, or for a table of mounts.
 
@@ -400,5 +505,5 @@ def make_server(
         raise FileNotFoundError(
             f"the page mount {base_prefix!r} has no index.html ({table[base_prefix]})"
         )
-    application = build_application(app, table, heartbeat)
+    application = build_application(app, table, heartbeat, max_body=max_body)
     return Server(application, host, port)

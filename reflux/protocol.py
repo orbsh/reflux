@@ -19,6 +19,7 @@ from __future__ import annotations
 __all__ = [
     "AUTH_SLOT",
     "AUTH_VERBS",
+    "BOOT_PATH",
     "HOST_EVENTS",
     "LOGIN",
     "LOGOUT",
@@ -27,6 +28,7 @@ __all__ = [
     "ROUTES_SLOT",
     "SIGNUP",
     "TOKEN_SLOT",
+    "UPLOAD_PATH",
 ]
 
 # There is no heartbeat name here, and no probe to answer: liveness belongs to the socket. The server pings
@@ -76,3 +78,11 @@ LOGIN = f"{RESERVED_PREFIX}login"
 SIGNUP = f"{RESERVED_PREFIX}signup"
 LOGOUT = f"{RESERVED_PREFIX}logout"
 AUTH_VERBS = (LOGIN, SIGNUP, LOGOUT)
+
+# The framework's two page-to-host HTTP paths (ADR 0074): the boot config the page reads once before
+# mounting (so a page knows whether the app declared an upload seam, and where it lives), and the
+# upload endpoint the page's `hooks.upload` posts bytes to. They are framework paths, not an
+# application's: the boot name is fixed; the upload mount is the `UPLOAD` sentinel in `App.mounts`
+# and can be moved by unmount + mount (the boot answer follows the sentinel).
+UPLOAD_PATH = "/_reflux/upload"
+BOOT_PATH = "/_reflux/boot"

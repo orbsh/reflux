@@ -38,7 +38,7 @@
 ```
 python3 tools/vendor.py fetch                    # 先装渲染器包（不入库；离线用 build --fluxen <path>）
 python3 tools/gen_sdk.py --check                 # schema + profile → reflux/sdk（唯一的词表门）
-python3 -m unittest discover -s tests -t .       # 571 例
+python3 -m unittest discover -s tests -t .       # 590 例
 python3 tools/gate_ingest.py                     # 12 条：两道门、整帧拒收、计数（真 socket，无 chromium）
 python3 tools/gate_t0.py                         # 7 条：请求集 == versions.json、逐件哈希、深链、缺模块 404
 python3 tools/gate_t2.py                         # 12 条：八个 action 各一条 DOM 断言 + 拒收 + empty
@@ -54,6 +54,7 @@ python3 tools/gate_chat.py                       # 12 条：聊天页的后端�
 python3 tools/gate_demo.py                       # 19 条：走查页（一域一槽、悬浮按钮四态、播放按连接）
 python3 tools/gate_settings.py                   # 14 条：设置页（semantic 基础段四块、颜色字段、线型词表、缓动/字体栈、持久化）
 python3 tools/gate_tree.py                       # 8 条：树的画序与层级、折叠只折自己的子树、没碰过的行还是原节点
+python3 tools/gate_upload.py                     # 7 条：upload 字段选文件 -> XHR -> 接缝 -> loom 打包、拒绝、无接缝禁用
 python3 tools/probe_counter.py                   # 计数器页的一次真实点击（按一下 1、步长 3、再按 4）
 curl -s localhost:8000/v1/inspect | jq        # 应用自己声明的表（需要先注册 @app.hooks.inspect）
 python3 tools/serve.py --port 0                  # 手工起页面（不动应用；用来对着 DOM 试帧）
@@ -82,7 +83,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
   （`ingest.check_frame`）。2026-10-29 起连「信封长什么样」都不在这一层判——线上没有信封。
 - **闭集只管形状，不管类名**：`reflux/sdk/closed.py` 从生成的模型算允许的键（取 alias，减 profile 的 `hidden_attrs`＝`style`），
   构造期（`wire`）与边界（`ingest`）共用。别在 `ingest.py` 里再写一张类型/属性表。
-- **`profile.expose` 不是线封闭度**：它是构造器面。`stamp` 节点线上合法（`tmpl` 展开的替换节点），只是没有建造器。
+- **`profile.expose` 不是线封闭度**：它是构造器面；现在 18 个根变体全暴露（`upload`/`stamp` 也有建造器）。`payload`/`stamp` 线上没有 `id` 字段，生成器只在 schema 声明 `id` 时才出 `id=` 关键字。
 - **槽名在入站判不了**：「这个槽名声明过吗」要会话持着它发出去的树（影子状态），归 SDK 构造期。别为了它给
   session 加一份树。
 - **拒收是整帧、会话存活、计数带身份**：`App.stats["refused"]` ＋ 日志里的会话／路径／第几条 op／原因。
@@ -163,8 +164,8 @@ tools/vocabulary.py            词表模型：schema + profile + 类型层的字
 tools/gen_rust.py              Rust emitter：词表 → sdks/rust/src/types.rs
 tools/gate_t10.py              T10 的门：八帧字节对拍（要 cargo；首次 build 需 crates.io）
 sdks/rust/                     第二语言的 SDK：生成的 src/types.rs + 手写的 src/{wire,markers,landings}.rs 与 src/bin/frames.rs
-tools/gate_*.py                十五道门：t0/t2/t3/t4/t6/t7/t8/t9/t10（浏览器或 cargo）、ingest（真 socket）、chat／demo／settings／tree（真浏览器）、interval（刻度梯）
-tests/types_fixture.py         15 个暴露类型的唯一一份最小节点（gate_t3 与离线测试共用）
+tools/gate_*.py                十六道门：t0/t2/t3/t4/t6/t7/t8/t9/t10（浏览器或 cargo）、ingest（真 socket）、chat／demo／settings／tree／upload（真浏览器）、interval（刻度梯）
+tests/types_fixture.py         18 个暴露类型的唯一一份最小节点（gate_t3 与离线测试共用）
 tests/test_page.py             清单 ↔ 磁盘 ↔ 页面三方对拍；根挂载与 /static/ 的规则
 tests/test_cli_dests.py        `reflux` 的落点表与目标解析（inspect 的那份声明里能看到的）
 tests/test_app.py              路由解析、内置 404、demo 的种子与导航提交
@@ -172,13 +173,14 @@ tests/test_chat_example.py     聊天页后端 27 例：窗口、两道门、流
 tests/test_settings.py         设置页 34 例：白名单与值域（含 duration／easing）、节流、原子写、首帧 seed
 tests/test_signals.py          信号与声明链 17 例
 tests/test_stores.py           存储 22 例：匿名／用户／sqlite 跨 app／拒绝／KV／按名字
+tests/test_upload.py           上传 13 例：builder、接缝/哨兵/boot、multipart 端到端、拒绝、token 用户、413
 tools/gate_chat.py             聊天页的门：真 socket 的九条 + 真浏览器的三条
 ```
 
 ## 七、下一步怎么开头
 
 ```
-1. 跑一遍第二节的全套，确认基线（571 例 + 十五道门全绿）。`vendor.py install --rev <sha>` 或 `fetch` 装的包让 `test_packaging` 也绿；从**本地构建**装包时那个 rev 带 `-dirty`，发布件没有这个后缀。`gate_t10` 需要 cargo，浏览器门需要 chromium；每道门自己把仓库根放上 `sys.path`，不必设 `PYTHONPATH`
+1. 跑一遍第二节的全套，确认基线（590 例 + 十六道门全绿）。`vendor.py install --rev <sha>` 或 `fetch` 装的包让 `test_packaging` 也绿；从**本地构建**装包时那个 rev 带 `-dirty`，发布件没有这个后缀。`gate_t10` 需要 cargo，浏览器门需要 chromium；每道门自己把仓库根放上 `sys.path`，不必设 `PYTHONPATH`
 2. 读 DESIGN 的「开放问题」里还没结的几条，以及第五节那条门缺口
 3. 出下一轮的计划（补小缺口，或按开放问题做一个裁决）—— 等「开」
 4. 落地、跑全套、报实测行与改动文件

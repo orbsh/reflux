@@ -353,7 +353,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_label_controls_take_children_beside_the_positional_value(self):
         """ADR 0077: button/link keep the positional string as `source.default` and take label
-        nodes as `children` (an upload builder stays unexposed until reflux mounts its hook)."""
+        nodes as `children` (upload and stamp are exposed now; upload's bytes travel through the
+        host's `hooks.upload` and stamp names a template)."""
         glyph = sdk.text("↑")
         for node, cls in (
             (sdk.button("发送", children=[glyph, sdk.text("Send")]), sdk.types.Button),

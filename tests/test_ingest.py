@@ -237,8 +237,8 @@ class TestTheNode(unittest.TestCase):
         self.assertIn("children[1]", str(caught.exception))
 
     def test_the_substitution_node_is_legal_on_the_wire(self) -> None:
-        # `stamp` has no builder (the profile's `expose` is the builder surface, not the wire's
-        # closure): it is what `tmpl` expands, and a producer may place one.
+        # `stamp` is what `tmpl` expands; a builder exists now, and a producer may still hand-place
+        # a frame built from it.
         ingest.check_frame(frame(hand("create", {"type": "stamp", "name": "t1", "data": {"label": "x"}})))
 
     def test_every_node_of_the_turn_is_checked(self) -> None:

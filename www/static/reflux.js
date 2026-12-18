@@ -286,6 +286,72 @@ export const BOOT = {
   },
 };
 
+// An upload field's bytes go to the app's upload seam (fluxen ADR 0074): one multipart POST, with
+// progress and abort, resolving to the JSON value that becomes the record's `value`. The page only
+// gets this hook when the server declared the seam, so an app without one keeps the field disabled
+// the way Fluxen's contract asks.
+function uploadAdapter(url) {
+  return (file, call = {}) =>
+    new Promise((resolve, reject) => {
+      if (call.signal && call.signal.aborted) {
+        reject(new Error("upload aborted"));
+        return;
+      }
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      const token = remembered();
+      if (token) xhr.setRequestHeader("X-Reflux-Token", token);
+      if (call.signal) {
+        call.signal.addEventListener("abort", () => xhr.abort(), { once: true });
+      }
+      if (call.onProgress && xhr.upload) {
+        xhr.upload.onprogress = (event) => {
+          call.onProgress(event.loaded, event.lengthComputable ? event.total : 0);
+        };
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const text = xhr.responseText || "";
+          let value = null;
+          if (text) {
+            try {
+              value = JSON.parse(text);
+            } catch {
+              value = text;
+            }
+          }
+          resolve(value);
+        } else {
+          const tail = (xhr.responseText || "").slice(0, 200);
+          reject(new Error(`upload failed: HTTP ${xhr.status}${tail ? " " + tail : ""}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("upload failed: network error"));
+      xhr.onabort = () => reject(new Error("upload aborted"));
+      const form = new FormData();
+      if (call.id) form.append("id", call.id);
+      form.append("file", file, file.name);
+      xhr.send(form);
+    });
+}
+
+/** The boot options for `mount()`: read the host's config once, then decide the upload hook. */
+export async function bootOptions() {
+  const boot = { ...BOOT, hooks: { ...BOOT.hooks } };
+  try {
+    const response = await fetch(base + "/_reflux/boot", { cache: "no-store" });
+    if (response.ok) {
+      const config = await response.json();
+      if (config && config.upload && config.upload.url) {
+        boot.hooks.upload = uploadAdapter(config.upload.url);
+      }
+    }
+  } catch {
+    /* no boot config reachable (a bare static server): mount without the upload hook */
+  }
+  return boot;
+}
+
 export function start(ui) {
   if (!ui || typeof ui.send !== "function") {
     throw new Error("reflux runtime: start(ui) needs the handle mount() returns");

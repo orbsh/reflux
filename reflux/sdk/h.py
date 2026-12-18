@@ -34,10 +34,12 @@ from .builders import (
     path,
     payload,
     picker,
+    stamp,
     svg,
     text,
     tiles,
     tree,
+    upload,
 )
 from .node import node
 
@@ -56,10 +58,12 @@ __all__ = [
     "path",
     "payload",
     "picker",
+    "stamp",
     "svg",
     "text",
     "tiles",
     "tree",
+    "upload",
 ]
 
 

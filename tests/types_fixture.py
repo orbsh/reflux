@@ -152,6 +152,12 @@ NODES: dict[str, dict] = {
     # A field's uplink is its loom's, and `tag` is what makes it a member (ADR 0032 §2, revised):
     # `sink` is not a field's property on the wire at all, so the only way to send is a tag.
     "input": {"type": "input", "tag": "gate.input", "kind": "text"},
+    # ADR 0074: an upload field is a tagged field like any other; its bytes never touch the wire
+    # (the host's upload hook carries them), so a minimal legal fixture needs only its identity.
+    "upload": {"type": "upload", "tag": "gate.upload", "accept": ".txt"},
+    # A `stamp` instantiates a template registered by the `tmpl` action (ADR 0006/0034); it draws as
+    # the renderer's empty view, so a minimal legal node is just its name and the values it binds.
+    "stamp": {"type": "stamp", "name": "gate-stamp", "data": {"label": "stamped"}},
     # The option rows are a list plane: the renderer reads them off `options` (fluxen ADR 0050 §3),
     # while `source` is the value the picker holds. Naming the list slot on both — which this
     # fixture did while the renderer still read `source` — now makes the value a list of rows instead
@@ -163,6 +169,7 @@ NODES: dict[str, dict] = {
         "source": {"default": "a"},
     },
     "text": text("text"),
+    # `upload` / `stamp` draw too; the upload's box has a role class (checked by gate_t3).
 }
 
 STATIC = frozenset({"image", "path"})

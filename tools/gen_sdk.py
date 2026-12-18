@@ -359,13 +359,14 @@ def builders_text(models: list) -> str:
         node_args = [f"type={model.wire!r}", "attrs=attrs"]
         node_args += [f"{channel.name}={channel.name}" for channel in model.channels]
         node_args += [f"{p.kwarg}={p.kwarg}" for p in model.values]
-        node_args.append("id=id")
         if model.positional == "children":
             node_args.append("children=list(children) or None")
         elif model.children:
             node_args.append("children=list(children) if children else None")
         if model.item:
             node_args.append("item=list(item) if item else None")
+        if any(p.lane == "id" for p in model.params):
+            node_args.append("id=id")
         node_args += [f"{p.kwarg}={p.kwarg}" for p in model.extras]
 
         body = [

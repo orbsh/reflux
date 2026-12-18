@@ -83,6 +83,7 @@ from .protocol import (
     ROUTES_SLOT,
     SIGNUP,
     TOKEN_SLOT,
+    UPLOAD_PATH,
 )
 from .routes import Match, Routes, page_of
 from .sdk import builders as h
@@ -90,7 +91,7 @@ from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
 from .sdk.types import Accrete
-from .server import CHANNEL, Response, make_server
+from .server import CHANNEL, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
 from .slots import Root, Slot, Slots
@@ -689,6 +690,12 @@ def _adopt_login(app: App, handler: Callable) -> None:
     app._enable_auth()
 
 
+def _adopt_upload(app: App, handler: Callable) -> None:
+    """An upload seam puts the framework's upload route in the mount table (absent = no route)."""
+    if not any(route is UPLOAD for route in app.mounts.values()):
+        app.mount(UPLOAD_PATH, UPLOAD)
+
+
 class Seams(Hooks):
     """The hook tree, plus the one seam that is not a point.
 
@@ -727,10 +734,12 @@ class App:
         auth: Auth | None = None,
         store: Any = None,
         hooks_cls: type[Hooks] | None = None,
+        max_upload: int = 32 * 1024 * 1024,
     ) -> None:
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
         self.root = Path(root) if root is not None else PAGE_ROOT
+        self.max_upload = int(max_upload)  # body cap for the upload route (aiohttp client_max_size)
         self.dests = Registry(self.context)
         self.declared: set[str] = set()  # every name the app has used: slots, dests, host events
         # What the loader did with each extension name (ADR 0008 §2.7): loaded, failed or skipped,
@@ -806,6 +815,7 @@ class App:
         # table only runs what it is told (ADR 0008 §2.8).
         self.hooks.on_add("reflux.shell", _adopt_shell)
         self.hooks.on_add("reflux.login", _adopt_login)
+        self.hooks.on_add("reflux.upload", _adopt_upload)
         # The chain's first method: the token the client kept from an earlier login. Framework-owned
         # but not special — an extension's method may sit before it (priority) or after it (ADR 0009).
         # Registered even when this app has no `Auth` yet: tokens appear when the app declares a
@@ -1167,6 +1177,15 @@ class App:
         point is read from the table itself (`app.hooks.hook("skill.filter")`).
         """
         return self.hooks.hook(name if name.startswith("reflux.") else f"reflux.{name}")
+
+    def boot(self) -> dict[str, Any]:
+        """What the page reads before mounting (ADR 0074): the upload endpoint, when one is mounted.
+
+        `None` is the honest answer for an app with no upload seam — the page installs no
+        `hooks.upload` and the renderer keeps the field disabled, rather than posting into a 404.
+        """
+        upload = next((path for path, route in self.mounts.items() if route is UPLOAD), None)
+        return {"upload": {"url": upload} if upload is not None else None}
 
     def describe(self) -> dict[str, Any]:
         """What this app declares, as plain data — the answer `hooks.inspect` serves.
@@ -1537,8 +1556,13 @@ class App:
         # The socket's own liveness belongs to the server that owns the socket (ADR 0002 here, ADR 0044
         # in fluxen): the page is pinged from here, and a peer that stops answering is closed by aiohttp.
         # `heartbeat=None` keeps the server's default.
-        told = {} if heartbeat is None else {"heartbeat": heartbeat}
-        server = make_server(self.root, port, host, app=self, mounts=mounts, **told)
+        if heartbeat is None:
+            server = make_server(self.root, port, host, app=self, mounts=mounts, max_body=self.max_upload)
+        else:
+            server = make_server(
+                self.root, port, host, app=self, mounts=mounts, heartbeat=heartbeat,
+                max_body=self.max_upload,
+            )
         # The app's tasks (a spawned coroutine, a host's background work) belong on the serving loop.
         self._loop = server.loop
         return server

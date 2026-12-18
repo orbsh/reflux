@@ -429,7 +429,8 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
 
         if model.item:
             model.params.append(Param("item", "Any", None, "json", "item", "item"))
-        model.params.append(Param("id", "str | None", None, "str", "id", "id"))
+        if "id" in model.node_order:
+            model.params.append(Param("id", "str | None", None, "str", "id", "id"))
         if model.variants:
             model.params.append(Param("variant", "str | None", None, "str", "variant", "class"))
         models.append(model)

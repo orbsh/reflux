@@ -50,6 +50,7 @@ ROLE: dict[str, str] = {
     "entry": ".entry",
     "image": "img",
     "input": "input",
+    "upload": ".upload",
     "picker": ".picker",
     "text": ".text",
 }
@@ -75,7 +76,9 @@ PROBE = """(() => {
     selected: [...new Set(all('.picker .selected').map((d) => d.innerText.trim()))],
     head: all('.tiles-hcell').map((c) => c.innerText.trim()),
     rows: all('.tiles-row').length,
-    buttons: all('.button').length,
+    // The upload field draws its own choose button (`button upload-choose`); the count here is
+    // the loom's submitted button, so the widget's own control is excluded by class.
+    buttons: all('.button:not(.upload-choose)').length,
     style: (() => {
       const cs = (sel, prop) => { const el = q(sel); return el ? getComputedStyle(el)[prop] : null; };
       return {

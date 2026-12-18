@@ -161,3 +161,15 @@ token lane 被裁决为多余的第二份词表：fluxen 的 class 本身是语�
 - [x] 宿主 CSS：`www/static/reflux.css` 的 `@layer reflux` 增加 `.rx-swatch-*`（token 色样）与 `.rx-demo-*`／`.rx-row-*`／`.rx-dropzone`／`.rx-login-press` 等宿主类；示例 page/demo_app/demo_settings 的内联 style 全部迁到这些类；`@layer reflux` 在 core.css 的 `semantic, reset, components, utilities, custom` 之后，层内最强
 - [x] 示例与测试：en/zh 两棵示例树清掉内联 style；`test_ingest.py` 改测 class 形状与 style 拒收（含 addon）；`test_sdk_generated.py` 钉住 classes、style 不可传、预设与显式类合并、hidden_attrs；`test_wire.py`/`types_fixture.py`/`test_demo_page.py`/`gate_demo.py` 的 style 断言改为 class；离线套件 574 例绿；门 t0/t2/t3/t4/t6/t7/t8/t9/ingest/chat/settings/demo 全通过
 - [x] 文档：`docs/adr/0010-class-is-open-and-style-is-host-owned.md`；`docs/DESIGN.md`（I3、组件词表、choice 理由、Why Not、开放问题）、`docs/HANDOFF.md` 同步终态
+
+
+## upload 与 stamp 进构造器面（2026-12-18，已落地）
+
+fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未暴露。补齐：profile + 两语言生成 SDK 暴露两者；生成器只在 schema 声明 `id` 时生成 `id=`（`payload`/`stamp` 无 `id`，示例里的 `h.addon(id=)` 一并清掉）。上传的宿主侧按 ADR 0011 落地：`reflux.upload` 接缝点、`UPLOAD` 哨兵挂在 `UPLOAD_PATH`（`/_reflux/upload`）可移动、`BOOT_PATH`（`/_reflux/boot`）报告地址、`UploadFile`/`Request.user`（`X-Reflux-Token`）、`App(max_upload=32 MiB)`；页面侧 `www/static/reflux.js` 的 `bootOptions()` 只在服务端声明了接缝时安装 `BOOT.hooks.upload`（XHR multipart、进度、abort、token），无接缝字段保持禁用。
+
+- [x] `profile/profile.json`：`upload`/`stamp` 改为 `expose: true`（upload 带 `children` + `source` 通道）；`tools/vocabulary.py` 的 `id` 参数改为按 schema 字段生成，`tools/gen_sdk.py` 同步 `node_args`；`reflux/sdk/{types,builders,h}.py` 与 `sdks/rust/src/types.rs` 重生成，`gen_sdk.py --check` 通过
+- [x] `reflux/protocol.py`：保留路径 `UPLOAD_PATH`、`BOOT_PATH`；`reflux/server.py`：`UPLOAD` 哨兵、`UploadFile`、`Request.user`、上传端点与 boot JSON、`client_max_size`；`reflux/points.py`/`hooks.py`：`reflux.upload` 点；`reflux/application.py`：`on_add` 采纳挂载、`boot()`、`max_upload`
+- [x] `www/static/reflux.js`：`bootOptions()` + XHR multipart `hooks.upload` 适配器；`www/index.html` 传 `await bootOptions()`；不改 `vendor/fluxen/host.js`（NOT_OURS）
+- [x] 测试：`tests/test_upload.py` 13 例；`tests/types_fixture.py` 补 `upload`/`stamp` 节点；`tests/{test_types_drawable,test_sdk_generated,test_ingest}.py` 断言更新；`tools/gate_upload.py` 7 条真 Chromium；`tools/gate_t0.py` 请求集加 `/_reflux/boot`；`gate_t3.py` 的按钮计数排除 upload 控件自带按钮；门（除指针拖拽外）全绿：t0/t2/t3/t4/t6/t7/t8/t9/t10/ingest/interval/tree/chat/settings/demo/upload，离线 590 例
+- [x] 文档：`docs/adr/0011-upload-is-a-field-and-a-host-seam.md`；`docs/DESIGN.md`（定位、组件词表、HTTP 侧上传小节）；`docs/HANDOFF.md`、`README.md`、`llms.txt`/`llms.zh-CN.md` 同步终态
+- [x] 门对渲染器指针手势对齐（fluxen ADR 0078，0.6.2 包）：`reflux/testing/cdp.py` 加真鼠标 `drag()`，`gate_t4.py`/`gate_t9.py` 以 `pointerdown/move/up` 路径替换旧合成 `DragEvent`（此前随 vendor 包升级已红，与上传无关）

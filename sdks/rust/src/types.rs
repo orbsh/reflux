@@ -787,6 +787,55 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
     Value::Object(node)
 }
 
+/// Build a `upload` node (the wire type `upload`).
+pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, accept: Option<&str>, multiple: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+    let mut attrs = Map::new();
+    let mut class_list: Vec<&str> = Vec::new();
+    if let Some(v) = classes {
+        class_list.extend_from_slice(v);
+    }
+    if !class_list.is_empty() {
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = horizontal {
+        put(&mut attrs, "horizontal", Value::Bool(v));
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    let source = emit_read(source);
+    let placeholder = emit_read(placeholder);
+    let mut node = Map::new();
+    if let Some(v) = accept {
+        put(&mut node, "accept", s(v));
+    }
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = children {
+        if !v.is_empty() {
+            put(&mut node, "children", array(v));
+        }
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if let Some(v) = multiple {
+        put(&mut node, "multiple", Value::Bool(v));
+    }
+    if let Some(v) = placeholder {
+        put(&mut node, "placeholder", v.clone());
+    }
+    if let Some(v) = source {
+        put(&mut node, "source", v.clone());
+    }
+    if let Some(v) = tag {
+        put(&mut node, "tag", s(v));
+    }
+    put(&mut node, "type", s("upload"));
+    Value::Object(node)
+}
+
 /// Build a `picker` node (the wire type `picker`).
 pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
@@ -871,5 +920,18 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
         put(&mut node, "source", v.clone());
     }
     put(&mut node, "type", s("text"));
+    Value::Object(node)
+}
+
+/// Build a `stamp` node (the wire type `stamp`).
+pub fn stamp(data: Option<Value>, name: Option<&str>) -> Value {
+    let mut node = Map::new();
+    if let Some(v) = data {
+        put(&mut node, "data", v.clone());
+    }
+    if let Some(v) = name {
+        put(&mut node, "name", s(v));
+    }
+    put(&mut node, "type", s("stamp"));
     Value::Object(node)
 }

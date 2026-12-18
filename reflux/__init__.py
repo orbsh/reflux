@@ -44,6 +44,7 @@ from .islands import IslandScope
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
+    BOOT_PATH,
     HOST_EVENTS,
     LOGIN,
     LOGOUT,
@@ -52,12 +53,13 @@ from .protocol import (
     ROUTES_SLOT,
     SIGNUP,
     TOKEN_SLOT,
+    UPLOAD_PATH,
 )
 from .routes import Match, Route, Routes, RoutesError, discover
 from .sdk import builders
 from .sdk._parse import dump, parse
 from .sdk.builders import *
-from .server import CHANNEL, Request, Response
+from .server import CHANNEL, Request, Response, UploadFile
 from .slots import Slot, Slots
 from .virtual_signals import VirtualSignal
 
@@ -80,6 +82,7 @@ __all__ = [  # noqa: PLE0604
     "VirtualSignal",
     "Request",
     "Response",
+    "UploadFile",
     "Registry",
     "RegistryError",
     "create_app",
@@ -108,5 +111,7 @@ __all__ = [  # noqa: PLE0604
     "LOGIN",
     "SIGNUP",
     "LOGOUT",
+    "UPLOAD_PATH",
+    "BOOT_PATH",
     *builders.__all__,
 ]

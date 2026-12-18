@@ -18,14 +18,14 @@
   <div id="main"></div>
   <script type="module">
     // 先取 runtime：codec 与 /ws 是**宿主**的决定，写在 runtime 里（`BOOT`），不写在这一页。
-    const { BOOT, start } = await import("/static/reflux.js");
+    const { bootOptions, start } = await import("/static/reflux.js");
     const versions = await (await fetch("/static/vendor/fluxen/versions.json")).json();
     const vendor = "/static/vendor/fluxen/";
     const { default: init, mount } = await import(vendor + versions.entry.js);
     await init({ module_or_path: vendor + versions.entry.wasm });
     // `mount()` 返回这个实例的上行句柄：渲染器不再往 window 上发布任何东西（fluxen ADR 0062 §5）。
     // 一个区域一个实例、一条通道，所以页面级子协议（hello / nav）拿的就是这一只。
-    const ui = await mount(document.querySelector("#main"), BOOT);
+    const ui = await mount(document.querySelector("#main"), await bootOptions());
     if (!ui || typeof ui.send !== "function") {
       throw new Error("fluxen: mount() returned no uplink handle — did the renderer mount?");
     }

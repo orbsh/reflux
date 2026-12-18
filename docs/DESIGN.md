@@ -32,7 +32,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 ## 定位
 
 - **用宿主语言写 UI**：开发者在自己的语言里写组件树、绑定与事件处理器。Python 起步；任何能发 JSON 的语言都能接——SDK 由 accrete 的类型导出的 schema 生成（见 I5）。
-- **组件是粗粒度的**：线上传的是 `input`、`tiles`、`loom`、`entry` 这类有语义的组件，不是 `div`/`span`。组件语义、元素映射、可访问性、本地行为（输入缓冲、展开、选中、校验）在渲染器里写一次；**哪些类型进应用面、哪个属性值是默认**由 reflux 的 profile 定——profile 是 accrete 那 15 个根变体上的逐项选择（见「组件词表」）：应用面取其中 14 项，唯一不进的是 `stamp`。
+- **组件是粗粒度的**：线上传的是 `input`、`tiles`、`loom`、`entry` 这类有语义的组件，不是 `div`/`span`。组件语义、元素映射、可访问性、本地行为（输入缓冲、展开、选中、校验）在渲染器里写一次；**哪些类型进应用面、哪个属性值是默认**由 reflux 的 profile 定——profile 是 accrete 那 18 个根变体上的逐项选择（见「组件词表」）：18 项全部进应用面（`upload` 的字节走宿主 `hooks.upload` 与 `reflux.upload` 接缝，`stamp` 实例化 `tmpl` 注册的模板）。
 - **消费方零工具链**：资产是静态的（钉版本的 wasm 包加框架那一小段 runtime），消费方不用 npm、不用打包器、不用 wasm 工具链、没有构建步骤、运行时也不依赖 CDN。构建那一步只在维护者这边发生，一次。
 - **服务端不画界面**：没有「服务端重渲染 + 全树 diff」这条默认路径（为什么否掉见「Why Not」）。服务端发的是**结构与数据**，界面由渲染器按组件语义自己画。
 
@@ -232,7 +232,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 ## 组件词表：accrete 的类型，加一份 profile
 
-词表的单一来源是 accrete 的类型（I5）：16 个根变体，每个变体自己的属性白名单、闭枚举。渲染器对**全部 16 个**都有实现（`stamp` 是个空 view），所以 profile 从整个集合里挑，不存在「声明了没实现」的坑。
+词表的单一来源是 accrete 的类型（I5）：18 个根变体，每个变体自己的属性白名单、闭枚举。渲染器对**全部 18 个**都有实现（`stamp` 是个空 view，`upload` 是上传字段），所以 profile 从整个集合里挑，不存在「声明了没实现」的坑。
 
 profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（类型来自 schema），只记三件事：
 
@@ -265,7 +265,7 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 
 同名那 8 项里还有两处不能按名字对：`button` 只在它最近的、`submit` 点名了 `button` 的 `loom` 里画出来（它就是那个组的确认键，自己不带 `sink`、**没有出口**，ADR 0039 §2a）；`input` 的类型来自 `kind`（`InputKind`），不在属性上。
 
-accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是 fluxen 的内联样式面，但 reflux profile 对生产端隐藏它；`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。现在不暴露的只剩 `stamp`（`tmpl` 的替换节点；它只在展开期有意义，展开后渲染器画一个空槽）。
+accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是 fluxen 的内联样式面，但 reflux profile 对生产端隐藏它；`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。全部 18 个根变体都进了应用面：`stamp`（`tmpl` 的替换节点；展开后渲染器画一个空槽）与 `upload`（带 `tag` 的上传字段；字节走宿主 `hooks.upload`，见「HTTP 侧」的上传一节）也都有构造器。
 
 每个类型声明四件事，前两件在类型里，后两件在 profile 里：
 
@@ -503,9 +503,19 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 通道换个路径
 
 - 默认表是 `{"/ws": CHANNEL}`——socket 是一条普通路由，不是服务器的特殊情况：`server.py` 里唯一的区别是一处 `is` 判断（表项是 `CHANNEL` 就升级，否则当 callable 调），`WS_PATH` 那个常量因此退休。
 - `App.mount` 有两种写法，同一张表：`@app.mount("/health")` 挂在处理器上方（返回函数本身，名字照旧绑定），或 `app.mount("/health", handler)` 平铺。第二个参数是 `str`／`Path` 时是目录，是 `CHANNEL` 时是通道——`mount(path)` 单参数只能是装饰器，所以通道要写全 `mount("/socket", CHANNEL)`，不留「空参数就是通道」的暗号。撞键即报错（与路由表同一条规矩），`App.unmount(path)` 移走；换路径 = 先移后挂。
-- 用户路由拿到只读的 `Request`：`method`、`path`、`query`（重复键保留全部值）、`headers`（键已小写）、`peer`、`body`。答回去可以是 `Response`、`(status, body)` 或正文本身；`None` 是 404；处理器抛异常 = 500 且服务器继续服务——业务的缺陷是业务的。
+- 用户路由拿到只读的 `Request`：`method`、`path`、`query`（重复键保留全部值）、`headers`（键已小写）、`peer`、`body`、`user`（`X-Reflux-Token` 头对照 `app.tokens` 解析，匿名时 `None`）。答回去可以是 `Response`、`(status, body)` 或正文本身；`None` 是 404；处理器抛异常 = 500 且服务器继续服务——业务的缺陷是业务的。
 - **表项可以是目录**：`app.mount("/assets/chart", path)` 把那棵目录树挂上去，服务器按文件逐个发（前缀匹配长的那条优先）。页面的模块与模型是文件而不是路由——图表模块、3D 模块、`.glb` 都走这一条，页面因此不必把它们塞进一个 callable 里自己解析。
 - 这一层刻意薄：reflux 不是 HTTP 框架。要模板、中间件栈、静态站点，把请求交给真正的服务器；这里只留「同源的一个路径，几个函数」。
+
+### 上传（`upload` 字段与 `reflux.upload` 接缝）
+
+fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不走 wire：它调用页面的 `hooks.upload(file, {id, signal, onProgress})`。reflux 作为宿主补上三件：
+
+- **接缝** `reflux.upload`（点树里的点，`uniq`、`mode = "read"`）：`@app.hooks.reflux.upload` 挂在 `async def handler(request, file) -> JSON | Response` 上。`file` 是 `UploadFile(name, content_type, size, body, id)`；`request` 是 HTTP `Request`，`request.user` 由 `X-Reflux-Token` 头解析。可 JSON 序列化的返回值成为记录的 `value`；`Response` / `(status, body)` 原样发出（拒绝显示在字段并保留旧记录）；异常是 500。
+- **端点**：注册接缝时 `Hooks.on_add` 把 `UPLOAD` 哨兵按 `UPLOAD_PATH`（`/_reflux/upload`）挂进 `App.mounts`（与 `CHANNEL` 同构，可 `unmount` + 重新 `mount` 移动）；没有接缝就没有路由。`server.py` 解析 multipart（`file` 与可选 `id`），`App(max_upload=32 MiB)` 设置 aiohttp `client_max_size`。`BOOT_PATH`（`/_reflux/boot`）返回 `{"upload": {"url": ...} | null}`。
+- **页面钩子**：`www/static/reflux.js` 的 `bootOptions()` 在 `mount()` 前读启动配置，只有存在上传地址才安装 `BOOT.hooks.upload`（XHR multipart POST、进度、abort、同源 cookie、token 头）。无 URL 时钩子缺席，渲染器禁用字段。
+
+一个 `loom > upload(tag="doc")` 与其他字段同帧上行 `{doc: {name, size, type, value}}`。决定与后果见 `docs/adr/0011-upload-is-a-field-and-a-host-seam.md`。
 
 ## 宿主事件
 
@@ -692,7 +702,7 @@ def on_disconnect(device, frame):
 - **M1.3——客户端 runtime。**（已落地 2026-10-19）`www/static/reflux.js`（约 90 行）只碰浏览器的事实：读两个保留 id 的 textContent（`getElementById`——冒号让 `#id` 很难读）、与地址栏比、不同才 `pushState`、标题同规矩；启动先上行 `reflux:hello`（`data` 只有 `path`），`popstate` 上行 `reflux:nav`。触发是**只读**的 MutationObserver（childList／characterData／subtree，微任务合并；不看 attributes——输入框的 class 天天在变），不向 rust 要钩子：响应式渲染没有单一「画完了」点。它不认识树、不认识帧、不碰 socket。**挂载前缀走 `<base>`**：标记是应用路径（`/b`）、地址栏是挂载后的路径（`/__next/b`），换算只在 `toApp`／`toBrowser` 两处；M1.7 把 `<base>` 与挂载表一起改成 `/`，runtime 一行不改（`tests/test_page.py` 现在钉的是 `<base href="/">` 与 `App` 的默认根）。门槛：T6（`gate_t6.py`）——标记移动地址栏且同一条路径不堆历史、标题标记写 `document.title`、后退是一帧 `reflux:nav`（`data` 只有 path）、深链的 hello 带那条路径、没有标记的页面地址栏与标题停在旧值、零 console error。
 - **M1.4——出帧层。**（已落地 2026-10-19）`reflux/wire.py`：accrete 的 action 逐字——`create(slot: "", data)`／`set(slot, data)`／`append(slot, data, position 缺省不写)`／`remove(slot, id)`／`patch(slot, path, op: replace|append)`／`tmpl(name, data, params)`／`empty()`（`inject` 曾是第七条之外的一个，2026-11-24 随 fluxen ADR 0038 §1 删除；`tmpl` 也从 `{{key}}` 字符串改成了带 `$name` 洞的树 + `params`）——加出帧函数 `draw(*ops)`——当时它包的还是 `Message{ev, sender, content}`；2026-10-29 信封归宿主（fluxen ADR 0021 决策 6），`sender` 参数随之删掉，现在它返回的就是那份操作数组。边界校验：JSON Pointer；`position` 必须是整数，**但域外只有渲染器判得了**（它要知道列表多长），所以那条是渲染器的拒收加门的断言，不是构造器的；节点必须是 accrete 形状（裸 dict 先 `parse` 再 `dump`）。它与 `ops` 的分界曾是**方言**（同一个 socket 只有一套帧，不翻译）；M1.7 之后 `ops` 随壳退场，`wire` 是唯一的方言——并且接过了原先 `ops.draw` 的两条生产者侧规则：一帧的操作数上限、一棵树里 id 唯一。门槛：T2（`gate_t2.py`）——每个 action 各一条 DOM 断言（含 `+1` 落点、`patch append` 续写、`scope: local` 的读不取远侧的 `set`），加「域外 position 拒收不夹取」「`empty` 解码后同帧其余照常应用」「零 console error」。
 - **M1.5——服务端入站校验。**（已落地 2026-10-20）`reflux/ingest.py` 两道门：出帧那道在 `Device.send`（每个下行帧唯一的门，所以绕过 SDK 手写的生产者也在射程内），入站那道在 `App.handle` 派发之前。拒收是**整帧**、首个缺陷胜出、设备存活：计数进 `App.stats["refused"]`，日志带设备 id、路径、第几条 op 与原因。校的九类：帧是数组（对象即信封，点名它看到的键）、八个 action 的字段集与必填键、JSON Pointer、`position` 是整数、`max_ops_per_frame`、节点闭集（类型／属性／bind 键，按 `kind` 分开）、取值域（`parse`）、同一帧里同一个列表槽的行 id 只出现一次、上行帧的键集与 `id` 形状。
-  闭集**不手写第二份**：`reflux/sdk/closed.py` 从生成的模型（`types.py` ← schema）算出允许的键（取 alias——线上叫 `class`，模型叫 `class_`），减去 profile 的 `hidden_attrs`；构造期（`wire`）与边界（`ingest`）读同一份。由此 `profile.expose` **不是**词表封闭度而是构造器面：`stamp` 节点线上合法（它是 `tmpl`/`inject` 展开的替换节点），只是没有建造器。（信封那几项 2026-10-29 随 `Message` 一起从两端退场：现在校的是「这一帧是不是一个操作数组」。）两条写明的边界：**槽名在入站判不了**（要设备持着它发出去的树——影子状态），留在 SDK 构造期；**退休壳的方言曾不在这一层**——没有 `content` 的帧归壳自己的 `validate.js`，M1.7 把这条缝一起关了（那种帧现在整帧拒收）。代价认下：每个带节点的帧多一次闭集走查与一次 `parse`（构造期已经做过一遍），量级归 T11 测——封闭性优先于这点成本，而渲染器那边**不会**替我们拒。门槛：`python3 tools/gate_m1_5.py`（12 条，真 socket、门自己当生产者、零 chromium）＋ `python3 -m unittest tests.test_ingest`（22 例表驱动）。
+  闭集**不手写第二份**：`reflux/sdk/closed.py` 从生成的模型（`types.py` ← schema）算出允许的键（取 alias——线上叫 `class`，模型叫 `class_`），减去 profile 的 `hidden_attrs`；构造期（`wire`）与边界（`ingest`）读同一份。由此 `profile.expose` **不是**词表封闭度而是构造器面；现在两面相等（18 个根变体都有建造器）。（信封那几项 2026-10-29 随 `Message` 一起从两端退场：现在校的是「这一帧是不是一个操作数组」。）两条写明的边界：**槽名在入站判不了**（要设备持着它发出去的树——影子状态），留在 SDK 构造期；**退休壳的方言曾不在这一层**——没有 `content` 的帧归壳自己的 `validate.js`，M1.7 把这条缝一起关了（那种帧现在整帧拒收）。代价认下：每个带节点的帧多一次闭集走查与一次 `parse`（构造期已经做过一遍），量级归 T11 测——封闭性优先于这点成本，而渲染器那边**不会**替我们拒。门槛：`python3 tools/gate_m1_5.py`（12 条，真 socket、门自己当生产者、零 chromium）＋ `python3 -m unittest tests.test_ingest`（22 例表驱动）。
 - **M1.6——交互门重对。**（已落地 2026-10-20）T2 由 `gate_t2_next.py` 接住（每个 action 各一条 DOM 断言）；T3 的替代是「词表画得出来」——离线 `tests/test_types_drawable.py`（17 个暴露类型各一个最小合法节点，且这份表必须**等于** profile 的暴露集：加了类型不补节点即红）＋ `gate_t3_next.py`（22 个角色 class 逐个出现、`fold` 的头/体、`form` 里的 button、`portal` 的挂载、`select` 的选项与选中、`table` 一族、`rack` 按槽渲染、`pages` 的选中页，加四条令牌的 computed style）。T4′（`gate_t4_next.py`）按渲染器的**真实**时机断言，而不是旧壳的 `fire: change`：`input` 在 **Enter** 上行（全仓没有 blur 监听），空值不上行，`field` 绑定的回车只提交进 form，`form` 由 submit 按钮一次性发出全部字段，帧的 `id` = 发射节点自身、空 id 无键，字段条目带的是渲染器自己的 `payload: null`。T8′（`gate_t8_next.py`）只留页面侧三条（未注册的事件名、处理器抛异常、一帧被拒不留半回合）——帧级那两道门归 `gate_m1_5.py`，不重测。（旧 t2/t3/t4/t8 已在 M1.7 随壳退场。）门槛：`gate_t3_next.py`（18 条）＋ `gate_t4_next.py`（8 条）＋ `gate_t8_next.py`（5 条）＋ 全套（178 例、15 道门）。
 - **M1.7——退场。**（已落地 2026-10-20）删 `spec/`、`shell/`（vendored SolidJS、壳 CSS、壳侧生成物）、`tools/gen.py`、`reflux/{ops,ui,node,components_generated,tables_generated}.py`、对着规格与壳写的三个用例（`test_spec_sync`／`test_shell_assets`／`test_dsl`）、七道旧门（`gate_t0`／`t2`／`t3`／`t4`／`t6`／`t8`、`gate_m1_1`）。`/__next` 提到 `/`：`App.NEXT_PREFIX` 与 `next_root` 一起消失，`App` 只剩根挂载 + `/static/`（缺 `static/` 就不挂），`www/index.html` 的 `<base href="/">`。`App.draw_page`／`not_found` 切到 `wire`：`Device.draw(*ops)` 发一帧 `wire.draw(self.id, *ops)`（签名不变），内置 404 用刚接线的令牌（`text("404", variant="heading-1")` + `text(路径, variant="muted")`）。
   两件超出「删」的补正：**上限与保留前缀搬到 `reflux/protocol.py`**——它们是协议自己的规则（一帧多少个操作、哪个命名空间归框架），不跟词表一起死，也不为两个整数再造一个生成器；**`wire` 接过两条生产者侧规则**（一帧超过 `MAX_OPS_PER_FRAME` 大声拒、一棵树里同一个 id 出现两次大声拒），因为原来的 `ops.draw` 走了，失败表那两行不能没人管。入站那道门同时收口：没有 `content` 的帧不再放行——壳没了，没有第二个方言要迁就，一个会被渲染器静默跳过的帧不该被服务端放上 socket。

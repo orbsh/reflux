@@ -259,9 +259,16 @@ app.mount("/health", lambda request: "ok")   # Request in; Response, (status, bo
 app.unmount("/ws"); app.mount("/socket", CHANNEL)   # move the channel
 ```
 
-`Request` carries `method`, `path`, `query`, `headers` (lower-cased), `peer` and `body`; a route that
-raises answers 500 and the server keeps serving. This layer is deliberately thin — reflux is not an
-HTTP framework, and anything bigger belongs behind a real server.
+`Request` carries `method`, `path`, `query`, `headers` (lower-cased), `peer`, `body` and `user`
+(resolved from `X-Reflux-Token` against `app.tokens`, None when anonymous); a route that raises
+answers 500 and the server keeps serving. This layer is deliberately thin — reflux is not an HTTP
+framework, and anything bigger belongs behind a real server.
+
+Uploads (`h.upload(tag=…)`) use the same table: register an async seam with
+`@app.hooks.reflux.upload` (`(request, file: UploadFile) -> JSON value | Response`), and the framework
+mounts `/_reflux/upload` behind an `UPLOAD` sentinel, parses the multipart body, and hands the page's
+`hooks.upload` the endpoint path via `/_reflux/boot`. No seam means no route, and the renderer keeps
+the field disabled. `App(max_upload=…)` caps the body size (default 32 MiB).
 
 ## The wire
 
@@ -481,7 +488,7 @@ A module that is not on disk is skipped; the rest of the page still draws.
 ## Verify
 
 ```
-python3 -m unittest discover -s tests -t .     # 443 tests, no browser
+python3 -m unittest discover -s tests -t .     # 590 tests, no browser
 python3 tools/gate_ingest.py                   # the two boundaries, over a real socket
 python3 tools/gate_t0.py                       # the page's request set and asset hashes
 python3 tools/gate_t2.py                       # every action, asserted in a real browser
@@ -496,6 +503,7 @@ python3 tools/gate_t10.py                      # Rust vs Python frames (needs ca
 python3 tools/gate_chat.py                     # the chat page, over a socket and in a browser
 python3 tools/gate_demo.py                     # the walkthrough page (charts, viewers, editor)
 python3 tools/gate_settings.py                 # the options page: tokens, colour fields, persistence
+python3 tools/gate_upload.py                   # the upload field: file chooser, XHR, seam, loom pack, refusal, no-seam
 python3 tools/measure.py                       # bytes, DOM changes, first paint, CPU
 ```
 

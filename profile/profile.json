@@ -202,12 +202,11 @@
       }
     },
     "stamp": {
-      "expose": false,
+      "expose": true,
       "positional": null,
       "children": false,
       "item": false,
-      "channels": {},
-      "why": "the renderer instantiates it by name (a substitution node), not something a producer draws"
+      "channels": {}
     },
     "picker": {
       "expose": true,
@@ -242,12 +241,14 @@
       }
     },
     "upload": {
-      "expose": false,
+      "expose": true,
       "positional": null,
-      "children": false,
+      "children": true,
       "item": false,
-      "channels": {},
-      "why": "reflux does not mount the upload host hook yet; expose it when the page does"
+      "channels": {
+        "source": true,
+        "default": true
+      }
     }
   }
 }
