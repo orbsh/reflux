@@ -66,7 +66,7 @@ from .server import CHANNEL, Request, Response, UploadFile
 from .slots import Slot, Slots
 from .virtual_signals import VirtualSignal
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 # The builder names are the SDK's surface, and `builders.__all__` is where they are declared; they are
 # spliced in at the end, so the list as a whole cannot be alphabetised or read as string literals.
