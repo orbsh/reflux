@@ -183,3 +183,13 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux/server.py` + `reflux/protocol.py`：`FRAME_PATH`/`CACHE_PATH` 常量；`GET /_reflux/frame/<path>` → `302` 到 `/cache/<hash>.json`（短缓存 `public, max-age=30` + `X-Reflux-Hash`）；`GET /cache/<hash>.json` 不可变长缓存；`prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`
 - [x] `www/static/reflux.js`：`bootOptions` 读到 `snapshot.entry` 时安装 `snapshotTransport`（fetch 结构帧 → push → WS open 发带 `snapshot` 的 hello 重连带退避）；fluxen 的传输钩子模式下 `hooks.open` 不触发，所以 hello 由适配器在 open 时经 `ui.send` 发出；`start(ui)` 调 `attach(ui)`
 - [x] 测试与门：`tests/test_snapshots.py` 33 例；`tools/gate_snapshot.py` 6/6 真 Chromium（缓存结构先画、种子到槽、socket 上无结构帧、点击仍走 WS、零 console error）；全量 623 例、`gen_sdk.py --check` 在同步态；`docs/DESIGN.md` 加「快照缓存（hybrid 模式）」、`docs/PLAN.md` 记本条
+
+## 快照缓存第二刀（static 模式与审计，2026-12-18，已落地）
+
+- [x] `reflux/protocol.py` / `reflux/__init__.py`：`UPLINK_PATH = "/_reflux/uplink"` 导出
+- [x] `reflux/snapshots.py`：`StaticDevice`（一次性：请求 headers/path/query、匿名、frames 收集、`closed` 后再写抛 `RuntimeError`）；static 物化检查命名落点（未注册的非保留 `sink.dest` 拒绝缓存）；`RouteIndex.entries()`；`SnapshotCache` 审计面（`audit_once`、`_audit_key`、`_record_mismatch`、`_first_difference` JSON-pointer、`warn_interval`、`disable_after`、`begin`/`end` 周期循环、`mod` 命中采样按 key 计数后台排队、停用后 `resolve` 返回 None）
+- [x] `reflux/application.py`：`App(mode="static")` 合法并建 `SnapshotCache`；`_validate_static()`（拒认证/gated 落点/`auth` 路由/未声明 pure 路由）；`boot()` 的 `snapshot` 加 `mode`（static 加 `uplink`）；`audit_interval=300.0`/`audit_disable_after=3` 参数
+- [x] `reflux/server.py`：`POST /_reflux/uplink/<path>[?query]`（JSON `Outflow` → `StaticDevice` → 合并动作列表；保留前缀/未注册/超时/未处理拒绝；静态模式 `/ws` 404）；`_boot`/`_halt` 起停快照审计循环；`reflux/dests.py` 加 `knows`/`gated_names`
+- [x] `www/static/reflux.js`：`staticTransport`（fetch 结构帧，`emit` 串行 POST，响应非空动作列表 push）；`bootOptions` 按 `snapshot.mode` 选适配器；静态模式 `start(ui)` 不装 SPA 导航监听
+- [x] 测试与门：`tests/test_snapshots.py` 42 例（static HTTP/上行拒绝/启动校验/闭包落点/关闭设备；审计静默/漂移告警保留旧块/累计停用/`mod` 后台采样）；全量 632 例；`tools/gate_snapshot.py` 10/10 真 Chromium（hybrid 4 条 + static 无 socket 渲染、POST 更新槽、零 console error）；全量门复跑全绿
+- [x] 文档：`docs/DESIGN.md` 快照小节扩成 hybrid+static+审计；`docs/ideas/static-materializer.md` 状态、上行/HTTP/存储/审计/落地分刀同步终态；`README.md`、`llms.txt`、`llms.zh-CN.md` 加缓存帧小节与常量/文件清单

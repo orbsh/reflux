@@ -55,6 +55,7 @@ from .protocol import (
     ROUTES_SLOT,
     SIGNUP,
     TOKEN_SLOT,
+    UPLINK_PATH,
     UPLOAD_PATH,
 )
 from .routes import Match, Route, Routes, RoutesError, discover
@@ -117,5 +118,6 @@ __all__ = [  # noqa: PLE0604
     "BOOT_PATH",
     "FRAME_PATH",
     "CACHE_PATH",
+    "UPLINK_PATH",
     *builders.__all__,
 ]

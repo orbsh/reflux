@@ -4,10 +4,10 @@ The frame a page draws has two kinds of operations: the structure frame (`create
 `set("routes", page)`) and the slot writes a page emits along the way (a signal's first write,
 an imperative `ctx.slot(...).set(...)`). Only the structure frame is a function of the route and
 its parameters, so this layer caches that frame — content-addressed, served as static JSON — and
-leaves every slot write to the live channel.
+leaves every slot write to the live channel (hybrid's WebSocket, or static's one-shot POST).
 
     from reflux import App
-    app = App(mode="hybrid")           # dynamic by default
+    app = App(mode="hybrid")           # dynamic by default; "static" serves frames + POST only
 
 A page opts in with route meta (`@app.page(..., pure=True)` or `pure={"query": True, "mod": 100}`
 — the policy knobs are read here, the contract belongs to the page author). A materialization
@@ -17,21 +17,29 @@ ingest boundary, stores it by content hash and records the route key -> hash in 
 Two storage seams: `BlobStore` (immutable, content-addressed) and `RouteIndex` (the mutable
 route/param -> hash table). The local implementations live here; a deployment can pass its own
 (a shared bucket, a CDN origin, a test double).
+
+Audit: a new entry is drawn twice (the birth check); existing entries are re-drawn on demand by
+`audit_once` (the periodic loop started by the server) and sampled on hits when `pure={"mod": N}`
+says so. A mismatch only logs and marks the route suspect; the old blob keeps serving.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
+import random
+import time
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from . import ingest, wire
-from .protocol import ROUTES_SLOT
+from .protocol import RESERVED_PREFIX, ROUTES_SLOT
 
 __all__ = [
     "BlobStore",
@@ -40,6 +48,9 @@ __all__ = [
     "MemoryRouteIndex",
     "RouteIndex",
     "SnapshotCache",
+    "StaticDevice",
+    "frame_bytes",
+    "frame_hash",
     "pure_policy",
     "query_key",
 ]
@@ -160,7 +171,7 @@ class MemoryBlobStore(BlobStore):
 
 
 class RouteIndex:
-    """The mutable route key -> structure-hash table: lookup, put, batch, clear."""
+    """The mutable route key -> structure-hash table: lookup, put, batch, entries, clear."""
 
     def lookup(self, route: str, values: tuple[str, ...], query: Any = None) -> str | None:
         raise NotImplementedError
@@ -171,6 +182,9 @@ class RouteIndex:
     def batch(self, entries: Sequence[tuple[str, tuple[str, ...], Any, str]]) -> None:
         for route, values, query, digest in entries:
             self.put(route, values, query, digest)
+
+    def entries(self) -> list[tuple[str, tuple[str, ...], Any, str]]:
+        raise NotImplementedError
 
     def clear(self) -> None:
         raise NotImplementedError
@@ -257,6 +271,26 @@ class MemoryRouteIndex(RouteIndex):
         if not table:
             self._tables.pop(route, None)
 
+    def entries(self) -> list[tuple[str, tuple[str, ...], Any, str]]:
+        rows: list[tuple[str, tuple[str, ...], Any, str]] = []
+        for route, steps in list(self._order):
+            table = self._tables.get(route)
+            if not isinstance(table, dict):
+                continue
+            node: Any = table
+            for step in steps:
+                if not isinstance(node, dict) or step not in node:
+                    node = None
+                    break
+                node = node[step]
+            digest = node.get(_LEAF) if isinstance(node, dict) else None
+            if not isinstance(digest, str):
+                continue
+            values = tuple(step for step in steps if isinstance(step, str))
+            query = next((step for step in steps if not isinstance(step, str)), None)
+            rows.append((route, values, query, digest))
+        return rows
+
     def clear(self) -> None:
         self._tables.clear()
         self._order.clear()
@@ -303,6 +337,104 @@ class _SnapshotDevice:
         self.send(wire.draw(*operations))
 
 
+class StaticDevice:
+    """A one-shot device for a static-mode POST: request facts in, frames collected, then closed.
+
+    It is not in `App.devices`, holds no state across requests and accepts no closure landings; a
+    handler answers inside its request (a write after `close()` is an error, because there is no
+    channel left to carry it).
+    """
+
+    def __init__(
+        self,
+        app: Any,
+        path: str,
+        query: dict[str, list[str]],
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        self.id = "static"
+        self.path = path
+        self.query = query
+        self.app = app
+        self.data: dict[str, Any] = {}
+        self.connected = True
+        self.shell_drawn = True
+        self.stale = False
+        self.snapshot = None
+        self.landings: dict[str, Any] = {}
+        self.headers: dict[str, str] = dict(headers or {})
+        self.emits = 0
+        self.frames: list[list[dict]] = []
+        self.closed = False
+        self._cookies: dict[str, str] | None = None
+
+    def cookies(self) -> dict[str, str]:
+        if self._cookies is None:
+            parsed: dict[str, str] = {}
+            for part in self.headers.get("cookie", "").split(";"):
+                name, _, value = part.partition("=")
+                name = name.strip()
+                if name and name not in parsed:
+                    parsed[name] = value.strip()
+            self._cookies = parsed
+        return self._cookies
+
+    def send(self, frame: list[dict]) -> None:
+        if self.closed:
+            raise RuntimeError("static uplink closed: a handler must answer within its request")
+        try:
+            ingest.check_frame(frame)
+        except ingest.Refused as bad:
+            self.app.stats["refused"] += 1
+            self.app.dests.log.append(f"refused static frame for {self.path}: {bad}")
+            return
+        self.frames.append(frame)
+
+    def emit(self, *operations: dict) -> None:
+        self.emits += 1
+        self.send(wire.draw(*operations))
+
+
+def _sinks(value: Any) -> Iterator[str]:
+    """Every `sink.dest` string in a frame tree (named or closure landing)."""
+    if isinstance(value, dict):
+        sink = value.get("sink")
+        if isinstance(sink, dict) and isinstance(sink.get("dest"), str):
+            yield sink["dest"]
+        for child in value.values():
+            yield from _sinks(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from _sinks(child)
+
+
+def _escape_pointer(token: Any) -> str:
+    return str(token).replace("~", "~0").replace("/", "~1")
+
+
+def _first_difference(old: Any, new: Any, path: str = "") -> str | None:
+    """A JSON-pointer-ish path of the first differing value between two frames, or None."""
+    if type(old) is not type(new):
+        return path or "/"
+    if isinstance(old, dict):
+        for key in sorted(set(old) | set(new), key=str):
+            if key not in old or key not in new:
+                return f"{path}/{_escape_pointer(key)}"
+            found = _first_difference(old[key], new[key], f"{path}/{_escape_pointer(key)}")
+            if found is not None:
+                return found
+        return None
+    if isinstance(old, list):
+        if len(old) != len(new):
+            return f"{path}/{min(len(old), len(new))}"
+        for index, (left, right) in enumerate(zip(old, new)):
+            found = _first_difference(left, right, f"{path}/{index}")
+            if found is not None:
+                return found
+        return None
+    return None if old == new else (path or "/")
+
+
 class SnapshotCache:
     """Materialises and serves structure frames for `@pure` routes."""
 
@@ -314,6 +446,10 @@ class SnapshotCache:
         index: RouteIndex | None = None,
         directory: str | Path | None = None,
         birth_check: bool = True,
+        audit_interval: float = 300.0,
+        audit_budget: int = 4,
+        disable_after: int = 3,
+        warn_interval: float = 60.0,
     ) -> None:
         self.app = app
         if blobs is None:
@@ -323,8 +459,22 @@ class SnapshotCache:
         self.blobs = blobs
         self.index = index if index is not None else MemoryRouteIndex()
         self.birth_check = birth_check
+        self.audit_interval = float(audit_interval)
+        self.audit_budget = max(1, int(audit_budget))
+        self.disable_after = max(1, int(disable_after))
+        self.warn_interval = float(warn_interval)
         self.mismatches = 0
+        self.disabled: set[str] = set()
         self._inflight: dict[tuple, asyncio.Future] = {}
+        self._locations: dict[tuple, tuple[str, dict[str, list[str]]]] = {}
+        self._hits: dict[tuple, int] = {}
+        self._audited: dict[tuple, float] = {}
+        self._mismatch_counts: dict[str, int] = {}
+        self._warned_at: dict[str, float] = {}
+        self._auditing: set[tuple] = set()
+        self._audit_pending: set[tuple] = set()
+        self._audit_tasks: set[asyncio.Task] = set()
+        self._auditor: asyncio.Task | None = None
 
     def validate_routes(self) -> None:
         """Check every declared route's policy at startup — a bad `pure=` fails loud, once."""
@@ -333,20 +483,20 @@ class SnapshotCache:
 
     def _key(
         self, match: Any, query: dict[str, list[str]]
-    ) -> tuple[tuple[str, ...], Any] | None:
+    ) -> tuple[tuple[str, ...], Any, int | None] | None:
         policy = pure_policy(match.route)
         if policy is None:
             return None
         values = tuple(match.params[name] for name in match.route.names)
         qk = query_key(query) if policy["query"] else None
-        return values, qk
+        return values, qk, policy["mod"]
 
     async def resolve(self, path: str, query: dict[str, list[str]] | None = None) -> str | None:
         """The structure frame's hash for this address, materializing it on a miss.
 
         None means "nothing to cache for this address": unknown path, not a `pure` route, a page
-        that drew nothing (the 404 fallback), or a draw that failed. Such a response tells the
-        client to fall back to the live channel, and no entry is written.
+        that drew nothing (the 404 fallback), a draw that failed, or a route the audit disabled.
+        Such a response tells the client to fall back to the live channel, and no entry is written.
         """
         query = query or {}
         match = self.app.routes.match(path)
@@ -355,11 +505,20 @@ class SnapshotCache:
         keyed = self._key(match, query)
         if keyed is None:
             return None
-        values, qk = keyed
-        digest = self.index.lookup(match.route.path, values, qk)
+        values, qk, mod = keyed
+        route_path = match.route.path
+        if route_path in self.disabled:
+            return None
+        key = (route_path, values, qk)
+        self._locations[key] = (path, query)
+        digest = self.index.lookup(route_path, values, qk)
         if digest is not None and self.blobs.exists(digest):
+            if mod is not None:
+                hits = self._hits.get(key, 0) + 1
+                self._hits[key] = hits
+                if hits % mod == 0:
+                    self._schedule_audit(route_path, path, query, key, digest)
             return digest
-        key = (match.route.path, values, qk)
         pending = self._inflight.get(key)
         if pending is not None:
             return await pending
@@ -422,7 +581,180 @@ class SnapshotCache:
             ingest.check_frame(frame)
         except ingest.Refused as bad:
             raise SnapshotError(str(bad)) from bad
+        if getattr(self.app, "mode", None) == "static":
+            self._check_named_landings(frame)
         return frame
+
+    def _check_named_landings(self, frame: Sequence[dict]) -> None:
+        names = set(self.app.dests.names())
+        for dest in _sinks(frame):
+            if dest.startswith(RESERVED_PREFIX):
+                continue
+            if dest not in names:
+                raise SnapshotError(
+                    f"static mode needs named landings: {dest!r} is not registered"
+                )
+
+    # --- audit -------------------------------------------------------------------------
+
+    def _schedule_audit(
+        self,
+        route_path: str,
+        path: str,
+        query: dict[str, list[str]],
+        key: tuple,
+        digest: str,
+    ) -> None:
+        if key in self._auditing or key in self._audit_pending:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._audit_pending.add(key)
+        task = loop.create_task(self._audit_key(route_path, path, query, key, digest))
+        self._audit_tasks.add(task)
+
+        def done(finished: asyncio.Task) -> None:
+            self._audit_tasks.discard(finished)
+            self._audit_pending.discard(key)
+
+        task.add_done_callback(done)
+
+    async def _audit_key(
+        self,
+        route_path: str,
+        path: str,
+        query: dict[str, list[str]],
+        key: tuple,
+        digest: str,
+    ) -> None:
+        self._auditing.add(key)
+        try:
+            self._audited[key] = time.monotonic()
+            frame = await self._structure(path, query)
+            if frame is None:
+                self._record_mismatch(route_path, path, key, digest, None, None)
+                return
+            raw = frame_bytes(frame)
+            fresh = hashlib.sha256(raw).hexdigest()
+            if fresh == digest:
+                return
+            old_frame = None
+            old_raw = self.blobs.get(digest)
+            if old_raw is not None:
+                with contextlib.suppress(ValueError):
+                    old_frame = json.loads(old_raw)
+            diff = _first_difference(old_frame, frame) if old_frame is not None else None
+            self._record_mismatch(route_path, path, key, digest, fresh, diff)
+        except Exception as exc:  # noqa: BLE001 — a bad audit is a log line, never a crash
+            self._log(f"snapshot audit {path!r} failed: {exc!r}")
+        finally:
+            self._auditing.discard(key)
+
+    def _record_mismatch(
+        self,
+        route_path: str,
+        path: str,
+        key: tuple,
+        old_digest: str,
+        new_digest: str | None,
+        diff: str | None,
+    ) -> None:
+        self.mismatches += 1
+        count = self._mismatch_counts.get(route_path, 0) + 1
+        self._mismatch_counts[route_path] = count
+        now = time.monotonic()
+        last = self._warned_at.get(route_path)
+        if last is None or now - last >= self.warn_interval:
+            self._warned_at[route_path] = now
+            record: dict[str, Any] = {
+                "event": "snapshot.audit.mismatch",
+                "route": route_path,
+                "path": path,
+                "key": [list(key[1]), key[2]],
+                "old": old_digest,
+                "new": new_digest,
+            }
+            if diff is not None:
+                record["diff"] = diff
+            self._log("snapshot audit: " + json.dumps(record, ensure_ascii=False))
+        if count >= self.disable_after and route_path not in self.disabled:
+            self.disabled.add(route_path)
+            self._log(
+                f"snapshot audit: disabled route {route_path!r} after {count} mismatches"
+            )
+
+    def _path_for(self, route_path: str, values: tuple[str, ...]) -> str:
+        route = next((item for item in self.app.routes.routes() if item.path == route_path), None)
+        if route is None:
+            return route_path
+        parts: list[str] = []
+        index = 0
+        for kind, value in route.specs:
+            if kind == "static":
+                parts.append(value)
+            elif kind == "tail":
+                value = values[index] if index < len(values) else ""
+                index += 1
+                if value:
+                    parts.append(quote(value, safe="/"))
+            else:
+                value = values[index] if index < len(values) else ""
+                index += 1
+                parts.append(quote(value, safe=""))
+        return "/" + "/".join(parts)
+
+    async def audit_once(self, budget: int | None = None) -> list[tuple[str, tuple[str, ...], Any]]:
+        """Re-draw the least recently audited entries; return the keys checked."""
+        limit = self.audit_budget if budget is None else max(1, int(budget))
+        entries = [
+            row for row in self.index.entries() if row[0] not in self.disabled
+        ]
+        entries.sort(key=lambda row: self._audited.get((row[0], row[1], row[2]), 0.0))
+        checked: list[tuple[str, tuple[str, ...], Any]] = []
+        for route_path, values, qk, digest in entries[:limit]:
+            key = (route_path, values, qk)
+            location = self._locations.get(key)
+            if location is not None:
+                path, query = location
+            else:
+                path = self._path_for(route_path, values)
+                query = (
+                    {name: list(found) for name, found in qk} if qk is not None else {}
+                )
+            await self._audit_key(route_path, path, query, key, digest)
+            checked.append(key)
+        return checked
+
+    async def begin(self) -> None:
+        """Start the periodic audit on the serving loop (no-op without an interval)."""
+        if self._auditor is not None or self.audit_interval <= 0:
+            return
+        self._auditor = asyncio.create_task(self._audit_loop())
+
+    async def end(self) -> None:
+        """Stop the auditor and any in-flight audit tasks."""
+        task, self._auditor = self._auditor, None
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        for running in list(self._audit_tasks):
+            running.cancel()
+        self._audit_tasks.clear()
+        self._audit_pending.clear()
+
+    async def _audit_loop(self) -> None:
+        while True:
+            delay = max(0.001, self.audit_interval * (0.5 + random.random() * 0.5))
+            await asyncio.sleep(delay)
+            try:
+                await self.audit_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 — keep the loop alive
+                self._log(f"snapshot audit loop failed: {exc!r}")
 
     def _log(self, message: str) -> None:
         self.app.dests.log.append(message)

@@ -205,6 +205,10 @@ Fluxen 那边是 `upload` 字段（带 `tag` 的字段，值是记录信封 `{na
 
 一次完整上传仍是一个 loom：`loom > upload(tag="doc")` 把 `{doc: {name, size, type, value}}` 和其他字段打进同一帧上行（记录的 `value` 就是接缝返回的东西）。`h.stamp` 是 `tmpl` 的另一半：`wire.tmpl("row", h.frame(...), params=["label"])` 注册模板，然后 `h.stamp(name="row", data={"label": "x"})` 在页面树里放置实例。
 
+### 缓存帧（`mode="hybrid"` / `mode="static"`）
+
+`App(mode="hybrid", cache_dir=...)` 为每个 `@pure` 路由物化结构帧（`create` 壳 + `set routes`）并按内容寻址伺服：`GET /_reflux/frame/<path>[?query]` 短缓存 302 到 `GET /cache/<sha256>.json`（`immutable`），页面 runtime 先取这帧再开 socket；`hello` 带 `snapshot: <hash>`，所以 socket 只收到槽的种子帧（信号值、动态值）。`App(mode="static")` 没有 socket：上行 POST 到 `/_reflux/uplink/<path>[?query]`（请求体一条 `Outflow`，响应一条动作列表），每个路由都必须声明 `pure=True`，落点只能是已注册的 `@app.on` 名字，启动时拒绝认证，`/ws` 回 404。声明写在路由：`@app.page(..., pure=True)` 或 `pure={"query": True, "mod": 100}`；query 只在声明后才进缓存键；`mod` 每 N 次命中采样一次后台审计。缓存目录默认 `.reflux-cache/`；`App(audit_interval=300.0, audit_disable_after=3)` 配置周期审计（不一致记 `snapshot audit: {...}` 并保留旧块；连续不一致停用该路由）。设计：`docs/ideas/static-materializer.md`。
+
 ## 4. 页面与路由
 
 ```python
@@ -430,4 +434,4 @@ python3 tools/serve.py --port 0                # 伺服裸页面（没有 app）
 python3 -m examples.en.demo_app --port 0       # 伺服参考应用
 ```
 
-值得知道的文件：`reflux/application.py`（App、Context、Device、shell、auth、伺服、`boot()`）、`reflux/slots.py`（Slot/Slots）、`reflux/signals.py`、`reflux/islands.py`、`reflux/auth.py`、`reflux/routes.py`、`reflux/wire.py`、`reflux/ingest.py`、`reflux/server.py`（`UPLOAD` 哨兵、`UploadFile`、上传端点、启动配置）、`reflux/protocol.py`（常量：`MAX_OPS_PER_FRAME=1024`、`RESERVED_PREFIX="reflux:"`、`ROUTES_SLOT="routes"`、`AUTH_SLOT="auth"`、`TOKEN_SLOT="reflux:token"`、`HOST_EVENTS`、`UPLOAD_PATH`、`BOOT_PATH`）、`reflux/sdk/h.py`（构造器）、`reflux/sdk/markers.py`、`profile/profile.json`、`schema/accrete.schema.json`、`examples/en/` 与 `examples/zh/`（同一个参考应用写了两种语言——同一份代码、不同的语言；`tests/test_two_trees.py` 保证两边节点 id 一致）。
+值得知道的文件：`reflux/application.py`（App、Context、Device、shell、auth、伺服、`boot()`）、`reflux/slots.py`（Slot/Slots）、`reflux/signals.py`、`reflux/islands.py`、`reflux/auth.py`、`reflux/routes.py`、`reflux/wire.py`、`reflux/ingest.py`、`reflux/server.py`（`UPLOAD` 哨兵、`UploadFile`、上传端点、启动配置、帧入口与上行）、`reflux/snapshots.py`（pure 路由结构帧、缓存接缝、审计）、`reflux/protocol.py`（常量：`MAX_OPS_PER_FRAME=1024`、`RESERVED_PREFIX="reflux:"`、`ROUTES_SLOT="routes"`、`AUTH_SLOT="auth"`、`TOKEN_SLOT="reflux:token"`、`HOST_EVENTS`、`UPLOAD_PATH`、`BOOT_PATH`、`FRAME_PATH`、`CACHE_PATH`、`UPLINK_PATH`）、`reflux/sdk/h.py`（构造器）、`reflux/sdk/markers.py`、`profile/profile.json`、`schema/accrete.schema.json`、`examples/en/` 与 `examples/zh/`（同一个参考应用写了两种语言——同一份代码、不同的语言；`tests/test_two_trees.py` 保证两边节点 id 一致）。

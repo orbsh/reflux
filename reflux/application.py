@@ -85,6 +85,7 @@ from .protocol import (
     ROUTES_SLOT,
     SIGNUP,
     TOKEN_SLOT,
+    UPLINK_PATH,
     UPLOAD_PATH,
 )
 from .routes import Match, Routes, page_of
@@ -96,7 +97,7 @@ from .sdk.types import Accrete
 from .server import CHANNEL, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
-from .snapshots import SnapshotCache
+from .snapshots import SnapshotCache, pure_policy
 from .slots import Root, Slot, Slots
 from .stores import MemoryStore, make_store
 
@@ -741,12 +742,12 @@ class App:
         max_upload: int = 32 * 1024 * 1024,
         mode: str = "dynamic",
         cache_dir: str | Path | None = None,
+        audit_interval: float = 300.0,
+        audit_disable_after: int = 3,
     ) -> None:
-        if mode == "static":
-            raise ValueError("App(mode='static'): static mode is not landed yet (dynamic and hybrid)")
-        if mode not in ("dynamic", "hybrid"):
+        if mode not in ("dynamic", "hybrid", "static"):
             raise ValueError(
-                f"App(mode=...): unknown mode {mode!r} — dynamic and hybrid are available"
+                f"App(mode=...): unknown mode {mode!r} — dynamic, hybrid and static are available"
             )
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
@@ -778,9 +779,14 @@ class App:
         # deployment choice; which routes may be cached is the app's (`pure=` meta on the route).
         self.mode = mode
         self.snapshots: SnapshotCache | None = None
-        if mode == "hybrid":
+        if mode in ("hybrid", "static"):
             directory = Path(cache_dir) if cache_dir is not None else Path.cwd() / ".reflux-cache"
-            self.snapshots = SnapshotCache(self, directory=directory)
+            self.snapshots = SnapshotCache(
+                self,
+                directory=directory,
+                audit_interval=audit_interval,
+                disable_after=audit_disable_after,
+            )
         # The one page of an app that declares no routes: `@app.page` above its handler. A routed app
         # leaves this None and the route table answers instead.
         self._single: Callable[[Context, str], Any] | None = None
@@ -1214,7 +1220,10 @@ class App:
         upload = next((path for path, route in self.mounts.items() if route is UPLOAD), None)
         config: dict[str, Any] = {"upload": {"url": upload} if upload is not None else None}
         if self.snapshots is not None:
-            config["snapshot"] = {"entry": FRAME_PATH}
+            snapshot: dict[str, Any] = {"entry": FRAME_PATH, "mode": self.mode}
+            if self.mode == "static":
+                snapshot["uplink"] = UPLINK_PATH
+            config["snapshot"] = snapshot
         return config
 
     def describe(self) -> dict[str, Any]:
@@ -1592,12 +1601,31 @@ class App:
         if self.mounts.pop(path, None) is None:
             raise KeyError(f"nothing mounted at {path!r}")
 
+    def _validate_static(self) -> None:
+        """Static mode refuses at startup what it cannot serve: auth, gates, unpure routes."""
+        if self.tokens is not None or self.auth is not None or self._auth_enabled:
+            raise ValueError("App(mode='static'): static mode has no authentication")
+        gated = self.dests.gated_names()
+        if gated:
+            raise ValueError(f"App(mode='static'): static mode has no auth gates: {gated}")
+        if self._single is not None and len(self.routes) == 0:
+            raise ValueError("App(mode='static'): static mode needs routed @pure pages")
+        for route in self.routes.routes():
+            if route.meta.get("auth"):
+                raise ValueError(f"App(mode='static'): route {route.path!r} declares auth")
+            if pure_policy(route) is None:
+                raise ValueError(
+                    f"App(mode='static'): route {route.path!r} must declare pure=True"
+                )
+
     def make_server(
         self,
         port: int = 0,
         host: str = "127.0.0.1",
         heartbeat: float | None = None,
     ) -> Any:
+        if self.mode == "static":
+            self._validate_static()
         if self.snapshots is not None:
             self.snapshots.validate_routes()
         mounts: dict[str, str | Path] = {"/": self.root}

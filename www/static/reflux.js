@@ -274,6 +274,7 @@ function schedule() {
 // 实时通道。传输钩子接管整条链路后，fluxen 不再调用 `hooks.open`（socket 归钩子所有），所以 hello
 // 由这里在 WS open 时经 `ui.send` 发出，并带上刚渲染的结构帧哈希做版本对齐。
 let hybridTransport = null;
+let snapshotStatic = null;
 
 function snapshotTransport(config) {
   let sink = null;
@@ -363,6 +364,55 @@ function snapshotTransport(config) {
   };
 }
 
+// 静态模式：没有 socket。首帧取缓存结构帧，上行逐条 POST（响应是一帧动作列表），
+// 页面导航由浏览器整页加载（`start()` 在静态模式下不装 SPA 导航监听）。
+function staticTransport(config) {
+  let sink = null;
+  let frameLoad = null;
+  let chain = Promise.resolve();
+  const frameUrl = base + config.entry + toApp(location.pathname) + location.search;
+  const uplinkUrl = base + config.uplink + toApp(location.pathname) + location.search;
+
+  function loadFrame() {
+    if (frameLoad) return frameLoad;
+    frameLoad = fetch(frameUrl)
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const fromUrl = (response.url.match(/\/cache\/([0-9a-f]{64})\.json$/) || [])[1] || null;
+        return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
+      })
+      .catch(() => null);
+    return frameLoad;
+  }
+
+  return {
+    subscribe(push) {
+      sink = push;
+      loadFrame().then((frame) => {
+        if (frame) sink(frame.bytes);
+      });
+    },
+    emit(bytes) {
+      const body = new Uint8Array(bytes);
+      chain = chain
+        .then(() =>
+          fetch(uplinkUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body,
+          })
+        )
+        .then(async (response) => (response.ok ? new Uint8Array(await response.arrayBuffer()) : null))
+        .then((answer) => {
+          if (answer && answer.length > 2 && sink) sink(answer);
+        })
+        .catch(() => {});
+    },
+    close() {},
+  };
+}
+
 /**
  * How this host mounts the renderer. The codec is the host's word — the wire is ours, and a JSON
  * uplink is the one this runtime reads — and so is the path. Neither belongs to the renderer, and
@@ -439,8 +489,13 @@ export async function bootOptions() {
         boot.hooks.upload = uploadAdapter(config.upload.url);
       }
       if (config && config.snapshot && config.snapshot.entry) {
-        hybridTransport = snapshotTransport(config.snapshot);
-        boot.transport = hybridTransport;
+        if (config.snapshot.mode === "static" && config.snapshot.uplink) {
+          snapshotStatic = staticTransport(config.snapshot);
+          boot.transport = snapshotStatic;
+        } else {
+          hybridTransport = snapshotTransport(config.snapshot);
+          boot.transport = hybridTransport;
+        }
       }
     }
   } catch {
@@ -456,28 +511,31 @@ export function start(ui) {
   if (hybridTransport) hybridTransport.attach(ui);
   // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次，内置 socket 路径）；混合模式走钩子传输，
   // 由 `snapshotTransport` 在 WS open 时发 hello。这里只管页面自己的事。
-  addEventListener("popstate", () => {
-    // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
-    ui.send("reflux:nav", where());
-  });
-  // 同源应用链接走页面切换而不是整页刷新：普通点击被拦下，地址栏与页面标记同步后送上同一条
-  // `reflux:nav`（与后退/前进同一条路）；带修饰键、target、download 或外链的回退给浏览器。
-  document.addEventListener("click", (event) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
-    const href = anchor.getAttribute("href") || "";
-    if (!href.startsWith("/")) return;
-    event.preventDefault();
-    const url = new URL(href, location.href);
-    const appPath = toApp(url.pathname);
-    const next = toBrowser(appPath) + url.search;
-    if (next !== location.pathname + location.search) history.pushState(null, "", next);
-    markCurrent(appPath);
-    ui.send("reflux:nav", where());
-  });
+  // 静态模式没有 socket 可谈导航：链接交给浏览器整页加载，不装下面的两个监听。
+  if (!snapshotStatic) {
+    addEventListener("popstate", () => {
+      // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
+      ui.send("reflux:nav", where());
+    });
+    // 同源应用链接走页面切换而不是整页刷新：普通点击被拦下，地址栏与页面标记同步后送上同一条
+    // `reflux:nav`（与后退/前进同一条路）；带修饰键、target、download 或外链的回退给浏览器。
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href.startsWith("/")) return;
+      event.preventDefault();
+      const url = new URL(href, location.href);
+      const appPath = toApp(url.pathname);
+      const next = toBrowser(appPath) + url.search;
+      if (next !== location.pathname + location.search) history.pushState(null, "", next);
+      markCurrent(appPath);
+      ui.send("reflux:nav", where());
+    });
+  }
   const root = region();
   new MutationObserver(schedule).observe(root, {
     childList: true,

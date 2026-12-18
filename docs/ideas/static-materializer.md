@@ -1,6 +1,6 @@
 # 帧快照缓存 —— 路由级物化、内容寻址与动静分离部署
 
-想法。第一刀（hybrid，不碰上行）已落地（2026-12-18，见 `docs/PLAN.md`），第二刀（static 模式的 POST 上行、认证/落点约束、`mod` 命中采样、周期审计）未实现、没有排期。方案已定形：部署模式、@pure 判据、缓存键、存储接口、上行与审计；它不是 SSG（不做构建期全量生成），也不是 Lakehouse 式的目录 + 分块 + 依赖冒泡；机制的核心是路由级的结果缓存，以及把一帧拆成结构与槽值的视图切分。
+想法已落地（2026-12-18，见 `docs/PLAN.md`）：hybrid 与 static 两刀都已实现（结构帧按路由物化缓存、CDN 头、hello 版本对齐、静态 POST 上行、约束校验、出生检查/周期审计/命中采样）。方案已定形：部署模式、@pure 判据、缓存键、存储接口、上行与审计；它不是 SSG（不做构建期全量生成），也不是 Lakehouse 式的目录 + 分块 + 依赖冒泡；机制的核心是路由级的结果缓存，以及把一帧拆成结构与槽值的视图切分。
 
 ## 一、原理：为什么 reflux 能静态化
 
@@ -22,7 +22,7 @@
 | hybrid | GET 缓存结构帧，随后 WebSocket | WebSocket | 需要推送/认证/连接态，又要首屏可缓存 |
 | static | GET 缓存结构帧 | POST | 无 WS、无推送、无流式、无连接态、认证关闭 |
 
-客户端不需要第二套实现。fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`；`../fluxen/crates/ui_leptos/src/lib.rs:555-563` 在钩子存在时不再开内置 socket）就是 `{ emit(bytes), subscribe(push) }` 这个口子；`www/static/reflux.js` 的 `start(ui)` 用 `mount()` 给的句柄发 `reflux:hello`（`reflux.js:378`）和 `reflux:nav`（`reflux.js:452` 起的 start）。三种模式是这个钩子的三种适配：dynamic 是今天的 WS；hybrid 是先 fetch 结构帧 push、再开 WS；static 是 fetch 结构帧、emit 走 POST。落地时发现一处要改：钩子传输模式下 fluxen 不调用 `hooks.open`（socket 归钩子所有），所以 hello 由传输适配器在 WS open 时经 `ui.send` 发出；`reflux.js` 因此要小改（`bootOptions` 安装 transport、`start(ui)` 把它 attach 到句柄上）。
+客户端不需要第二套实现。fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`；`../fluxen/crates/ui_leptos/src/lib.rs:555-563` 在钩子存在时不再开内置 socket）就是 `{ emit(bytes), subscribe(push) }` 这个口子。三种模式是这个钩子的三种适配：dynamic 是今天的 WS；hybrid 是 `snapshotTransport`（fetch 结构帧 push，再开 WS 并在 open 时经 `ui.send` 发带 `snapshot` 的 hello；钩子传输模式下 fluxen 不调用 `hooks.open`，所以 hello 由适配器发）；static 是 `staticTransport`（fetch 结构帧 push，不连 WS，`emit` 逐条 POST 到 `/_reflux/uplink/<path>[?query]`，响应非空动作列表再 push）。`bootOptions` 从 `/_reflux/boot` 的 `snapshot.mode` 选适配器；`reflux.js` 因此改了三处（两个适配器、`bootOptions` 安装 transport、`start(ui)` attach 与静态模式不装 SPA 导航监听——链接交给浏览器整页加载）。
 
 配置写模式，因为静态化是应用能力约束，不是部署开关：应用在路由上声明 `@pure`、声明支持哪些模式；部署参数（`App` 的启动参数/应用入口，今天仓库由 `app.serve()` 承担）只从已声明的模式里选。dynamic ↔ hybrid 随时可互转（hybrid 只是多了缓存首帧）；hybrid → static 需要满足静态约束（无认证、无连接态、无推送、无流式、命名落点）；static 不能从动态自动降级。静态内容默认用 hybrid 优化：既拿首帧快路径，又保留 WS 的推送与交互。
 
@@ -51,7 +51,7 @@ hybrid 的衔接靠版本对齐：缓存的文档首帧先渲染，客户端随�
 3. 404、异常不写缓存条目。
 4. 审计与物化走同一条管线、同一个键。
 
-声明写在路由上：`@app.page(..., pure=True)`（`@app.page` 的 `**meta` 原样进 `Route.meta`，`application.py:1052-1082`、`routes.py:182`）；带参数写 `pure={"query": True, "mod": 100}`，`True` 等价于空策略；`mod` 是命中采样，见第八节。也可以另做 `@pure(...)` 装饰器标记 handler、注册时读，语义相同；拼写实现时定。
+声明写在路由上：`@app.page(..., pure=True)`（`@app.page` 的 `**meta` 原样进 `Route.meta`，`application.py:1052-1082`、`routes.py:182`）；带参数写 `pure={"query": True, "mod": 100}`，`True` 等价于空策略；`mod` 是命中采样，见第八节。读取在 `reflux/snapshots.py:pure_policy`；未知键、非正 `mod` 在 `make_server` 的 `validate_routes()` 里启动即报错并带路由名。没有另做 `@pure` 装饰器——`Route.meta` 是唯一声明处。
 
 ## 四、典型案例：会员价（结构静态 + 价格走槽）
 
@@ -138,7 +138,7 @@ bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 
 所以能不能静态化的判据不是 `@on` 名单，而是：有没有回合之外的推送或流式、有没有连接态、有没有认证、有没有闭包落点。不满足就走动态或混合。
 
-混合与动态保留 WS 上行：WS 已经在，POST 多余。静态模式才加 POST：请求体原样是上行 `Outflow` `{dest, id?, data}`（`ingest.DEST_KEYS`，`ingest.py:39`，多一键整帧拒收）；响应是动作列表帧（多帧按顺序拼）。服务端每请求造一次性匿名设备，按请求的 headers/path/query 构造事实，走注册表 dispatch，收集设备发出的帧作为响应；`X-Reflux-Token` 可认身份（`server.py:288-294`），但登录/登出是 WS 动词，静态模式仍禁认证页。静态模式的硬限制：handler 必须在一个响应内结束（无流式、无延迟推送）；不能依赖 `device.data` 持久（每次新设备）；不能广播；闭包落点不可用。这些写在配置里，不满足就不开 static。今天静态挂载只接 GET/HEAD（`server.py:231-233`），上行 POST 必须挂成 app 的 HTTP 路由（`@app.mount`）；`_route` 的 `Request` 已经带 method/body/headers/peer/user（`server.py:265-285`）。
+混合与动态保留 WS 上行：WS 已经在，POST 多余。静态模式的上行挂在服务端路径 `/_reflux/uplink/<path>[?query]`（`UPLINK_PATH`，`reflux/protocol.py`）：只收 POST，请求体是上行 `Outflow` `{dest, id?, data}`（`ingest.check_uplink` 校验，多一键拒收）；响应是动作列表帧（多帧按顺序摊平成一条动作列表，空为 `[]`，客户端空响应不 push）。服务端每请求造一次性 `StaticDevice`（`reflux/snapshots.py`），按请求的 path/query/headers 构造事实（`ctx.path`/`ctx.query`/`ctx.headers`/`ctx.cookies()`），匿名（无 user/session），走注册表 `dispatch`，收集设备发出的帧作为响应。保留前缀（`reflux:`）和 `auth=True` 的落点拒收（400/403），未注册落点 404，handler 超时 504；响应返回后设备 `closed=True`，之后再写抛 `RuntimeError`（没有通道可送）。静态模式的硬限制与启动校验：`App(mode="static")` 的 `_validate_static()` 拒绝认证（`tokens`/`auth`/`_auth_enabled`）、`auth=True` 的落点、声明 `auth` 的路由、没写 `pure=True` 的路由；静态模式下 WS 通道 `/ws` 回 404；闭包落点无法在启动时枚举，所以在物化时检查——结构帧里出现未注册的非保留 `sink.dest` 就拒绝缓存该路由（`static mode needs named landings`）。帧入口与上行都在 `server.py` 的 `serve` 里先于静态挂载处理；静态挂载本身仍只接 GET/HEAD。
 
 ## 七、存储接口与 CDN
 
@@ -146,14 +146,14 @@ bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 
 ```
 BlobStore（不可变、内容寻址）：put_if_absent(hash, bytes)、get(hash)、exists(hash)、warm?(hashes)
-RouteIndex（可变映射）：lookup(key)、put(key, hash)、batch(entries)
+RouteIndex（可变映射）：lookup(route, values, query)、put(route, values, query, hash)、batch(entries)、entries()
 ```
 
-实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。
+实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。落地的是 `LocalBlobStore`（默认目录 `.reflux-cache/`，`App(cache_dir=...)` 可指定）与 `MemoryRouteIndex`（每路由按参数值逐级嵌套字典，LRU 封顶 4096）；`entries()` 给审计用（`warm` 未做，CDN 侧落写）。
 
-生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头：`/cache/<hash>.json` 是 `immutable` 长缓存；路径→哈希的查询响应短 TTL。今天 `server.py:202-206` 对所有响应统一写 `Cache-Control: no-cache`，要按前缀分级。
+生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.json` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
 
-下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
+下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.json`（`CACHE_PATH`）；`/_reflux/boot` 的 `snapshot` 项给出 `entry` 与 `mode`（static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
 
 ## 八、审计：发现不变量破坏
 
@@ -163,7 +163,7 @@ RouteIndex（可变映射）：lookup(key)、put(key, hash)、batch(entries)
 2. 周期审计（后台、与流量无关）：每条条目记 `last_audited/next_audit`；后台任务按「最久未审计」取条目，下次时间 = now + T·rand()（抖动，避免多实例同拍）。参数路由条目多，预算按路由模式分配：每模式每窗口挑几个 key，优先最老条目。执行带超时与并发上限，与正常 miss 共用单飞。
 3. 命中采样（可选，`mod` 的语义）：每 N 次命中至多把该 key 排进审计队列一次（per-key 最短间隔去抖），仍后台执行，不拖请求延迟。它让热路由更早暴露，但不作唯一种子：冷路由永远到不了第 N 次、多实例计数各自独立、重启清零。
 
-不一致的动作：只告警，不自动改缓存。不用新结果覆盖 blob——时间型不变量破坏会让 CDN 哈希反复抖动；保留旧块继续服务，把条目/路由标成 suspect；同一路由限频告警；连续多次不一致可按配置停用该路由缓存。日志一行结构化：路由模式、具体 key、old_hash、new_hash、可选首个不同节点路径；路由模式必须有，否则参数路由认不出是哪一页。后台日志分析应用读这些行通知开发者。
+落地的实现：出生检查在 `SnapshotCache._build`（重画一次比 `frame_bytes`，不一致记 `snapshot birth check` 并 `mismatches += 1`，首帧仍存）。周期审计 `SnapshotCache.audit_once(budget)` 按 `_audited` 最久未审计取条目（`audit_budget` 默认 4）；服务在 `server.py` 的 `_boot` 调 `snapshots.begin()` 起 `_audit_loop`（每次隔 `audit_interval` 的 0.5~1 倍随机抖动，默认 300s），`_halt` 调 `end()` 取消并清掉在飞的审计任务；`mod` 在 `resolve` 命中时按 key 计数，`hits % mod == 0` 排后台 `_audit_key`（per-key 不并发，不拖请求延迟）。不一致时只告警不改缓存：旧 blob 保留、条目继续服务，`mismatches += 1`，同路由按 `warn_interval`（默认 60s）限频记一行 `snapshot audit: {"event": "snapshot.audit.mismatch", "route", "path", "key": [values, query], "old", "new", "diff": ...}`（`diff` 是首个不同节点的 JSON-pointer 路径，来自 `_first_difference`）；同路由累计 `disable_after`（默认 3，`App(audit_disable_after=...)`）次后把路由加入 `disabled`，之后 `resolve` 返回 None（hybrid 退回 live，static 帧入口 404 并记日志），已落盘块不删。`warn_interval` 与 `disable_after` 可在 `app.snapshots` 上调整；后台日志分析应用读 `snapshot audit:` 行通知开发者。
 
 实现坑：审计真跑 handler。今天信号订阅没有 detach（`signals.py` 的 `_observers` 在设备离开时不清，`_forget` 只删表，`application.py:1686-1688`），页面把 per-draw 的 computed/effect 挂到模块级信号上，每次物化/审计都会多留观察者。物化/审计要有独立 scope 画完 detach 订阅，或 @pure 条件里写死信号只 per-draw、只经槽。
 
@@ -186,6 +186,6 @@ RouteIndex（可变映射）：lookup(key)、put(key, hash)、batch(entries)
 
 第一刀（不碰上行，先让混合跑；已落地 2026-12-18）：`pure` 路由声明 + 物化管线（匿名 FakeDevice、`_draw`、结构帧提取、ingest 校验）+ 本地 `BlobStore`/内存 `RouteIndex` + 帧 GET 入口与 `/cache` 缓存头 + 客户端 transport 的 hybrid 适配（含 hello 版本对齐）+ 出生检查。这一刀拿到 CDN 优化与首屏收益，WS 上行不变。
 
-第二刀（静态）：POST 上行端点（一次性设备、帧响应）、模式配置与约束校验（禁认证、只允许命名落点、无推送检查）、命中采样。静态只在应用声明后可用。
+第二刀（静态，已落地 2026-12-18）：`App(mode="static")` 与 `_validate_static()` 约束校验（拒认证、拒 `auth=True` 落点与声明 `auth` 的路由、要求路由声明 `pure=True`；静态模式下 WS 通道 `/ws` 回 404）；`/_reflux/uplink/<path>[?query]` 的 POST 端点（一次性 `StaticDevice` 带请求 headers/path/query，响应合并动作列表，保留前缀/未注册落点/超时/响应后写均有拒绝）；`reflux.js` 的 `staticTransport`（fetch 结构帧 + POST 上行，不装 SPA 导航监听）；物化时检查闭包落点；审计（出生检查、`audit_once`、`mod` 命中采样、`audit_disable_after` 停用、`begin/end` 生命周期）。测试与门覆盖见 `docs/PLAN.md`。
 
 推迟/不做：SSTable 与多层索引合并（表条目到内存/性能够不上再说）；边缘函数执行 `@app.on`；持久依赖图与增量冒泡；每用户私有缓存；显式 purge/失效 API；SSR/hydration。

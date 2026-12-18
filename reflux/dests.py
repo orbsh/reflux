@@ -119,11 +119,19 @@ class Registry:
     def gated(self, name: str) -> bool:
         """Does this landing point need a bound user? False for a name nobody registered.
 
-        An unknown name is the registry's ordinary refusal (`dispatch` answers it), never a gate:
-        a name with no declaration cannot be made protected by the absence of one.
+        An unknown name is the registry's ordinary refusal (`dispatch` answers it), never a gate: a
+        name with no declaration cannot be made protected by the absence of one.
         """
         row = self._handlers.get(name)
         return bool(row and row[1])
+
+    def knows(self, name: str) -> bool:
+        """Is this name registered (a named landing point, not a per-device closure)?"""
+        return name in self._handlers
+
+    def gated_names(self) -> list[str]:
+        """Every registered landing point declared with `auth=True`, sorted."""
+        return sorted(name for name, (_handler, gated) in self._handlers.items() if gated)
 
     async def dispatch(self, device: Any, frame: Any) -> bool:
         """Hand one uplink frame to its handler, as a context. False when it was refused."""

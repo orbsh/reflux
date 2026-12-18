@@ -8,6 +8,7 @@ answer over HTTP. The client transport adapter is exercised by the browser gate.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import http.client
 import json
@@ -17,13 +18,14 @@ import unittest
 from pathlib import Path
 
 from reflux import App, signals
-from reflux.protocol import CACHE_PATH, FRAME_PATH, ROUTES_SLOT
+from reflux.protocol import CACHE_PATH, FRAME_PATH, ROUTES_SLOT, UPLINK_PATH
 from reflux.sdk import h
 from reflux.snapshots import (
     LocalBlobStore,
     MemoryBlobStore,
     MemoryRouteIndex,
     SnapshotCache,
+    StaticDevice,
     frame_bytes,
     pure_policy,
     query_key,
@@ -305,9 +307,10 @@ class TestMaterialization(unittest.TestCase):
 
     def test_app_mode_is_validated(self) -> None:
         with self.assertRaises(ValueError):
-            App(mode="static")
+            App(mode="unknown")
         self.assertIsNone(App().snapshots)
         self.assertIsNone(App(mode="dynamic").snapshots)
+        self.assertIsNotNone(App(mode="static", cache_dir=tempfile.mkdtemp()).snapshots)
 
 
 class TestTheHttpEntries(unittest.TestCase):
@@ -351,7 +354,12 @@ class TestTheHttpEntries(unittest.TestCase):
         dynamic = App()
         self.assertEqual(dynamic.boot(), {"upload": None})
         app, _ = self.make_app()
-        self.assertEqual(app.boot()["snapshot"], {"entry": FRAME_PATH})
+        self.assertEqual(app.boot()["snapshot"], {"entry": FRAME_PATH, "mode": "hybrid"})
+        static = App(mode="static", cache_dir=tempfile.mkdtemp())
+        self.assertEqual(
+            static.boot()["snapshot"],
+            {"entry": FRAME_PATH, "mode": "static", "uplink": "/_reflux/uplink"},
+        )
 
     def test_frame_entry_redirects_and_the_blob_is_immutable(self) -> None:
         app, calls = self.make_app()
@@ -485,6 +493,243 @@ class TestHelloVersionAlignment(unittest.TestCase):
             [(op["action"], op["slot"]) for op in device.frames[0]],
             [("create", ""), ("set", ROUTES_SLOT)],
         )
+
+
+class TestStaticMode(unittest.TestCase):
+    class Served:
+        def __init__(self, app: App) -> None:
+            self.app = app
+            self.server = app.make_server(0)
+            self.host, self.port = self.server.server_address[:2]
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+        def request(
+            self,
+            path: str,
+            method: str = "GET",
+            *,
+            body: bytes | None = None,
+            headers: dict[str, str] | None = None,
+        ) -> tuple[int, dict[str, str], bytes]:
+            conn = http.client.HTTPConnection(self.host, self.port, timeout=5)
+            conn.request(method, path, body=body, headers=headers or {})
+            answer = conn.getresponse()
+            payload = answer.read()
+            got = {key.lower(): value for key, value in answer.getheaders()}
+            conn.close()
+            return answer.status, got, payload
+
+        def close(self) -> None:
+            self.server.shutdown()
+            self.server.server_close()
+            self.app.stop()
+
+    def build(self, **meta: object) -> tuple[App, dict]:
+        app = App(mode="static", cache_dir=tempfile.mkdtemp(prefix="reflux-static-"))
+        state: dict = {"calls": 0, "facts": []}
+        page_meta = {"title": "商品", "pure": True}
+        page_meta.update(meta)
+
+        @app.page("/shop/{gid}", **page_meta)
+        def shop(ctx, match):
+            price = signals.Signal(79).bind(ctx.slot / "shop" / "price").view(
+                lambda value: h.text(f"¥{value}")
+            )
+            return h.frame(
+                h.text("机械键盘", variant="heading-1"),
+                h.frame(source=price.slot, id="shop-price"),
+                h.loom(
+                    h.button("改价"),
+                    sink=ctx.slot / "shop" / "reprice",
+                    submit=["button"],
+                    id="shop-reprice",
+                ),
+            )
+
+        @app.on("shop.reprice")
+        def reprice(ctx, frame):
+            state["calls"] += 1
+            state["facts"].append((ctx.path, ctx.query, ctx.headers.get("x-test")))
+            (ctx.slot / "shop" / "price").set(99)
+
+        return app, state
+
+    def test_static_serves_frames_and_posts_uplinks(self) -> None:
+        app, state = self.build()
+        served = self.Served(app)
+        try:
+            status, headers, _ = served.request(FRAME_PATH + "/shop/1")
+            self.assertEqual(status, 302)
+            status, headers, blob = served.request(headers["location"])
+            self.assertEqual(status, 200)
+            self.assertIn("机械键盘", blob.decode())
+
+            body = json.dumps(
+                {"dest": "shop.reprice", "id": "shop-reprice", "data": {"tag": "x"}}
+            ).encode()
+            status, _, answer = served.request(
+                UPLINK_PATH + "/shop/1?sort=desc",
+                "POST",
+                body=body,
+                headers={"Content-Type": "application/json", "X-Test": "yes"},
+            )
+            self.assertEqual(status, 200)
+            ops = json.loads(answer)
+            self.assertEqual(len(ops), 1)
+            self.assertEqual(ops[0]["action"], "set")
+            self.assertEqual(ops[0]["slot"], "shop.price")
+            self.assertIn("¥99", json.dumps(ops, ensure_ascii=False))
+            self.assertEqual(state["calls"], 1)
+            self.assertEqual(state["facts"][0][0], "/shop/1")
+            self.assertEqual(state["facts"][0][1], {"sort": ["desc"]})
+            self.assertEqual(state["facts"][0][2], "yes")
+        finally:
+            served.close()
+
+    def test_static_uplink_refusals(self) -> None:
+        app, _ = self.build()
+        served = self.Served(app)
+        try:
+            base = UPLINK_PATH + "/shop/1"
+            status, _, _ = served.request(base, "POST", body=b"{")
+            self.assertEqual(status, 400)
+            status, _, _ = served.request(base, "POST", body=b"{}")
+            self.assertEqual(status, 400)
+            reserved = json.dumps({"dest": "reflux:hello", "data": {"path": "/"}}).encode()
+            status, _, _ = served.request(base, "POST", body=reserved)
+            self.assertEqual(status, 400)
+            unknown = json.dumps({"dest": "no.such", "data": None}).encode()
+            status, _, _ = served.request(base, "POST", body=unknown)
+            self.assertEqual(status, 404)
+            status, _, _ = served.request(base, "GET")
+            self.assertEqual(status, 405)
+            # static mode has no websocket channel
+            self.assertEqual(served.request("/ws")[0], 404)
+            self.assertGreater(app.stats["refused"], 0)
+        finally:
+            served.close()
+
+    def test_static_mode_validates_at_startup(self) -> None:
+        unpure = App(mode="static", cache_dir=tempfile.mkdtemp())
+
+        @unpure.page("/plain")
+        def plain(ctx, match):
+            return h.frame(h.text("x"))
+
+        with self.assertRaises(ValueError):
+            unpure.make_server(0)
+
+        gated_route = App(mode="static", cache_dir=tempfile.mkdtemp())
+
+        @gated_route.page("/g", pure=True, auth=True)
+        def gated_page(ctx, match):
+            return h.frame(h.text("x"))
+
+        with self.assertRaises(ValueError):
+            gated_route.make_server(0)
+
+        gated_dest = App(mode="static", cache_dir=tempfile.mkdtemp())
+
+        @gated_dest.page("/p", pure=True)
+        def p(ctx, match):
+            return h.frame(h.text("x"))
+
+        @gated_dest.on("p.go", auth=True)
+        def go(ctx, frame):
+            pass
+
+        with self.assertRaises(ValueError):
+            gated_dest.make_server(0)
+
+    def test_static_refuses_closure_landings_at_materialization(self) -> None:
+        app = App(mode="static", cache_dir=tempfile.mkdtemp())
+
+        @app.page("/c/{id}", pure=True)
+        def closure(ctx, match):
+            return h.frame(
+                h.loom(h.button("x"), sink=lambda value: None, submit=["button"], id="b")
+            )
+
+        self.assertIsNone(run_sync(app.snapshots.resolve("/c/1")))
+        self.assertTrue(any("static mode needs named landings" in line for line in app.dests.log))
+
+    def test_a_closed_static_device_refuses_a_late_write(self) -> None:
+        app, _ = self.build()
+        device = StaticDevice(app, "/shop/1", {}, {})
+        device.closed = True
+        with self.assertRaises(RuntimeError):
+            device.emit({"action": "empty"})
+
+
+class TestAudit(unittest.TestCase):
+    def build(self, pure: object, audit_interval: float = 0.0) -> tuple[App, dict]:
+        app = fresh_app(audit_interval=audit_interval)
+        app.snapshots.warn_interval = 0.0
+        state = {"label": "A", "draws": 0}
+
+        @app.page("/p/{id}", pure=pure)
+        def page(ctx, match):
+            state["draws"] += 1
+            return h.frame(h.text(state["label"]))
+
+        return app, state
+
+    def test_audit_is_quiet_when_stable(self) -> None:
+        app, _ = self.build(True)
+        run_sync(app.snapshots.resolve("/p/1"))
+        checked = run_sync(app.snapshots.audit_once())
+        self.assertEqual(len(checked), 1)
+        self.assertEqual(app.snapshots.mismatches, 0)
+        self.assertFalse(any("snapshot audit" in line for line in app.dests.log))
+
+    def test_audit_warns_and_keeps_the_old_blob(self) -> None:
+        app, state = self.build(True)
+        digest = run_sync(app.snapshots.resolve("/p/1"))
+        old_blob = app.snapshots.blobs.get(digest)
+        state["label"] = "B"
+        checked = run_sync(app.snapshots.audit_once())
+        self.assertEqual(len(checked), 1)
+        self.assertEqual(app.snapshots.mismatches, 1)
+        self.assertEqual(app.snapshots.blobs.get(digest), old_blob)
+        self.assertEqual(run_sync(app.snapshots.resolve("/p/1")), digest)
+        lines = [line for line in app.dests.log if line.startswith("snapshot audit: ")]
+        self.assertTrue(lines)
+        record = json.loads(lines[-1].split("snapshot audit: ", 1)[1])
+        self.assertEqual(record["event"], "snapshot.audit.mismatch")
+        self.assertEqual(record["route"], "/p/{id}")
+        self.assertEqual(record["path"], "/p/1")
+        self.assertEqual(record["old"], digest)
+        self.assertTrue(record["diff"])
+
+    def test_repeated_mismatches_disable_the_route(self) -> None:
+        app, state = self.build(True)
+        app.snapshots.disable_after = 2
+        run_sync(app.snapshots.resolve("/p/1"))
+        state["label"] = "B"
+        run_sync(app.snapshots.audit_once())
+        self.assertNotIn("/p/{id}", app.snapshots.disabled)
+        run_sync(app.snapshots.audit_once())
+        self.assertIn("/p/{id}", app.snapshots.disabled)
+        self.assertIsNone(run_sync(app.snapshots.resolve("/p/1")))
+        self.assertTrue(any("disabled route" in line for line in app.dests.log))
+
+    def test_mod_samples_hits_and_audits_in_the_background(self) -> None:
+        app, state = self.build({"mod": 3})
+
+        async def scenario() -> None:
+            await app.snapshots.resolve("/p/1")
+            state["label"] = "B"
+            await app.snapshots.resolve("/p/1")  # hit 1
+            await app.snapshots.resolve("/p/1")  # hit 2
+            self.assertEqual(app.snapshots.mismatches, 0)
+            await app.snapshots.resolve("/p/1")  # hit 3 -> audit scheduled
+            tasks = list(app.snapshots._audit_tasks)
+            self.assertEqual(len(tasks), 1)
+            await asyncio.gather(*tasks)
+
+        run_sync(scenario())
+        self.assertEqual(app.snapshots.mismatches, 1)
+        self.assertTrue(any("snapshot.audit.mismatch" in line for line in app.dests.log))
 
 
 if __name__ == "__main__":

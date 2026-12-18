@@ -270,6 +270,17 @@ mounts `/_reflux/upload` behind an `UPLOAD` sentinel, parses the multipart body,
 `hooks.upload` the endpoint path via `/_reflux/boot`. No seam means no route, and the renderer keeps
 the field disabled. `App(max_upload=…)` caps the body size (default 32 MiB).
 
+Pages can opt into a cached first frame: `App(mode="hybrid", cache_dir=…)` materializes the structure
+frame (`create` shell + `set routes`) of every `@pure` route and serves it content-addressed —
+`GET /_reflux/frame/<path>[?query]` (short cache, 302) redirects to `GET /cache/<sha256>.json`
+(`immutable`) — and the page runtime fetches it before opening the socket; `hello` carries
+`snapshot: <hash>` so the socket sends only the dynamic seeds. `App(mode="static")` has no socket:
+uplinks POST to `/_reflux/uplink/<path>[?query]` (one `Outflow` in, one action list out), every route
+must be `pure`, landings must be named `@app.on` destinations, auth is refused, `/ws` answers 404.
+`@app.page(..., pure=True)` (or `pure={"query": True, "mod": 100}`) is the declaration; the cache
+directory defaults to `.reflux-cache/`; `App(audit_interval=…, audit_disable_after=…)` configures the
+audit. Design: `docs/ideas/static-materializer.md`.
+
 ## The wire
 
 Eight actions. A frame **is** the list of them — a bare JSON array, with nothing wrapped around it. An

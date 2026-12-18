@@ -32,8 +32,10 @@ from urllib.parse import parse_qs
 import aiohttp
 from aiohttp import web
 
-from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH
+from . import ingest
+from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH, RESERVED_PREFIX, UPLINK_PATH
 from .settle import maybe
+from .snapshots import StaticDevice
 
 # A mount entry that is the websocket channel rather than a callable: the socket is one route in the
 # same table as the app's own paths, and nothing in the table knows it is special until it is served.
@@ -263,9 +265,18 @@ def build_application(
                 },
             )
 
+        if raw_path == UPLINK_PATH or raw_path.startswith(UPLINK_PATH + "/"):
+            if snapshots is None or app is None or getattr(app, "mode", None) != "static":
+                return web.Response(status=404, text="no static uplink here")
+            if request.method != "POST":
+                return web.Response(status=405, text="the static uplink is a POST")
+            return await _static_uplink(app, raw_path, request)
+
         route = (app.mounts.get(page) if app is not None else None)
 
         if route is CHANNEL:
+            if app is not None and getattr(app, "mode", None) == "static":
+                return web.Response(status=404, text="static mode has no websocket channel")
             if request.headers.get("Upgrade", "").lower() != "websocket":
                 return web.Response(status=426, text="this route is the websocket channel")
             return await _upgrade(app, request)
@@ -308,6 +319,58 @@ def build_application(
 
     application.router.add_route("*", "/{tail:.*}", serve)
     return application
+
+
+async def _static_uplink(app: Any, raw_path: str, request: web.Request) -> web.Response:
+    """One static-mode uplink: JSON `Outflow` in, one combined action list out.
+
+    The device is a one-shot `StaticDevice` standing at the path in the URL with the request's
+    headers and query; frames a handler emits during the request become the response body. Nothing
+    outlives the response — no connection state, no broadcast, no deferred push.
+    """
+    body = await request.read()
+    try:
+        frame = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        app.stats["refused"] += 1
+        app.dests.log.append(f"static uplink: not JSON on {raw_path}")
+        return web.Response(status=400, text="an uplink frame is JSON")
+    try:
+        ingest.check_uplink(frame)
+    except ingest.Refused as bad:
+        app.stats["refused"] += 1
+        app.dests.log.append(f"refused static uplink on {raw_path}: {bad}")
+        return web.Response(status=400, text=str(bad))
+    dest = frame.get("dest")
+    if isinstance(dest, str) and dest.startswith(RESERVED_PREFIX):
+        app.stats["refused"] += 1
+        app.dests.log.append(f"refused static uplink to {dest!r} on {raw_path}")
+        return web.Response(status=400, text="reserved destinations are not static uplinks")
+    if isinstance(dest, str) and app.dests.gated(dest):
+        app.stats["refused"] += 1
+        app.dests.log.append(f"refused gated static uplink {dest!r} on {raw_path}")
+        return web.Response(status=403, text="this landing point is gated")
+    remainder = raw_path[len(UPLINK_PATH) :]
+    path = remainder if remainder else "/"
+    query = parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    device = StaticDevice(app, path, query, headers)
+    try:
+        async with asyncio.timeout(app.handler_timeout):
+            handled = await app.dests.dispatch(device, frame)
+    except TimeoutError:
+        app.stats["refused"] += 1
+        app.dests.log.append(
+            f"static handler for {dest!r} ran past {app.handler_timeout}s on {path}"
+        )
+        return web.Response(status=504, text="the handler ran out of time")
+    finally:
+        device.closed = True
+    if not handled:
+        return web.Response(status=404, text="no handler for that destination")
+    operations = [op for emitted in device.frames for op in emitted]
+    payload = json.dumps(operations, ensure_ascii=False).encode("utf-8")
+    return web.Response(status=200, body=payload, content_type="application/json")
 
 
 async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.Response:
@@ -491,6 +554,9 @@ class Server:
         if app is None:
             return
         app.http = aiohttp.ClientSession()
+        snapshots = getattr(app, "snapshots", None)
+        if snapshots is not None:
+            await snapshots.begin()
         for hook in list(app._startup):
             await maybe(hook)
 
@@ -499,6 +565,12 @@ class Server:
         app = self.app
         if app is None:
             return
+        snapshots = getattr(app, "snapshots", None)
+        if snapshots is not None:
+            try:
+                await snapshots.end()
+            except Exception as exc:  # noqa: BLE001 — shutdown goes on
+                app.dests.log.append(f"snapshot auditor stop failed: {exc!r}")
         for hook in reversed(list(app._shutdown)):
             try:
                 await maybe(hook)

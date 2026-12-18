@@ -30,6 +30,7 @@ __all__ = [
     "ROUTES_SLOT",
     "SIGNUP",
     "TOKEN_SLOT",
+    "UPLINK_PATH",
     "UPLOAD_PATH",
 ]
 
@@ -94,3 +95,6 @@ BOOT_PATH = "/_reflux/boot"
 # content-addressed blob, and `/cache/<hash>.json` is served from the blob store.
 FRAME_PATH = "/_reflux/frame"
 CACHE_PATH = "/cache/"
+# Static mode's uplink: one request in (`Outflow`), one action list out. The path suffix and query
+# are the page address, so a one-shot device stands where the client is.
+UPLINK_PATH = "/_reflux/uplink"

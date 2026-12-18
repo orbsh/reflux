@@ -517,17 +517,19 @@ fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不�
 
 一个 `loom > upload(tag="doc")` 与其他字段同帧上行 `{doc: {name, size, type, value}}`。决定与后果见 `docs/adr/0011-upload-is-a-field-and-a-host-seam.md`。
 
-### 快照缓存（hybrid 模式，`docs/ideas/static-materializer.md` 第一刀，2026-12-18）
+### 快照缓存（hybrid 与 static 模式，`docs/ideas/static-materializer.md`，2026-12-18）
 
-部署模式在 `App(mode=...)`：默认 `dynamic`（纯 socket）；`hybrid` 增加每路由的结构帧缓存，下行首帧从 HTTP 取，随后 WS 接上。缓存单元是**结构帧**（`create(shell)` 加 `set("routes", page)`），槽值写（信号种子、命令式写）不进缓存；缓存键 = 路由模式 + 参数值（逐级嵌套）+ 声明纳入的 query。
+部署模式在 `App(mode=...)`：默认 `dynamic`（纯 socket）；`hybrid` 增加每路由的结构帧缓存，下行首帧从 HTTP 取，随后 WS 接上；`static` 只用 HTTP 帧入口与 POST 上行（没有 WS 通道）。缓存单元是**结构帧**（`create(shell)` 加 `set("routes", page)`），槽值写（信号种子、命令式写）不进缓存；缓存键 = 路由模式 + 参数值（逐级嵌套）+ 声明纳入的 query。
 
 - **声明**：路由 meta，`@app.page(..., pure=True)` 或 `pure={"query": True, "mod": 100}`（`reflux/snapshots.py` 的 `pure_policy`；未知键或非法 mod 在 `make_server` 校验时启动即报错）。判据是同一公开键下结构帧字节相同（跨请求/跨用户/跨实例）；允许读库，隐私靠匿名物化与键无用户维度，用户相关值只走槽。
-- **物化**：`SnapshotCache.resolve(path, query)` 用匿名 `_SnapshotDevice` 走 `App._compose`（`app._draw` 与缓存共用同一条组合路径），只收 `drew=True` 的帧；结构帧过 `ingest.check_frame`，按 socket 字节口径（`json.dumps(..., ensure_ascii=False)`）算 sha256；出生检查再画一次比字节，不一致记 `mismatches` 与 `snapshot birth check` 日志（首帧仍存）。404（未匹配或没画东西）、异常不写条目；同键并发单飞。
-- **存储接口**：`BlobStore`（`put_if_absent`/`get`/`exists`；`LocalBlobStore` 落 `<digest>.json`、temp+rename；`MemoryBlobStore` 测试用）与 `RouteIndex`（`lookup`/`put`/`batch`/`clear`；`MemoryRouteIndex` 每路由一棵嵌套字典、LRU 封顶 4096）。默认目录 `.reflux-cache/`，可用 `App(cache_dir=...)` 指定。
-- **HTTP**：`GET /_reflux/frame/<path>`（`FRAME_PATH`）→ `302` 到 `/cache/<hash>.json`（短缓存 `public, max-age=30`，带 `X-Reflux-Hash`）；`GET /cache/<hash>.json`（`CACHE_PATH`）→ `public, max-age=31536000, immutable`，字节即被哈希的字节。非 pure/未知路径/动态模式答 404。`/_reflux/boot` 在 hybrid 下多 `snapshot.entry`；普通页面响应仍是 `no-cache`（`prepare` 只补缺省头）。
-- **版本对齐**：hybrid 客户端在 hello 的 `data` 带 `snapshot: <hash>`（`_on_hello` 收、`_draw` 消费）。`_draw` 组合后用同一字节口径算哈希，与承诺相同则跳过结构帧（种子帧在组合过程中已发出），不同才发整帧；`_on_nav` 清掉承诺。`Device.snapshot` 是新字段，`tests/fakes.FakeDevice` 同步。
-- **客户端**：`reflux.js` 的 `bootOptions` 读到 `snapshot.entry` 时创建 `snapshotTransport` 并以 `mount(options.transport)` 交给 fluxen。传输钩子接管后 fluxen 不调用 `hooks.open`（socket 归钩子所有），所以 hello 由该适配器在 WS open 时经 `ui.send("reflux:hello", {path, query?, token?, snapshot})` 发出，重连带退避。首帧 fetch `/_reflux/frame/...`（跟随重定向）后先 `push` 字节再连 WS；`emit` 在 socket 未开时排队。
-- **未落地**：`static` 模式（POST 上行、认证与落点约束）、命中采样 `mod` 与周期审计；`App(mode="static")` 目前报 `ValueError`。门：`tools/gate_snapshot.py`（6 条，真 Chromium）；离线 `tests/test_snapshots.py`。
+- **物化**：`SnapshotCache.resolve(path, query)` 用匿名 `_SnapshotDevice` 走 `App._compose`（`app._draw` 与缓存共用同一条组合路径），只收 `drew=True` 的帧；结构帧过 `ingest.check_frame`，按 socket 字节口径（`json.dumps(..., ensure_ascii=False)`）算 sha256；出生检查再画一次比字节，不一致记 `mismatches` 与 `snapshot birth check` 日志（首帧仍存）。404（未匹配或没画东西）、异常不写条目；同键并发单飞。static 模式物化时额外检查结构帧里的非保留 `sink.dest` 必须是已注册的命名落点，否则拒绝缓存该路由（闭包落点无法在启动时枚举）。
+- **存储接口**：`BlobStore`（`put_if_absent`/`get`/`exists`；`LocalBlobStore` 落 `<digest>.json`、temp+rename；`MemoryBlobStore` 测试用）与 `RouteIndex`（`lookup`/`put`/`batch`/`entries`/`clear`；`MemoryRouteIndex` 每路由一棵嵌套字典、LRU 封顶 4096）。默认目录 `.reflux-cache/`，可用 `App(cache_dir=...)` 指定。
+- **HTTP**：`GET /_reflux/frame/<path>`（`FRAME_PATH`）→ `302` 到 `/cache/<hash>.json`（短缓存 `public, max-age=30`，带 `X-Reflux-Hash`）；`GET /cache/<hash>.json`（`CACHE_PATH`）→ `public, max-age=31536000, immutable`，字节即被哈希的字节。非 pure/未知路径/动态模式答 404。`/_reflux/boot` 的 `snapshot` 项给出 `entry` 与 `mode`（static 另给 `uplink`）；普通页面响应仍是 `no-cache`（`prepare` 只补缺省头）。
+- **static 上行**：`POST /_reflux/uplink/<path>[?query]`（`UPLINK_PATH`，只在 `App(mode="static")` 有）：请求体是上行 `Outflow` `{dest, id?, data}`（`ingest.check_uplink` 校验），响应是合并后的一帧动作列表（空为 `[]`）。每请求造一次性 `StaticDevice`，带请求的 headers/path/query、匿名、不注册进 `app.devices`；保留前缀与 `auth=True` 落点拒收（400/403），未注册 404，handler 超时 504，响应后 `closed=True` 再写抛 `RuntimeError`。`App(mode="static")` 的 `_validate_static()` 在 `make_server` 拒绝认证页、gated 落点、声明 `auth` 的路由与没声明 `pure=True` 的路由；静态模式 `/ws` 回 404。
+- **版本对齐（hybrid）**：客户端在 hello 的 `data` 带 `snapshot: <hash>`（`_on_hello` 收、`_draw` 消费）。`_draw` 组合后用同一字节口径算哈希，与承诺相同则跳过结构帧（种子帧在组合过程中已发出），不同才发整帧；`_on_nav` 清掉承诺。`Device.snapshot` 是新字段，`tests/fakes.FakeDevice` 同步。
+- **客户端**：`reflux.js` 的 `bootOptions` 从 `snapshot.mode` 选适配器并以 `mount(options.transport)` 交给 fluxen。传输钩子接管后 fluxen 不调用 `hooks.open`（socket 归钩子所有），所以 hybrid 的 `snapshotTransport` 在 WS open 时经 `ui.send("reflux:hello", {path, query?, token?, snapshot})` 发 hello、重连带退避；首帧 fetch `/_reflux/frame/...` 后先 `push` 字节再连 WS；`emit` 在 socket 未开时排队。static 的 `staticTransport` 只 fetch 结构帧并 `push`，`emit` 串行 POST 到上行端点，响应非空动作列表再 `push`；静态模式 `start(ui)` 不装 SPA 导航监听（链接交给浏览器整页加载）。
+- **审计**：`SnapshotCache.audit_once(budget)` 按最久未审计取条目重画比字节（`_audit_loop` 由 `server._boot` 起、`_halt` 停，默认每 300s 随机 0.5~1 倍抖动）；`mod` 命中采样按 key 计数排后台 `_audit_key`（per-key 不并发）。不一致只告警不改缓存：旧块保留，`mismatches += 1`，同路由按 `warn_interval`（默认 60s）限频记一行 `snapshot audit: {...}`（含 route/path/key/old/new/diff，diff 是首个不同节点的 JSON-pointer）；同路由累计 `disable_after`（默认 3，`App(audit_disable_after=...)`）次后路由进 `disabled`，之后 `resolve` 返回 None。
+- **验证**：`tools/gate_snapshot.py`（10 条，真 Chromium：hybrid 首帧/种子/跳过结构帧/点击 WS；static 无 socket 渲染/点击 POST 更新槽/零 console error）；离线 `tests/test_snapshots.py`（42 例）。
 
 ## 宿主事件
 

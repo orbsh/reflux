@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Snapshot gate — the hybrid first frame over HTTP, then the live channel.
+"""Snapshot gate — hybrid cache + live socket, then the static mode (fetch + POST only).
 
-What it proves (docs/ideas/static-materializer.md, first cut):
-  - the page boots in hybrid mode: the structure frame comes from `/_reflux/frame` -> `/cache/<hash>.json`
-    and renders before any socket opens (the static text is on screen);
-  - the WebSocket hello carries the structure hash, so the server's draw sends only the dynamic seed
-    frame — the structure frame is never re-sent over the socket;
-  - the per-member price arrives through that seed and a click's uplink still travels the socket and
-    updates the slot;
-  - no console errors.
+What it proves (docs/ideas/static-materializer.md):
+  hybrid
+  - the page boots with the structure frame from `/_reflux/frame` -> `/cache/<hash>.json` and
+    renders it before any socket opens;
+  - the WebSocket hello carries the structure hash, so the server's draw sends only the dynamic
+    seed frame — the structure frame is never re-sent over the socket;
+  - the per-member price arrives through that seed and a click's uplink still travels the socket;
+  static
+  - the page renders its cached structure with no socket; there is no WebSocket channel to connect;
+  - a click's uplink is a POST whose response updates the slot;
+  - the frame entry materialised an index entry; no console errors in either mode.
 
     python3 tools/gate_snapshot.py
 
@@ -60,6 +63,35 @@ def build_app(directory: Path) -> tuple[App, dict]:
     return app, state
 
 
+def build_static_app(directory: Path) -> tuple[App, dict]:
+    app = App(mode="static", cache_dir=directory)
+    state = {"hits": 0}
+
+    @app.page("/item/{iid}", title="商品", pure=True)
+    def item(ctx: Context, match):
+        price = signals.Signal(0).bind(ctx.slot / "item" / "price").view(
+            lambda value: h.text(f"¥{value}")
+        )
+        return h.frame(
+            h.text("静态页", variant="heading-1"),
+            h.text("无 socket · POST 上行", variant="muted"),
+            h.frame(source=price.slot, id="item-price"),
+            h.loom(
+                h.button("查询价格"),
+                sink=ctx.slot / "item" / "price" / "refresh",
+                submit=["button"],
+                id="item-price-refresh",
+            ),
+        )
+
+    @app.on("item.price.refresh")
+    def refresh(ctx: Context, frame: dict) -> None:
+        state["hits"] += 1
+        (ctx.slot / "item" / "price").set(99)
+
+    return app, state
+
+
 def wait_for(predicate, timeout: float = 6.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -70,9 +102,10 @@ def wait_for(predicate, timeout: float = 6.0) -> bool:
 
 
 def main() -> int:
+    checks: list[tuple[str, bool, str]] = []
+
     directory = Path(tempfile.mkdtemp(prefix="reflux-snapshot-gate-"))
     app, state = build_app(directory)
-    checks: list[tuple[str, bool, str]] = []
     try:
         with open_page(path="/goods/1", app=app, settle=0.6) as (cdp, _base):
             text = cdp.eval("document.body.innerText") or ""
@@ -118,6 +151,44 @@ def main() -> int:
             checks.append(("no console errors", not errors, f"errors={errors[:2]}"))
     finally:
         app.stop()
+
+    static_directory = Path(tempfile.mkdtemp(prefix="reflux-static-gate-"))
+    static_app, static_state = build_static_app(static_directory)
+    try:
+        with open_page(path="/item/1", app=static_app, settle=0.6) as (cdp, _base):
+            text = str(cdp.eval("document.body.innerText") or "")
+            checks.append((
+                "static mode renders the cached structure without a socket",
+                "静态页" in text and "无 socket · POST 上行" in text,
+                f"text={text[:120]!r}",
+            ))
+            static_entry = (
+                static_app.snapshots.index.lookup("/item/{iid}", ("1",))
+                if static_app.snapshots
+                else None
+            )
+            checks.append((
+                "static frame entry materialized an index entry",
+                static_entry is not None,
+                f"entry={(static_entry or '')[:16]}",
+            ))
+            cdp.click_js(
+                "Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === '查询价格')"
+            )
+            updated = wait_for(lambda: "¥99" in str(cdp.eval("document.body.innerText") or ""))
+            checks.append((
+                "static uplink POST returns the slot update",
+                bool(updated and static_state["hits"] > 0),
+                f"hits={static_state['hits']} text={str(cdp.eval('document.body.innerText') or '')[:80]!r}",
+            ))
+            errors = console_errors(cdp)
+            checks.append((
+                "static mode has no console errors",
+                not errors,
+                f"errors={errors[:2]}",
+            ))
+    finally:
+        static_app.stop()
 
     return report(checks, gate="SNAPSHOT GATE")
 
