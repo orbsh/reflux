@@ -20,6 +20,8 @@ reflux 是宿主。此前 profile 把 `upload` 与 `stamp` 标成未暴露：`st
 
 4. **页面钩子在 `www/static/reflux.js`。** 新增 `bootOptions()`：在 `mount()` 前取 `${base}/_reflux/boot`；有 `upload.url` 才安装 `BOOT.hooks.upload`。适配器是每个文件一次 XHR multipart POST（字段 `id` 可选、`file` 必填），支持 `onProgress`、`signal` abort、同源 cookie、`X-Reflux-Token` 头；2xx 解析 JSON（空正文为 `null`，非 JSON 为文本），非 2xx reject `upload failed: HTTP <status> <tail>`。无 boot URL 或静态托管时钩子不装，渲染器按 fluxen 契约禁用字段。`www/index.html` 改为 `mount(…, await bootOptions())`。
 
+5. **不使用 fluxen 发布的 `fluxen-host.js`。** fluxen 的发布件在 wasm 旁带一个可选的宿主库（封装 `mount`，并提供配置式的 `uploads.multipart` / `uploads.raw` 工厂），但那套形状是给「用它的 mount 与它的上传配置」的消费方的：它 import 带哈希的 glue 模块，返回 `{status, body, text}`，`url`／`headers`／`fields` 全由调用方配置。reflux 有自己的 boot：`www/index.html` 直接 import 渲染器的 glue 与 wasm 并调用 `mount`（codec 与路径走 `BOOT`，ADR 0046/0047），`tools/vendor.py` 把 `fluxen-host.js` 与 `index.html` 一起列为 `NOT_OURS`（接受但忽略）。为了让上传装上它，要么改 vendoring 契约并引入第二份 mount 入口，要么复制它的 upload 工厂；两条路都把 boot 拆成两处。上传端点只有一条固定形状（`/_reflux/upload`，返回记录的 `value`），adapter 因此留在 `www/static/reflux.js`，与 `bootOptions()` 同处。否决的另外两个形状：改 `fluxen-host.js`（违反 `NOT_OURS` 契约）；把字节塞进 WebSocket 帧（wire 只有结构，JSON 帧不适合承载二进制）。
+
 ## 后果
 
 - 一个 loom 里 `upload(tag="doc")` 与其他字段同帧上行：`{doc: {name, size, type, value}}`，`value` 就是接缝返回的 JSON。
