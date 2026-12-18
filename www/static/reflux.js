@@ -270,6 +270,99 @@ function schedule() {
   });
 }
 
+// 混合模式（docs/ideas/static-materializer.md）：首帧先取内容寻址的结构帧，随后开 WebSocket 接上
+// 实时通道。传输钩子接管整条链路后，fluxen 不再调用 `hooks.open`（socket 归钩子所有），所以 hello
+// 由这里在 WS open 时经 `ui.send` 发出，并带上刚渲染的结构帧哈希做版本对齐。
+let hybridTransport = null;
+
+function snapshotTransport(config) {
+  let sink = null;
+  let ui = null;
+  let socket = null;
+  let ready = false;
+  let started = false;
+  let hash = null;
+  let retry = 500;
+  let retryTimer = null;
+  const backlog = [];
+  let frameLoad = null;
+  const frameUrl = base + config.entry + toApp(location.pathname) + location.search;
+
+  function loadFrame() {
+    if (frameLoad) return frameLoad;
+    frameLoad = fetch(frameUrl)
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const fromUrl = (response.url.match(/\/cache\/([0-9a-f]{64})\.json$/) || [])[1] || null;
+        return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
+      })
+      .catch(() => null);
+    return frameLoad;
+  }
+
+  function connect() {
+    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(`${scheme}//${location.host}${BOOT.path}?codec=${BOOT.codec}`);
+    socket.addEventListener("open", () => {
+      ready = true;
+      retry = 500;
+      while (backlog.length) socket.send(backlog.shift());
+      const data = where();
+      if (hash) data.snapshot = hash;
+      ui.send("reflux:hello", data);
+    });
+    socket.addEventListener("message", (event) => {
+      if (!sink) return;
+      if (typeof event.data === "string") sink(new TextEncoder().encode(event.data));
+      else if (event.data instanceof ArrayBuffer) sink(new Uint8Array(event.data));
+      else if (event.data instanceof Blob) event.data.arrayBuffer().then((buf) => sink(new Uint8Array(buf)));
+    });
+    socket.addEventListener("close", () => {
+      ready = false;
+      if (retryTimer !== null) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        connect();
+      }, retry);
+      retry = Math.min(retry * 2, 10000);
+    });
+    socket.addEventListener("error", () => {});
+  }
+
+  function begin() {
+    if (!sink || !ui || started) return;
+    started = true;
+    loadFrame().then((frame) => {
+      if (frame) {
+        hash = frame.hash;
+        sink(frame.bytes);
+      }
+      connect();
+    });
+  }
+
+  return {
+    subscribe(push) {
+      sink = push;
+      loadFrame();
+      begin();
+    },
+    attach(handle) {
+      ui = handle;
+      begin();
+    },
+    emit(bytes) {
+      const text = new TextDecoder().decode(bytes);
+      if (ready && socket && socket.readyState === WebSocket.OPEN) socket.send(text);
+      else backlog.push(text);
+    },
+    close() {
+      if (socket) socket.close();
+    },
+  };
+}
+
 /**
  * How this host mounts the renderer. The codec is the host's word — the wire is ours, and a JSON
  * uplink is the one this runtime reads — and so is the path. Neither belongs to the renderer, and
@@ -345,6 +438,10 @@ export async function bootOptions() {
       if (config && config.upload && config.upload.url) {
         boot.hooks.upload = uploadAdapter(config.upload.url);
       }
+      if (config && config.snapshot && config.snapshot.entry) {
+        hybridTransport = snapshotTransport(config.snapshot);
+        boot.transport = hybridTransport;
+      }
     }
   } catch {
     /* no boot config reachable (a bare static server): mount without the upload hook */
@@ -356,7 +453,9 @@ export function start(ui) {
   if (!ui || typeof ui.send !== "function") {
     throw new Error("reflux runtime: start(ui) needs the handle mount() returns");
   }
-  // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次）；这里只管页面自己的事。
+  if (hybridTransport) hybridTransport.attach(ui);
+  // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次，内置 socket 路径）；混合模式走钩子传输，
+  // 由 `snapshotTransport` 在 WS open 时发 hello。这里只管页面自己的事。
   addEventListener("popstate", () => {
     // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
     ui.send("reflux:nav", where());

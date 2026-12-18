@@ -15,3 +15,6 @@ reflux/www/
 
 # 参考应用记住的页面选项（设置页）
 .demo-settings.json
+
+# 本地快照缓存（hybrid 模式的默认目录）
+.reflux-cache/

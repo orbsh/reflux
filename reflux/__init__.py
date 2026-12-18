@@ -45,6 +45,8 @@ from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
     BOOT_PATH,
+    CACHE_PATH,
+    FRAME_PATH,
     HOST_EVENTS,
     LOGIN,
     LOGOUT,
@@ -113,5 +115,7 @@ __all__ = [  # noqa: PLE0604
     "LOGOUT",
     "UPLOAD_PATH",
     "BOOT_PATH",
+    "FRAME_PATH",
+    "CACHE_PATH",
     *builders.__all__,
 ]

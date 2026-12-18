@@ -1,6 +1,6 @@
 # 帧快照缓存 —— 路由级物化、内容寻址与动静分离部署
 
-想法，未实现，没有排期。方案已定形：部署模式、@pure 判据、缓存键、存储接口、上行与审计；落地分两刀，第一刀不碰上行。它不是 SSG（不做构建期全量生成），也不是 Lakehouse 式的目录 + 分块 + 依赖冒泡；机制的核心是路由级的结果缓存，以及把一帧拆成结构与槽值的视图切分。
+想法。第一刀（hybrid，不碰上行）已落地（2026-12-18，见 `docs/PLAN.md`），第二刀（static 模式的 POST 上行、认证/落点约束、`mod` 命中采样、周期审计）未实现、没有排期。方案已定形：部署模式、@pure 判据、缓存键、存储接口、上行与审计；它不是 SSG（不做构建期全量生成），也不是 Lakehouse 式的目录 + 分块 + 依赖冒泡；机制的核心是路由级的结果缓存，以及把一帧拆成结构与槽值的视图切分。
 
 ## 一、原理：为什么 reflux 能静态化
 
@@ -22,7 +22,7 @@
 | hybrid | GET 缓存结构帧，随后 WebSocket | WebSocket | 需要推送/认证/连接态，又要首屏可缓存 |
 | static | GET 缓存结构帧 | POST | 无 WS、无推送、无流式、无连接态、认证关闭 |
 
-客户端不需要第二套实现。fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`；`../fluxen/crates/ui_leptos/src/lib.rs:555-563` 在钩子存在时不再开内置 socket）就是 `{ emit(bytes), subscribe(push) }` 这个口子；`www/static/reflux.js` 的 `start(ui)` 用 `mount()` 给的句柄发 `reflux:hello`（`reflux.js:285`）和 `reflux:nav`（`reflux.js:355-380`）。三种模式是这个钩子的三种适配：dynamic 是今天的 WS；hybrid 是先 fetch 结构帧 push、再开 WS；static 是 fetch 结构帧、emit 走 POST。`reflux.js` 不改。
+客户端不需要第二套实现。fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`；`../fluxen/crates/ui_leptos/src/lib.rs:555-563` 在钩子存在时不再开内置 socket）就是 `{ emit(bytes), subscribe(push) }` 这个口子；`www/static/reflux.js` 的 `start(ui)` 用 `mount()` 给的句柄发 `reflux:hello`（`reflux.js:378`）和 `reflux:nav`（`reflux.js:452` 起的 start）。三种模式是这个钩子的三种适配：dynamic 是今天的 WS；hybrid 是先 fetch 结构帧 push、再开 WS；static 是 fetch 结构帧、emit 走 POST。落地时发现一处要改：钩子传输模式下 fluxen 不调用 `hooks.open`（socket 归钩子所有），所以 hello 由传输适配器在 WS open 时经 `ui.send` 发出；`reflux.js` 因此要小改（`bootOptions` 安装 transport、`start(ui)` 把它 attach 到句柄上）。
 
 配置写模式，因为静态化是应用能力约束，不是部署开关：应用在路由上声明 `@pure`、声明支持哪些模式；部署参数（`App` 的启动参数/应用入口，今天仓库由 `app.serve()` 承担）只从已声明的模式里选。dynamic ↔ hybrid 随时可互转（hybrid 只是多了缓存首帧）；hybrid → static 需要满足静态约束（无认证、无连接态、无推送、无流式、命名落点）；static 不能从动态自动降级。静态内容默认用 hybrid 优化：既拿首帧快路径，又保留 WS 的推送与交互。
 
@@ -171,20 +171,20 @@ RouteIndex（可变映射）：lookup(key)、put(key, hash)、batch(entries)
 
 - 帧格式现成：结构帧与种子帧就是 `wire.draw` 的动作列表；示例实测两帧（第四节）；渲染器认动作列表，`ingest.check_frame` 可复用。
 - 会员价案例已验证：同一页面匿名 / ada / bob 三次绘制，结构帧逐字节相同（1195 字节，`sha256=418990894a4d53b6…`），种子帧只有价格不同（`¥99.00` / `¥79.00` / `¥89.00`）；视图登记在 `app.views["goods.price"]`，`Slot.set` 可复用该视图。
-- 路由现成：`Routes.match`、`Match.params`、逐段解码（`routes.py:69-76`、`:148-165`、`:301`）；`@app.page(..., pure=True)` 的 meta 已经在（`routes.py:182`、`application.py:1052-1082`）。要新写：缓存键/嵌套表/LRU，以及由 `pure` 驱动的分支。
-- 物化零件现成：`FakeDevice`（`tests/fakes.py:36`）+ `app._draw`（`application.py:1292`）+ `device.frames`；注意 `_draw` 是 async，`request_draw` 在无 writer 时返回协程（`application.py:1276-1290`）。
-- 出站闸门现成：`Device.send` 的 `ingest.check_frame`（`application.py:343-366`）；新写的是物化/审计的出口（不走 socket 设备）。
-- 服务端要新写：帧入口（文档 GET 与帧 GET 分开，`server.py:250-255`）、`/cache` 前缀缓存头（今天全局 `no-cache`，`server.py:202-206`）、静态模式 POST 路由（今天静态路径只收 GET/HEAD，`server.py:231-233`；`_route` 的 `Request` 已有 method/body/headers/peer/user，`server.py:265-285`）。
-- 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）；`reflux.js` 不改（hello/nav 走 `ui.send`，`reflux.js:285`、`:355-380`）。
+- 路由现成：`Routes.match`、`Match.params`、逐段解码（`routes.py:69-76`、`:148-165`、`:301`）；`@app.page(..., pure=True)` 的 meta 已经在（`routes.py:182`、`application.py:1052-1082`）。落地：`reflux/snapshots.py` 的 `pure_policy`、`MemoryRouteIndex`（按参数值嵌套的字典、LRU 封顶）。
+- 物化零件现成：`FakeDevice`（`tests/fakes.py:36`）+ `app._draw`（`application.py:1292`）+ `device.frames`；注意 `_draw` 是 async，`request_draw` 在无 writer 时返回协程（`application.py:1276-1290`）。落地：`_draw` 拆出 `_compose`，快照用匿名 `_SnapshotDevice` 走同一组合路径。
+- 出站闸门现成：`Device.send` 的 `ingest.check_frame`（`application.py:343-366`）；落地：`_SnapshotDevice.send` 同样过这道门，结构帧再单独校验一次。
+- 服务端要新写：帧入口（文档 GET 与帧 GET 分开，`server.py:250-255`）、`/cache` 前缀缓存头（今天全局 `no-cache`，`server.py:202-206`）、静态模式 POST 路由（今天静态路径只收 GET/HEAD，`server.py:231-233`；`_route` 的 `Request` 已有 method/body/headers/peer/user，`server.py:265-285`）。落地：前两项已做（`FRAME_PATH`/`CACHE_PATH`、`prepare` 只补缺省头），静态 POST 未做。
+- 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）。落地：hybrid 适配器在 `www/static/reflux.js` 的 `snapshotTransport`；钩子传输模式下 fluxen 不调用 `hooks.open`，hello 由适配器在 WS open 时经 `ui.send` 发出（见第二节）。
 - 认证：`@app.on(name, auth=True)` 的门在注册表里（`application.py:1114-1136`）；静态模式禁认证页。
 - 闭包落点对不上静态：名字含具体路径、表在设备上（`application.py:1344-1415`，实测 sink dest 为 `/goods/1.<lambda>`）；静态只允许命名落点，混合由 live 重画登记。
 - 壳：`default_shell` 是纯的（一个 `frame` 带 `routes` 源，`application.py:772`）；自定义壳含用户数据必须走槽，同 @pure 条件。
 - 信号种子帧在结构帧之前（`signals.py:142-173`、`:427-445`）；缓存只取含 `set routes` 的结构帧。
-- 不确定：hello 版本对齐后动态帧的顺序（缓存 push 与 hello 重画的先后要实测）；审计对模块级信号的清理是否必须做独立 dispose；帧入口的 URL 形态与具体 CDN 的 `Vary` 行为。
+- 不确定：审计对模块级信号的清理是否必须做独立 dispose；帧入口的 URL 形态与具体 CDN 的 `Vary` 行为。hello 版本对齐后的顺序已由 `tools/gate_snapshot.py` 验证（缓存结构先 push，种子经 WS 到，socket 上没有结构帧）。
 
 ## 十、落地分刀
 
-第一刀（不碰上行，先让混合跑）：`pure` 路由声明 + 物化管线（匿名 FakeDevice、`_draw`、结构帧提取、ingest 校验）+ 本地 `BlobStore`/内存 `RouteIndex` + 帧 GET 入口与 `/cache` 缓存头 + 客户端 transport 的 hybrid 适配（含 hello 版本对齐）+ 出生检查。这一刀拿到 CDN 优化与首屏收益，WS 上行不变。
+第一刀（不碰上行，先让混合跑；已落地 2026-12-18）：`pure` 路由声明 + 物化管线（匿名 FakeDevice、`_draw`、结构帧提取、ingest 校验）+ 本地 `BlobStore`/内存 `RouteIndex` + 帧 GET 入口与 `/cache` 缓存头 + 客户端 transport 的 hybrid 适配（含 hello 版本对齐）+ 出生检查。这一刀拿到 CDN 优化与首屏收益，WS 上行不变。
 
 第二刀（静态）：POST 上行端点（一次性设备、帧响应）、模式配置与约束校验（禁认证、只允许命名落点、无推送检查）、命中采样。静态只在应用声明后可用。
 

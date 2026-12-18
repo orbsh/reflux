@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import secrets
 import threading
@@ -77,6 +78,7 @@ from .hooks import Hooks
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
+    FRAME_PATH,
     LOGIN,
     LOGOUT,
     RESERVED_PREFIX,
@@ -94,6 +96,7 @@ from .sdk.types import Accrete
 from .server import CHANNEL, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
+from .snapshots import SnapshotCache
 from .slots import Root, Slot, Slots
 from .stores import MemoryStore, make_store
 
@@ -277,6 +280,7 @@ class Device:
         self.data: dict[str, Any] = {}
         self.connected = False  # the hello landed: `connect` is raised once, not per hello frame
         self.shell_drawn = False  # the shell is on the client; a page turn now only writes `routes`
+        self.snapshot: str | None = None  # a hello's cached structure hash, consumed by the first draw
         # The landing points this device's current page drew: `sink=add_row` became a name at draw
         # time and lives here, not in the app's registry — a closure is one connection's, and a page
         # turn replaces the table (a stale name is then simply unregistered).
@@ -735,7 +739,15 @@ class App:
         store: Any = None,
         hooks_cls: type[Hooks] | None = None,
         max_upload: int = 32 * 1024 * 1024,
+        mode: str = "dynamic",
+        cache_dir: str | Path | None = None,
     ) -> None:
+        if mode == "static":
+            raise ValueError("App(mode='static'): static mode is not landed yet (dynamic and hybrid)")
+        if mode not in ("dynamic", "hybrid"):
+            raise ValueError(
+                f"App(mode=...): unknown mode {mode!r} — dynamic and hybrid are available"
+            )
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
         self.root = Path(root) if root is not None else PAGE_ROOT
@@ -761,6 +773,14 @@ class App:
         # process cannot write into the same table by omission (`create_app()` is how a test gets a
         # second one). `app.routes` stays readable — the CLI prints it.
         self.routes: Routes = Routes()
+        # The deployment mode (docs/ideas/static-materializer.md): `dynamic` is the plain socket;
+        # `hybrid` adds the per-route structure-frame cache behind the same channel. The mode is a
+        # deployment choice; which routes may be cached is the app's (`pure=` meta on the route).
+        self.mode = mode
+        self.snapshots: SnapshotCache | None = None
+        if mode == "hybrid":
+            directory = Path(cache_dir) if cache_dir is not None else Path.cwd() / ".reflux-cache"
+            self.snapshots = SnapshotCache(self, directory=directory)
         # The one page of an app that declares no routes: `@app.page` above its handler. A routed app
         # leaves this None and the route table answers instead.
         self._single: Callable[[Context, str], Any] | None = None
@@ -854,6 +874,12 @@ class App:
         """
         device = ctx.device
         device.path, device.query = location_of(frame)
+        # A hybrid client that already rendered the cached structure from the frame entry says
+        # which version it has: the first draw compares its own frame against this and sends the
+        # structure only when it differs (the seeds are dynamic and go either way).
+        payload = frame.get("data") if isinstance(frame, dict) else None
+        promised = payload.get("snapshot") if isinstance(payload, dict) else None
+        device.snapshot = promised if isinstance(promised, str) and promised else None
         # Who is this? Asked once, here, so the first frame already knows — and asked of the chain, so
         # the answer may come from the token, from a cookie the embedding site set, or from any other
         # method an extension registered (ADR 0009).
@@ -1040,6 +1066,7 @@ class App:
         """
         device = ctx.device
         device.path, device.query = location_of(frame)
+        device.snapshot = None
         pending = self.request_draw(device)
         if pending is not None:
             await pending
@@ -1185,7 +1212,10 @@ class App:
         `hooks.upload` and the renderer keeps the field disabled, rather than posting into a 404.
         """
         upload = next((path for path, route in self.mounts.items() if route is UPLOAD), None)
-        return {"upload": {"url": upload} if upload is not None else None}
+        config: dict[str, Any] = {"upload": {"url": upload} if upload is not None else None}
+        if self.snapshots is not None:
+            config["snapshot"] = {"entry": FRAME_PATH}
+        return config
 
     def describe(self) -> dict[str, Any]:
         """What this app declares, as plain data — the answer `hooks.inspect` serves.
@@ -1289,14 +1319,15 @@ class App:
         device.wake()
         return None
 
-    async def _draw(self, device: Device) -> None:
-        """One frame for the device's current location: a create, or the ops the page gave for it.
+    async def _compose(self, device: Device) -> tuple[list[dict], bool] | None:
+        """The frame one draw would send, and whether a page drew for it.
 
-        Private on purpose: the page is the app's, the act is the device's. `device.draw()` is how
-        anything else asks for this, and `Device.go` is a move plus a draw.
+        Shared by `_draw` and the snapshot cache: the same composition path (landings named, shell
+        once, `into_routes`) so a cached structure frame is the bytes a live draw produces. None
+        means the app declares nothing to draw yet.
         """
         if self._single is None and len(self.routes) == 0:
-            return
+            return None
         ctx = self.context(device)
         with drawing(ctx):  # a signal declared while drawing can find its connection (`.store`)
             if self._single is not None:
@@ -1312,6 +1343,7 @@ class App:
                 if match is not None:
                     ctx = self.context(device, match=match)
                     drawn = await maybe(match.resolve, ctx)
+        drew = drawn is not None
         if drawn is None:  # nothing drew for this address: the app's own 404, not a blank page
             drawn = not_found(device.path)
         # The shell owns a separate landing namespace; keep its names when this page turn clears
@@ -1339,6 +1371,28 @@ class App:
             frame.append(wire.create(shell))
             frame.extend(buffered or [])
         frame.extend(into_routes(operations))
+        return frame, drew
+
+    async def _draw(self, device: Device) -> None:
+        """One frame for the device's current location: a create, or the ops the page gave for it.
+
+        Private on purpose: the page is the app's, the act is the device's. `device.draw()` is how
+        anything else asks for this, and `Device.go` is a move plus a draw.
+
+        A device that arrived over a hybrid channel with a cached structure hash (`device.snapshot`)
+        gets the structure frame only when its hash differs from the one the client already has;
+        the seeds were emitted during composition and are always sent.
+        """
+        promised = getattr(device, "snapshot", None)
+        device.snapshot = None
+        composed = await self._compose(device)
+        if composed is None:
+            return
+        frame, _ = composed
+        if promised is not None:
+            raw = json.dumps(frame, ensure_ascii=False).encode("utf-8")
+            if hashlib.sha256(raw).hexdigest() == promised:
+                return
         device.emit(*frame)
 
     def _name_landings(self, device: Device, tree: Any, path: str, *, replace: bool = True) -> tuple[Any, bool]:
@@ -1544,6 +1598,8 @@ class App:
         host: str = "127.0.0.1",
         heartbeat: float | None = None,
     ) -> Any:
+        if self.snapshots is not None:
+            self.snapshots.validate_routes()
         mounts: dict[str, str | Path] = {"/": self.root}
         static = self.root / "static"
         if static.is_dir():

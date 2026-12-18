@@ -50,6 +50,7 @@ class FakeDevice:
         self.connected = False
         self.shell_drawn = False
         self.stale = False
+        self.snapshot = None  # the cached structure hash a hello promised, when there is one
         self.emits = 0
         self.frames: list[dict] = []
         self.seen: list[dict] = []

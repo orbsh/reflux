@@ -20,17 +20,19 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
+import re
 import threading
 import traceback
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 import aiohttp
 from aiohttp import web
 
-from .protocol import BOOT_PATH
+from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH
 from .settle import maybe
 
 # A mount entry that is the websocket channel rather than a callable: the socket is one route in the
@@ -127,6 +129,12 @@ _TYPES = {
 }
 
 NO_CACHE = "no-cache"
+# Snapshot cache responses (docs/ideas/static-materializer.md): a content-addressed blob never
+# changes, so it is immutable; the frame entry's path -> hash answer is what moves on a restart,
+# so its TTL is short (and it carries the hash in a header for the client's hello).
+IMMUTABLE = "public, max-age=31536000, immutable"
+LOOKUP_CACHE = "public, max-age=30"
+SNAPSHOT_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 def _content_type(path: Path) -> str:
@@ -200,8 +208,10 @@ def build_application(
     application[HEARTBEAT_KEY] = heartbeat
 
     async def prepare(request: web.Request, response: web.StreamResponse) -> None:
-        # A rebuilt page must never need a hard refresh: every response revalidates.
-        response.headers["Cache-Control"] = NO_CACHE
+        # A rebuilt page must never need a hard refresh: every response revalidates, unless the
+        # handler named its own policy (the immutable snapshot blobs, the short-lived frame entry).
+        if "Cache-Control" not in response.headers:
+            response.headers["Cache-Control"] = NO_CACHE
 
     application.on_response_prepare.append(prepare)
 
@@ -214,6 +224,44 @@ def build_application(
             if request.method not in ("GET", "HEAD"):
                 return web.Response(status=405, text="the boot config is a GET")
             return web.json_response(app.boot() if app is not None else {"upload": None})
+
+        snapshots = getattr(app, "snapshots", None) if app is not None else None
+        raw_path = request.rel_url.raw_path
+
+        if raw_path.startswith(CACHE_PATH) and snapshots is not None:
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="snapshot blobs are GETs")
+            name = raw_path[len(CACHE_PATH) :]
+            digest = name[: -len(".json")] if name.endswith(".json") else None
+            if digest is None or not SNAPSHOT_HASH.fullmatch(digest):
+                return web.Response(status=404, text="not found")
+            blob = snapshots.blobs.get(digest)
+            if blob is None:
+                return web.Response(status=404, text="not found")
+            response = web.Response(status=200, body=blob, content_type="application/json")
+            response.headers["Cache-Control"] = IMMUTABLE
+            response.headers["X-Reflux-Hash"] = digest
+            return response
+
+        if raw_path == FRAME_PATH or raw_path.startswith(FRAME_PATH + "/"):
+            if snapshots is None:
+                return web.Response(status=404, text="no snapshot cache")
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="a snapshot frame is a GET")
+            remainder = raw_path[len(FRAME_PATH) :]
+            path = remainder if remainder else "/"
+            query = parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
+            digest = await snapshots.resolve(path, query)
+            if digest is None:
+                return web.Response(status=404, text="nothing cached for this address")
+            return web.Response(
+                status=302,
+                headers={
+                    "Location": f"{CACHE_PATH}{digest}.json",
+                    "Cache-Control": LOOKUP_CACHE,
+                    "X-Reflux-Hash": digest,
+                },
+            )
 
         route = (app.mounts.get(page) if app is not None else None)
 

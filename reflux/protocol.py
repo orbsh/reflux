@@ -20,6 +20,8 @@ __all__ = [
     "AUTH_SLOT",
     "AUTH_VERBS",
     "BOOT_PATH",
+    "CACHE_PATH",
+    "FRAME_PATH",
     "HOST_EVENTS",
     "LOGIN",
     "LOGOUT",
@@ -86,3 +88,9 @@ AUTH_VERBS = (LOGIN, SIGNUP, LOGOUT)
 # and can be moved by unmount + mount (the boot answer follows the sentinel).
 UPLOAD_PATH = "/_reflux/upload"
 BOOT_PATH = "/_reflux/boot"
+
+# Snapshot cache paths (the frame entry and the immutable blob tree). Framework paths, like the
+# upload endpoint: the frame entry maps a page address to its structure frame and redirects to the
+# content-addressed blob, and `/cache/<hash>.json` is served from the blob store.
+FRAME_PATH = "/_reflux/frame"
+CACHE_PATH = "/cache/"

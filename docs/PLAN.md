@@ -173,3 +173,13 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试：`tests/test_upload.py` 13 例；`tests/types_fixture.py` 补 `upload`/`stamp` 节点；`tests/{test_types_drawable,test_sdk_generated,test_ingest}.py` 断言更新；`tools/gate_upload.py` 7 条真 Chromium；`tools/gate_t0.py` 请求集加 `/_reflux/boot`；`gate_t3.py` 的按钮计数排除 upload 控件自带按钮；门（除指针拖拽外）全绿：t0/t2/t3/t4/t6/t7/t8/t9/t10/ingest/interval/tree/chat/settings/demo/upload，离线 590 例
 - [x] 文档：`docs/adr/0011-upload-is-a-field-and-a-host-seam.md`；`docs/DESIGN.md`（定位、组件词表、HTTP 侧上传小节）；`docs/HANDOFF.md`、`README.md`、`llms.txt`/`llms.zh-CN.md` 同步终态
 - [x] 门对渲染器指针手势对齐（fluxen ADR 0078，0.6.2 包）：`reflux/testing/cdp.py` 加真鼠标 `drag()`，`gate_t4.py`/`gate_t9.py` 以 `pointerdown/move/up` 路径替换旧合成 `DragEvent`（此前随 vendor 包升级已红，与上传无关）
+
+## 快照缓存第一刀（hybrid 模式，2026-12-18，已落地）
+
+方案在 `docs/ideas/static-materializer.md`；落地的是第一刀（不碰上行）：结构帧按路由键物化、内容寻址落盘、经 HTTP 首帧 + WS 接上，第二刀（static 模式的 POST 上行、认证/落点约束）与 `mod` 命中采样、周期审计未开始。
+
+- [x] `reflux/snapshots.py`：`pure_policy`（`pure=True` 或 `{"query": ..., "mod": ...}`，未知键/非法 mod 在 `make_server` 校验时启动报错）、`BlobStore`/`LocalBlobStore`/`MemoryBlobStore`、`RouteIndex`/`MemoryRouteIndex`（每路由一棵按参数值嵌套的字典，LRU 封顶 4096）、`SnapshotCache`（匿名 `_SnapshotDevice` 走 `App._compose`，只收 `drew=True` 的结构帧，过 `ingest.check_frame`，出生检查再画一次比字节，404/异常不写条目，同键单飞）
+- [x] `reflux/application.py`：`App(mode="dynamic"|"hybrid", cache_dir=...)`（默认目录 `.reflux-cache/` 已 gitignore，`static` 暂报 ValueError）；`_draw` 拆出 `_compose` 共用；`_on_hello` 读 `data.snapshot`、`_draw` 哈希相同则跳过结构帧；`Device` 新增 `snapshot` 字段（`tests/fakes.FakeDevice` 同步）；`boot()` 在 hybrid 下多 `snapshot.entry`
+- [x] `reflux/server.py` + `reflux/protocol.py`：`FRAME_PATH`/`CACHE_PATH` 常量；`GET /_reflux/frame/<path>` → `302` 到 `/cache/<hash>.json`（短缓存 `public, max-age=30` + `X-Reflux-Hash`）；`GET /cache/<hash>.json` 不可变长缓存；`prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`
+- [x] `www/static/reflux.js`：`bootOptions` 读到 `snapshot.entry` 时安装 `snapshotTransport`（fetch 结构帧 → push → WS open 发带 `snapshot` 的 hello 重连带退避）；fluxen 的传输钩子模式下 `hooks.open` 不触发，所以 hello 由适配器在 open 时经 `ui.send` 发出；`start(ui)` 调 `attach(ui)`
+- [x] 测试与门：`tests/test_snapshots.py` 33 例；`tools/gate_snapshot.py` 6/6 真 Chromium（缓存结构先画、种子到槽、socket 上无结构帧、点击仍走 WS、零 console error）；全量 623 例、`gen_sdk.py --check` 在同步态；`docs/DESIGN.md` 加「快照缓存（hybrid 模式）」、`docs/PLAN.md` 记本条

@@ -517,6 +517,18 @@ fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不�
 
 一个 `loom > upload(tag="doc")` 与其他字段同帧上行 `{doc: {name, size, type, value}}`。决定与后果见 `docs/adr/0011-upload-is-a-field-and-a-host-seam.md`。
 
+### 快照缓存（hybrid 模式，`docs/ideas/static-materializer.md` 第一刀，2026-12-18）
+
+部署模式在 `App(mode=...)`：默认 `dynamic`（纯 socket）；`hybrid` 增加每路由的结构帧缓存，下行首帧从 HTTP 取，随后 WS 接上。缓存单元是**结构帧**（`create(shell)` 加 `set("routes", page)`），槽值写（信号种子、命令式写）不进缓存；缓存键 = 路由模式 + 参数值（逐级嵌套）+ 声明纳入的 query。
+
+- **声明**：路由 meta，`@app.page(..., pure=True)` 或 `pure={"query": True, "mod": 100}`（`reflux/snapshots.py` 的 `pure_policy`；未知键或非法 mod 在 `make_server` 校验时启动即报错）。判据是同一公开键下结构帧字节相同（跨请求/跨用户/跨实例）；允许读库，隐私靠匿名物化与键无用户维度，用户相关值只走槽。
+- **物化**：`SnapshotCache.resolve(path, query)` 用匿名 `_SnapshotDevice` 走 `App._compose`（`app._draw` 与缓存共用同一条组合路径），只收 `drew=True` 的帧；结构帧过 `ingest.check_frame`，按 socket 字节口径（`json.dumps(..., ensure_ascii=False)`）算 sha256；出生检查再画一次比字节，不一致记 `mismatches` 与 `snapshot birth check` 日志（首帧仍存）。404（未匹配或没画东西）、异常不写条目；同键并发单飞。
+- **存储接口**：`BlobStore`（`put_if_absent`/`get`/`exists`；`LocalBlobStore` 落 `<digest>.json`、temp+rename；`MemoryBlobStore` 测试用）与 `RouteIndex`（`lookup`/`put`/`batch`/`clear`；`MemoryRouteIndex` 每路由一棵嵌套字典、LRU 封顶 4096）。默认目录 `.reflux-cache/`，可用 `App(cache_dir=...)` 指定。
+- **HTTP**：`GET /_reflux/frame/<path>`（`FRAME_PATH`）→ `302` 到 `/cache/<hash>.json`（短缓存 `public, max-age=30`，带 `X-Reflux-Hash`）；`GET /cache/<hash>.json`（`CACHE_PATH`）→ `public, max-age=31536000, immutable`，字节即被哈希的字节。非 pure/未知路径/动态模式答 404。`/_reflux/boot` 在 hybrid 下多 `snapshot.entry`；普通页面响应仍是 `no-cache`（`prepare` 只补缺省头）。
+- **版本对齐**：hybrid 客户端在 hello 的 `data` 带 `snapshot: <hash>`（`_on_hello` 收、`_draw` 消费）。`_draw` 组合后用同一字节口径算哈希，与承诺相同则跳过结构帧（种子帧在组合过程中已发出），不同才发整帧；`_on_nav` 清掉承诺。`Device.snapshot` 是新字段，`tests/fakes.FakeDevice` 同步。
+- **客户端**：`reflux.js` 的 `bootOptions` 读到 `snapshot.entry` 时创建 `snapshotTransport` 并以 `mount(options.transport)` 交给 fluxen。传输钩子接管后 fluxen 不调用 `hooks.open`（socket 归钩子所有），所以 hello 由该适配器在 WS open 时经 `ui.send("reflux:hello", {path, query?, token?, snapshot})` 发出，重连带退避。首帧 fetch `/_reflux/frame/...`（跟随重定向）后先 `push` 字节再连 WS；`emit` 在 socket 未开时排队。
+- **未落地**：`static` 模式（POST 上行、认证与落点约束）、命中采样 `mod` 与周期审计；`App(mode="static")` 目前报 `ValueError`。门：`tools/gate_snapshot.py`（6 条，真 Chromium）；离线 `tests/test_snapshots.py`。
+
 ## 宿主事件
 
 三个名字是**宿主**的，不是线上的地址：`connect`（hello 落地）、`location`（客户端导航了）、`disconnect`（设备结束）。它们注册的方式和别的名字一样，形状也一样（`handler(device, frame)`，`frame.data` 带地址）：
@@ -645,6 +657,7 @@ def on_disconnect(device, frame):
 - **以「静态资产、无构建」当 JS 壳的结构性理由**：一条都站不住。wasm 产物同样是静态资产（维护者构建一次、钉版本伺服，消费方不编译）；任意语言的生产者本来就靠 accrete 的 JSON，schema 导出加生成补齐了类型那一侧。剩下的只有「用 JS 写渲染器」本身。
 - **以「JS 门槛低、便于外部参与」为理由**：实测不成立，代码没有变得可读，这条作废。
 - **把资产体积与跨边界开销当判据**：显式不作判据——宁可更慢。
+- **为静态化引入构建期全量生成或持久依赖图**：旧方案的目录 + 分块 + 依赖冒泡需要一份跨进程的反向索引，而框架的依赖只在每次投递的内存 ContextVar 里，槽也不是图节点；按路由首请求物化、实例重启重建就不需要它，内容寻址让哈希即版本（形状与边界见 `docs/ideas/static-materializer.md`）。
 
 ## 开放问题
 
