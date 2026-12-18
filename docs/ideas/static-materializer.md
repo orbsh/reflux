@@ -1,114 +1,191 @@
-# 帧物化 —— 同一份 reflux 应用产出实时页面与 CDN 静态快照（JAMS）
+# 帧快照缓存 —— 路由级物化、内容寻址与动静分离部署
 
-想法，未实现，没有排期。来源是一份外部方案（AI 生成），原文照录在第一到第四节；第五、六节按这份目录的规矩补：把抽象处写成今天的 API 能认的例子，再对今天的代码逐条过一遍。一句话判定：帧本身就是无信封的动作列表，所以"把帧落成文件"这件事成立，也不缺格式；真正要新写的是记录"谁脏了"的反向索引，以及把设备这个写入口换成构建期出口。方案的第三条（边缘函数接回 `@app.on`）缺口最大，闭包落点与 `ctx.data` 都没有对到静态形态上。
+想法，未实现，没有排期。方案已定形：部署模式、@pure 判据、缓存键、存储接口、上行与审计；落地分两刀，第一刀不碰上行。它不是 SSG（不做构建期全量生成），也不是 Lakehouse 式的目录 + 分块 + 依赖冒泡；机制的核心是路由级的结果缓存，以及把一帧拆成结构与槽值的视图切分。
 
-## 一、 核心架构总览：同一份代码，双模输出
+## 一、原理：为什么 reflux 能静态化
 
-业务层的 @app.page、Signal 状态定义和 h.* 组件树保持 100% 不变，仅在底层输出通道（Sink）与交互路由上分流。
+下行是动作列表，不是 HTML。reflux 的帧是无信封的 accrete 动作数组。一次绘制（`app._draw`，`reflux/application.py:1292`）把页面组合成帧：每个连接首帧是 `create(shell)` 加 `set routes`（`application.py:1326-1341`），之后的页转只有 `set routes`。信号绑定的首写是另一帧，在绘制收尾时发出（`signals.py:142-173` 的 `_defer`，`signals.py:427-445` 的 `drawing`）。所以一页到达客户端的是若干帧，结构帧与值写帧天然可分开。
 
-## 二、 Lakehouse 式静态引用树（JAMS 模式）核心机制
+视图切分是整套方案的地基：结构帧是壳、页树、节点的 `source=` 槽绑定和 `sink=` 落点名，只由路由、参数和代码决定，低频、对同一键确定；槽值是信号种子、命令式 `Slot.set` 等写，由连接、身份、时间、事件决定，高频、动态。缓存只收结构帧。节点带 `source=` 时，槽未写之前渲染器退回节点自带的 `default`，所以结构帧能单独渲染（首屏有骨架），槽值随后由 live 通道或 POST 响应补上。渲染器本来就是「帧 → 树」的纯函数，静态首帧只是先到的帧，不需要 SSR/hydration，页面写法也不变。
 
-借用数据湖（Iceberg / Delta Lake）的 Catalog（元数据目录）+ Immutable Blobs（不可变数据块） 模型，彻底消灭全站重新构建和 CDN 缓存刷新问题：
+缓存单位选路由，因为路由是唯一稳定可寻址的入口，而且框架里不存在可持久的依赖图：信号追踪是每次投递的 ContextVar（`signals.py:46`），槽不是图节点，写槽有命令式路径（`slots.py:101`），订阅每次绘制重建。所以不做「谁脏了」的反向索引，不做增量冒泡。miss 就把整页重跑一遍 draw，命中直接给已有结构帧；失效是实例生命周期（重启重建），加上审计发现不变量破坏。
 
-1. 不可变帧文件（Immutable Blobs -> 存 CDN / R2）
-	• 粒度切分：以 Slot（页面插槽）或独立数据列表为最小存储单元。
-	• 内容寻址：每个 Slot 渲染出的操作帧数组（如 [set, append...]）计算 SHA256 哈希，存为 frames/{slot_name}-{hash}.json，设置 Cache-Control: immutable 永久缓存。
-	• 模板复用：公共外壳（Shell）和固定结构利用 tmpl 原语直接存成静态 JSON 模板文件，不同页面按需引用。
-2. 版本引用树（Catalog -> 存轻量 KV / D1）
-	• 极简表结构，只记录当前全站生效的"快照指针"：
-Route ("/post/1") -> { shell: "hash_A", nav: "hash_B", content: "hash_C" }。
-	• 极低查询量：每次访问只需查一次 KV 拿到指针清单，免费额度（如 Cloudflare KV 每天 10 万次读）根本用不完。
-3. 依赖冒泡与增量物化（基于现有 Signal 图）
-	• Reflux 的 Signal 在首次渲染时天然记录了 Signal -> Computed -> Slot 的读取依赖图。
-	• 当某条数据更新时，顺着反向依赖链向上冒泡，只重新计算并序列化受影响的 Slot，上传新 Hash 文件到 CDN，最后在 KV 中做一次原子指针切换（旧版本文件异步 GC 即可）。
+内容寻址是版本，不是缓存刷新。同一结构帧序列化出的字节相同就哈希相同；内容变了就是新哈希的新文件。CDN 只缓存不可变块（`Cache-Control: immutable`），更新天然产生新 URL，不需要刷新 CDN。从 Lakehouse 借来的只有不可变内容寻址块这一点。哈希即版本号：块没有版本号问题；唯一可变的是「路由 → 当前哈希」的索引，它需要短 TTL 或版本指针（第七节）。
 
-## 三、 交互逻辑的平滑降级（@app.on 的双模兼容）
+## 二、部署模式与配置
 
-页面里的 @app.on(slot) 交互事件（表单提交、按钮点击、搜索过滤）在两种模式下无缝切换：
+三种形态共用一个客户端：
 
-• 纯展示页（零后端算力）：剥离交互绑定，纯静态加载，后端服务器完全关机也能正常浏览。
-• 轻交互页（无状态边缘函数兜底）：
-	• 实时模式下，loom 提交通过 WebSocket 发送 {dest, data}。
-	• JAMS 模式下，构建器自动把 @app.on 暴露为无状态 HTTP POST 端点（挂载到 Cloudflare Workers / Vercel Edge 免费层）。前端点击时发一次 POST 请求，边缘函数跑完业务逻辑后直接返回一帧 JSON 操作数组，浏览器喂给 Fluxen Wasm 原地局部更新界面。
+| 模式 | 下行首帧 | 上行 | 适用 |
+| --- | --- | --- | --- |
+| dynamic | 纯 WebSocket | WebSocket | 今天的样子；有推送、流式、连接态、认证 |
+| hybrid | GET 缓存结构帧，随后 WebSocket | WebSocket | 需要推送/认证/连接态，又要首屏可缓存 |
+| static | GET 缓存结构帧 | POST | 无 WS、无推送、无流式、无连接态、认证关闭 |
 
-## 四、 极简落地三步走
+客户端不需要第二套实现。fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`；`../fluxen/crates/ui_leptos/src/lib.rs:555-563` 在钩子存在时不再开内置 socket）就是 `{ emit(bytes), subscribe(push) }` 这个口子；`www/static/reflux.js` 的 `start(ui)` 用 `mount()` 给的句柄发 `reflux:hello`（`reflux.js:285`）和 `reflux:nav`（`reflux.js:355-380`）。三种模式是这个钩子的三种适配：dynamic 是今天的 WS；hybrid 是先 fetch 结构帧 push、再开 WS；static 是 fetch 结构帧、emit 走 POST。`reflux.js` 不改。
 
-1. 后端抽象 FrameSink 接口：在 reflux/wire.py 出口处增加一个 StaticMaterializer 实现，把原本发往 Socket 的操作帧按 Slot 分组拦截并导出为 Hash JSON 文件 + catalog.json。
-2. 前端编写微型引导脚本（reflux-static.js）：替代 WebSocket 客户端。页面加载时 fetch 一次 KV 获取当前路由的 Slot 哈希表，随后 Promise.all 并发从 CDN 拉取对应的 JSON 帧文件，按顺序喂给 Fluxen Wasm 执行。
-3. 接入边缘函数适配器（可选）：复用现有的 @app.mount HTTP 路由能力，将 @app.on 注册表桥接到 Serverless 入口，实现零长连接的按需交互。
+配置写模式，因为静态化是应用能力约束，不是部署开关：应用在路由上声明 `@pure`、声明支持哪些模式；部署参数（`App` 的启动参数/应用入口，今天仓库由 `app.serve()` 承担）只从已声明的模式里选。dynamic ↔ hybrid 随时可互转（hybrid 只是多了缓存首帧）；hybrid → static 需要满足静态约束（无认证、无连接态、无推送、无流式、命名落点）；static 不能从动态自动降级。静态内容默认用 hybrid 优化：既拿首帧快路径，又保留 WS 的推送与交互。
 
-## 五、 走一遍具体形状
+hybrid 的衔接靠版本对齐：缓存的文档首帧先渲染，客户端随后发 `reflux:hello`；服务端收到 hello 会重画（`application.py:847` 起的 `_on_hello` 最终走 `_draw`），重发的 `create(shell)` + `set(routes)` 会把缓存帧整棵替换，用户已经输入的东西会丢。做法是 hello 载荷带当前结构帧哈希（版本）；服务端重画后比哈希，相同只发动态帧（信号种子等），不同才发结构帧。这是「版本化动静分离接口」的具体落点。
 
-一页既有信号又有一条闭包落点，写成今天 reflux 的样子（实测跑过，`app._draw(FakeDevice(path="/post/1", app=app))`）：
+## 三、@pure 的判据与条件
+
+唯一判据：对同一个公开缓存键，结构帧的字节相同（跨请求、跨用户、跨实例）。读取来源不限：数据库、外部服务、app 自己的缓存都可以读。`/goods/{gid}` 按 id 查库没问题——只要对 gid=1 渲染结果不随请求变化。数据后来变了不在承诺内：那是不变量被破坏，审计会报出来；要更新靠重启或显式失效，本期不做依赖追踪与 purge。
+
+公开缓存键 = 路由模式 + 路径参数（按模式顺序，嵌套字典逐级查）+ 声明纳入的 query。query 默认不进键（UTM、缓存破坏参数会把条目炸掉）；页面读 query 时要声明纳入（`pure={"query": True}`），规范化后的 query（重复键保序，`device.query` 是 list，`application.py:273`）成为键的一部分。`{name:path}` 尾参是单值（含斜杠），不按 `/` 拆；参数值取逐段解码后的文本（`routes.py:69-76`）。404 与异常不写条目。
+
+隐私是结构保证，不是禁读清单。物化永远用匿名设备（`ctx.user` 为空、`ctx.data` 新建、`session` 为空），共享缓存键没有用户维度；所以共享缓存里不可能有用户数据，页面写了 `if ctx.user:` 也只是物化出匿名分支。用户相关值（用户名、权限、会话、购物车）只能作为槽值写，由 live 通道（hybrid 的 WS 或 static 的 POST 响应）提供，不进结构帧；static 模式禁用认证页。shell/layout 同判据：带登录态内容的壳把那部分做成槽，结构帧里的壳保持匿名。
+
+作者保证（@pure 条件表）：
+
+1. 同一公开缓存键下结构帧字节不变：不依赖时钟、随机、请求头、连接状态、跨实例状态。
+2. 读库/外部服务可以，前提是对同一键结果在缓存生命周期内不变；变了算不变量破坏，审计告警。
+3. 身份相关数据不进结构帧，只走槽。
+4. 信号只经槽绑定，不把 `signal.value` 直接拼进结构（否则种子/动态值被烘焙进结构帧）。
+5. 渲染可重复执行（物化、出生检查、审计都会真跑 handler），且不遗留对共享状态的订阅。
+
+框架机械保证：
+
+1. 物化上下文是匿名假设备；只有结构帧进缓存，种子帧/动态写不进。
+2. 缓存键只由路由公开信息与声明纳入的 query 构成，不含用户维度。
+3. 404、异常不写缓存条目。
+4. 审计与物化走同一条管线、同一个键。
+
+声明写在路由上：`@app.page(..., pure=True)`（`@app.page` 的 `**meta` 原样进 `Route.meta`，`application.py:1052-1082`、`routes.py:182`）；带参数写 `pure={"query": True, "mod": 100}`，`True` 等价于空策略；`mod` 是命中采样，见第八节。也可以另做 `@pure(...)` 装饰器标记 handler、注册时读，语义相同；拼写实现时定。
+
+## 四、典型案例：会员价（结构静态 + 价格走槽）
+
+商城页对所有会员的商品名、描述、布局完全一样，价格按会员等级不同且会变。这正是视图切分的典型用法：不变的部分直接填进 accrete 节点的默认值（结构帧里 `h.text(item["name"], …)` 就是 `{"source": {"default": "机械键盘", …}}`），价格通过绑定到槽的 Signal 写（动态帧）。它属于 hybrid 形态：结构帧跨会员共享，价格要知道是谁，必须有 live 连接（static 禁认证，没有身份）。
 
 ```python
-from reflux import signals
-from reflux.application import create_app
+from reflux import App, signals
 from reflux.sdk import h
 
-app = create_app()
+app = App()
+app.sessions["ada"] = {"tier": "gold"}
+app.sessions["bob"] = {"tier": "silver"}
+
+GOODS = {"1": {"name": "机械键盘", "desc": "87 键 · 热插拔"}}
+PRICE = {"1": {None: "99.00", "gold": "79.00", "silver": "89.00"}}
 
 
-@app.page("/post/{slug}", title="文章")
-def post(ctx, match):
-    count = signals.Signal(0).bind(ctx.slot / "post" / "count").view(lambda v: h.text(f"点赞 {v}"))
+def price_of(ctx, gid):
+    tier = (ctx.session or {}).get("tier") if ctx.user else None
+    return PRICE[gid][tier]
 
-    def like(value: object) -> None:
-        count.value += 1
 
+@app.page("/goods/{gid}", title="商品", pure=True)
+def goods(ctx, match):
+    item = GOODS[match.params["gid"]]
+    price = signals.Signal(price_of(ctx, match.params["gid"])).bind(
+        ctx.slot / "goods" / "price"
+    ).view(lambda v: h.text(f"¥{v}"))
     return h.frame(
-        h.text(f"文章 {match.params['slug']}", variant="heading-1"),
-        h.frame(source=count.slot, id="post-count"),
-        h.loom(h.button("赞"), sink=like, submit=["button"], id="post-like"),
+        h.text(item["name"], variant="heading-1"),
+        h.text(item["desc"], variant="muted"),
+        h.frame(source=price.slot, id="goods-price"),
+        h.loom(h.button("加入购物车"), sink=ctx.slot / "goods" / "cart", submit=["button"], id="goods-cart"),
     )
+
+
+@app.on("goods.cart")
+def cart(ctx, frame):
+    pass
 ```
 
-这一次绘制发出的是两帧，按顺序：
+实测（`FakeDevice(path="/goods/1")`，匿名 / ada 金 / bob 银）：
 
 ```
-[{"action": "set", "slot": "post.count", "data": {"source": {"default": "点赞 0", "scope": "remote"}, "type": "text"}}]
-[{"action": "create", "slot": "", "data": {...shell...}}, {"action": "set", "slot": "routes", "data": {...page...}}]
+匿名 种子帧（121 字节，sha256=c1a463ebe49f196d…，不进缓存）
+[{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥99.00", "scope": "remote"}, "type": "text"}}]
+ada 种子帧（121 字节，sha256=de5b3dcf2eab1716…，不进缓存）
+[{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥79.00", "scope": "remote"}, "type": "text"}}]
+bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
+[{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥89.00", "scope": "remote"}, "type": "text"}}]
+结构帧（三人相同，1195 字节，sha256=418990894a4d53b6…，进缓存）
+[{"action": "create", "slot": "", "data": {"attrs": {"grid": {"grid-template-rows": "1fr", "height": "100vh"}}, "children": [{"id": "routes", "source": {"scope": "remote", "slot": "routes"}, "type": "frame"}], "id": "shell", "type": "frame"}}, {"action": "set", "slot": "routes", "data": {"children": [{"children": [{"source": {"default": "/goods/1", "scope": "remote"}, "type": "text"}], "id": "reflux:path", "type": "frame"}, {"children": [{"source": {"default": "商品", "scope": "remote"}, "type": "text"}], "id": "reflux:title", "type": "frame"}, {"children": [{"attrs": {"class": ["rx-heading-1"]}, "source": {"default": "机械键盘", "scope": "remote"}, "type": "text"}, {"attrs": {"class": ["rx-muted"]}, "source": {"default": "87 键 · 热插拔", "scope": "remote"}, "type": "text"}, {"id": "goods-price", "source": {"scope": "remote", "slot": "goods.price"}, "type": "frame"}, {"attrs": {"submit": ["button"]}, "children": [{"attrs": {"oneshot": false}, "source": {"default": "加入购物车", "scope": "remote"}, "type": "button"}], "id": "goods-cart", "sink": {"dest": "goods.cart", "scope": "remote"}, "type": "loom"}], "type": "frame"}], "id": "page-root", "type": "frame"}}]
 ```
 
-第一帧是信号 `bind` 时的种子写，第二帧是壳加页。静态文件不需要新格式，就是这两帧原样（`Cache-Control: immutable` 的内容正是 `wire.draw` 打出来的字节）；要合成一个文件也行，动作列表按顺序接起来，渲染器按一帧一个事务应用，顺序在了语义就在。没有种子帧的页面（大多数）只有第二帧，它与 socket 客户端收到 `hello` 后的首帧逐字节相同。壳的 `create` 在全站每页都一样，所以"壳文件 + 页面文件"这个拆分自然成立，壳只算一次哈希，每路由一个页面哈希，catalog 就是路由到这两个指针。
+一次访问（hybrid）的走法：物化用匿名设备，只把结构帧落成 `/cache/418990…json`，三条种子帧都不进缓存（它们随身份不同，正好是槽值）。会员 ada 打开页面，先渲染缓存结构帧：商品名、描述、按钮立刻在，`goods-price` 节点已绑定 `goods.price` 槽，槽未写时是空的；随后 WS 发 hello 带结构哈希，服务端按真实身份重画，结构哈希相同，只回那条 `set goods.price ¥79.00` 种子帧，价格填上，结构不重建。bob 拿到 `¥89.00`，用的是同一份结构帧。调价时改这条连接的 Signal（或按设备写同一个槽；视图已注册在 `app.views["goods.price"]`，`Slot.set` 会套用 `h.text(f"¥{v}")`），产生的 `set` 帧经 WS 推给它，每个会员按自己的价格推，不动共享缓存。注意 Signal 在绘制时按槽名登记在 `ctx.data` 的 cells 里、重画会拿回旧的那个（`signals.py:148-156`），所以调价要改 Signal 值或写槽，不能靠重画换价。首屏价格要等 WS 连上后到，这是 hybrid 的预期：静态部分先显示，动态部分后到。会员价要求身份，static 模式做不了，这也是「静态内容用混合优化」的理由。
 
-前端这一半也有现成的口子：fluxen 的 `window.fluxenTransport`（`../fluxen/crates/ui_leptos/src/hook.rs`，ADR-0040）是一个 `{ emit(bytes), subscribe(push) }` 的钩子，`mount()` 读到它就不再开 socket（`crates/ui_leptos/src/lib.rs:406` 的三条路），编解码仍留在 Rust —— 钩子只搬字节，所以静态引导脚本是这样一个对象，不是第二个客户端：
+## 五、路由处理与物化
 
-```js
-window.fluxenTransport = {
-  emit(bytes) { /* 上行：POST 到边缘端点，回帧再经 push 字节喂回渲染器 */ },
-  subscribe(push) { /* 载入：读 catalog、拉帧文件、按序 push(utf8 编码的帧字节) */ },
-};
+路由匹配现成：`Routes.match`（`routes.py:301`）选最具体的一条，交回 `Match(route, path, params)`（`routes.py:193`），`Match.resolve`（`routes.py:209`）拼页面。缓存层包在 `_draw` 外层，不改路由匹配。
+
+缓存表是每路由模式一棵嵌套字典，按参数名逐级展开（`/a/{x}/b/{y}` → `表[模式][x][y] = hash`），前缀共享查表；表项是「参数值… + 声明的 query → hash」。热表在内存，持久化走第七节的接口。表的大小由参数基数决定，必须封顶（max entries/LRU）；这是安全项，不是优化。
+
+一条请求的走法（以 `/goods/1` 为例）：
+
+- static：浏览器 GET /goods/1 拿文档（`index.html`），客户端起来后取该地址的结构帧；命中索引直接给 `/cache/<hash>.json`，miss 就物化再给。点击「下单」发 `POST {dest, id, data}` 到上行端点，响应是动作列表帧。
+- hybrid：结构帧那条路相同；随后客户端开 WS 发 hello（带结构帧哈希），同版本只补动态帧，不同版本整页重画；交互走 WS。
+- dynamic：打开 WS 发 hello，服务端 `_draw` 下发首帧，没有缓存层。
+
+一次 miss 的物化管线：
+
+1. 取匿名 `FakeDevice(id=…, path=…, app=app)`（`tests/fakes.py:36`），按地址拆出 path/query。
+2. `await app._draw(device)`（`application.py:1292`）——它是 async，要跑在 aiohttp 的 loop 上；设备没有 writer 时 `request_draw` 直接返回协程（`application.py:1276-1290`）。帧落在 `device.frames`。
+3. 帧切分：含 `set routes` 的那一帧是结构帧（首绘是 `create(shell)` + 壳的槽写 + `set routes` 同帧，`application.py:1328-1341`；后续页转只有 `set routes`）；它之前的帧是种子写（信号 `bind` 的 `_defer`，`signals.py:142-173`、`:427-445`；页面里的 `ctx.slot.set`/`ctx.emit`），不进缓存。壳在绘制里缓冲的槽写落在壳的 `create` 同帧（`application.py:1332-1340`），所以壳也按同一判据：这些写必须对键不变或匿名。
+4. 结构帧过出站闸门（`ingest.check_frame`，`Device.send`，`application.py:343-366`），序列化成与 socket 相同的字节（`json.dumps(frame, ensure_ascii=False)`，`application.py:1772`），算 sha256。
+5. `BlobStore.put_if_absent(hash, bytes)`（幂等；本地 temp+rename；写成源桶即预热 CDN）。同一键并发 miss 共用单飞。
+6. `RouteIndex.put(key, hash)`，可攒批写回。
+7. handler 抛异常、未匹配（404）、`_draw` 走 `not_found`（`application.py:1315-1316`）都不写条目；不设负缓存。
+
+示例与实测帧见第四节（会员价页：种子帧 121 字节不进缓存，结构帧 1195 字节进缓存，三身份结构帧字节相同）。示例用命名落点（`@app.on("goods.cart")`），因为闭包落点在绘制时按设备起名（`_name_landings`，`application.py:1344-1415`，名字是 `<path>.<函数名>`，含具体参数），无法跨实例从缓存重建；静态模式要求命名落点，闭包落点属于动态/混合（hybrid 的 live 重画会按那条设备重新命名并登记）。
+
+## 六、上行：保留 WS，POST 只给静态模式
+
+`@app.on` 只是客户端→服务端的落点之一，不是推送。今天的上行：框架的 `reflux:hello` / `reflux:nav`（`application.py:801-802`）、auth 的 login/signup/logout、应用 `@app.on` 命名落点（`application.py:1114-1136`）、绘制时命名的闭包 sink（`device.landings`，`application.py:1344-1415`）、组件事件（input/textarea Enter、select、form submit、drag、forcegraph node-click、canvas host.send）、upload 的独立 multipart POST（`server.py:297-347`）。推送不在 `@on` 里，它是请求回合之外的写：`ctx.devices()` 广播（`application.py:578`）、`device.emit/go`、timer/线程里写、流式聊天；`connect/location/disconnect` 是服务端引发的事件（`protocol.py:59`），入站校验拒绝客户端伪造。
+
+所以能不能静态化的判据不是 `@on` 名单，而是：有没有回合之外的推送或流式、有没有连接态、有没有认证、有没有闭包落点。不满足就走动态或混合。
+
+混合与动态保留 WS 上行：WS 已经在，POST 多余。静态模式才加 POST：请求体原样是上行 `Outflow` `{dest, id?, data}`（`ingest.DEST_KEYS`，`ingest.py:39`，多一键整帧拒收）；响应是动作列表帧（多帧按顺序拼）。服务端每请求造一次性匿名设备，按请求的 headers/path/query 构造事实，走注册表 dispatch，收集设备发出的帧作为响应；`X-Reflux-Token` 可认身份（`server.py:288-294`），但登录/登出是 WS 动词，静态模式仍禁认证页。静态模式的硬限制：handler 必须在一个响应内结束（无流式、无延迟推送）；不能依赖 `device.data` 持久（每次新设备）；不能广播；闭包落点不可用。这些写在配置里，不满足就不开 static。今天静态挂载只接 GET/HEAD（`server.py:231-233`），上行 POST 必须挂成 app 的 HTTP 路由（`@app.mount`）；`_route` 的 `Request` 已经带 method/body/headers/peer/user（`server.py:265-285`）。
+
+## 七、存储接口与 CDN
+
+两条正交的接口，不是一个通用 KV：
+
+```
+BlobStore（不可变、内容寻址）：put_if_absent(hash, bytes)、get(hash)、exists(hash)、warm?(hashes)
+RouteIndex（可变映射）：lookup(key)、put(key, hash)、batch(entries)
 ```
 
-`reflux.js` 的 `start(ui)` 仍然拿 `mount()` 返回的那只上行为句柄发 `reflux:hello`（`www/static/reflux.js:272`），它进 `emit`，由钩子决定谁来答。
+实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。
 
-## 六、 对照今天的代码
+生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头：`/cache/<hash>.json` 是 `immutable` 长缓存；路径→哈希的查询响应短 TTL。今天 `server.py:202-206` 对所有响应统一写 `Cache-Control: no-cache`，要按前缀分级。
 
-### 对得上的
+下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
 
-- API 名都对：`@app.page` 是返回结构的页面钩子（`reflux/application.py:1042`），`h.*` 是词表构造器（`reflux/sdk`），`@app.on(slot)` 是声明式上行落点（`reflux/application.py:1104`），`signals.Signal/Computed/Effect` 在 `reflux/signals.py`。
-- 帧是动作列表、没有信封（DESIGN「协议」）：静态文件就是帧本身，不存在"再定义一份静态 wire"的活。实测首帧 `[create(shell), set("routes", page)]` 就是渲染器认的形状。
-- 首次绘制确实会做依赖收集：读取信号的 effect/computed 记下来源（`signals.py:46` 的 `_tracking`），绑定槽把槽名写在信号/计算对象上（`Signal.bind` 在 `signals.py:142`，`Computed.bind` 在 `:270`，`keyed` 的 effect 在 `:196`）。
+## 八、审计：发现不变量破坏
 
-### 对不上的
+@pure 是作者声明，Python 侧不能静态证明。三层检查，比较单位都是结构帧字节的哈希（同一物化管线、同一个键）：
 
-- **依赖图不是"天然 Signal -> Computed -> Slot"。** 图上的节点只有 Signal、Computed、Effect，边是"读时记下"的订阅（`_observers` / `_sources`），槽不是图节点：它挂在信号对象上（`_slot`），由 effect 的闭包写出去。因此只有经过 `bind(slot)` 的信号才认得出"它脏了哪条槽"，而页面里大量写是命令式的 `ctx.slot(...).set(...)`（`slots.py:101`），那种写不留任何依赖记录。走查页的写法就是这样：`slots / "echo"` 被两个来源写，靠名字不靠图。
-- **依赖图只在内存里，且是每次投递的。** 追踪栈是 ContextVar（`signals.py:46`），页面里建的信号属于那条连接、连接死就死；构建进程里没有一张跨构建存活的图。跨进程的"增量物化"得自己持久化反向索引（路由 → 槽 → 来源键），这份索引今天不存在；`docs/ideas/durable-signals.md` 正是它的另一半，也还没实现。
-- **落点不在 `reflux/wire.py`。** `wire` 只造 dict（`wire.py:140` 的 `create`、`:145` 的 `set`），帧的唯一下行闸门是 `Device.send`（`reflux/application.py:342`，里面先过 `ingest.check_frame`，`:354`）。而且写槽需要投递：没有 ctx 的 `Slot` 写时就抛（`slots.py:165`），`.store()` 也要投递（`signals.py:214`）。构建期物化得先有一个替身设备 —— 现成的是 `tests/fakes.py` 的 `FakeDevice` 加 `app._draw(device)`，上面那段代码就是这么跑出两帧的 —— 或者新开一个 Device/outbox 层的出口，不是 wire 层。
-- **上行是 `{dest, id?, data}`，不是 `{dest, data}`。** `ingest.DEST_KEYS` 三个键（`ingest.py:39`），多一个键整帧拒收（`ingest.py:246`）。`id` 是认领该落点的节点自己的 id（行的身份就是这么上行的），边缘端点若做 `@app.on` 的 HTTP 形态，请求体必须原样带 `id`。
-- **`@app.on` 只是两种落点之一，闭包落点看不见。** 写在按钮旁边的 `sink=fn` 在绘制时才起名（`<路径>.<函数名>`），登记在该设备自己的表上，换页即换表，`reflux dests` 也列不到它（DESIGN「两种落点，一条界线」；`tests/test_landings.py`）。第三步"把 `@app.on` 注册表桥接到 Serverless 入口"只覆盖命名落点；闭包要接就得先改写成命名落点，或者把那次绘制的落点表也物化出去。这是整份方案里最大的一处缺口。
-- **`tmpl` 不是服务端模板文件。** `wire.tmpl(name, data, params=…)`（`wire.py:234`，校验在 `ingest.py:151`）是注册给客户端渲染器的带 `$name` 洞的树，渲染器要先收到这条动作才能用，不是"存成静态 JSON 模板文件、其他页面按需引用" —— 跨文件的引用关系在线上不存在；能做的只是把重复结构收进一个 `tmpl` 帧，各页面再发那条注册。真要跨页共享的是壳：壳本来就只有一个 `create`，按文件分即可。
-- **静态模式下 `ctx.data` 与认证没有落点。** 状态挂 `ctx.data`、随连接生灭（计数器页就是这样写的，`examples/zh/demo_counter.py`）；静态文件的种子写的是构建那一刻的值。声明了 `auth=` 的应用，登录面由框架的 `reflux:login` 等落点回答（`reflux/protocol.py` 的 `AUTH_VERBS`），没有服务器就没有门。所以"后端完全关机也能浏览"只对不挂连接态、不开认证的页面成立。
-- **边缘函数与处理器形状没对齐。** 处理器是异步函数、拿 `Context`，可以触达 `ctx.device`（`draw`/`go`）、`ctx.devices()`（广播）；Serverless 端点没有设备表，也没有可枚举的房间。凡是用到广播、重画或连接态的处理函数都不能原样搬，方案没给这一类的替代写法。
-- **按 Slot 切文件需要槽先有安放处。** 页转（`set` 到 `routes`）替换整棵页子树，槽在设备上比页活得久；一个只在某页 `create` 里被读的槽，它的帧必须排在那页之后才有效。所以文件粒度的依赖是有向的"页 → 它读的槽"，不能把槽当独立单元并行拉。`reflux/islands.py` 的 `__islands__.<page>.<key>` 前缀是现有最接近"区域"的命名，但它是槽前缀，不是渲染器认识的区域。
+1. 出生检查：新条目物化后立即重绘一次比哈希。成本是新条目多一次渲染，只在新物化时发生；抓时钟、随机、即时抖动。
+2. 周期审计（后台、与流量无关）：每条条目记 `last_audited/next_audit`；后台任务按「最久未审计」取条目，下次时间 = now + T·rand()（抖动，避免多实例同拍）。参数路由条目多，预算按路由模式分配：每模式每窗口挑几个 key，优先最老条目。执行带超时与并发上限，与正常 miss 共用单飞。
+3. 命中采样（可选，`mod` 的语义）：每 N 次命中至多把该 key 排进审计队列一次（per-key 最短间隔去抖），仍后台执行，不拖请求延迟。它让热路由更早暴露，但不作唯一种子：冷路由永远到不了第 N 次、多实例计数各自独立、重启清零。
 
-### 不确定
+不一致的动作：只告警，不自动改缓存。不用新结果覆盖 blob——时间型不变量破坏会让 CDN 哈希反复抖动；保留旧块继续服务，把条目/路由标成 suspect；同一路由限频告警；连续多次不一致可按配置停用该路由缓存。日志一行结构化：路由模式、具体 key、old_hash、new_hash、可选首个不同节点路径；路由模式必须有，否则参数路由认不出是哪一页。后台日志分析应用读这些行通知开发者。
 
-- 钩子把静态帧字节 `push` 进去时，`reflux:hello` 的上行与首帧到达的先后是否仍成立：socket 模式下首帧由服务器应答 `hello` 才发。钩子里是钩子自己先推帧还是等 `emit("hello")` 再推，没有实测过；渲染器会不会在 `hello` 之前直接接受帧也未验证。
-- 壳只画一次这个事实（`device.shell_drawn`）在静态页面上由谁记：每次导航都是新的 `push`，钩子得自己分首帧（`create` + `set`）与后续页转（只有 `set`）。
-- 信号的状态若来自模块级全局（多连接共享），构建期跑一遍那次绘制的初值取决于构建进程里模块加载后的状态；与实时模式下进程常驻的状态不同，增量物化前得说清"物化用的是哪一份状态"。
+实现坑：审计真跑 handler。今天信号订阅没有 detach（`signals.py` 的 `_observers` 在设备离开时不清，`_forget` 只删表，`application.py:1686-1688`），页面把 per-draw 的 computed/effect 挂到模块级信号上，每次物化/审计都会多留观察者。物化/审计要有独立 scope 画完 detach 订阅，或 @pure 条件里写死信号只 per-draw、只经槽。
 
-### 最小可行切的判断
+## 九、对照今天的代码
 
-如果只做第一刀：每路由在构建期用替身设备跑一次 `_draw`（或 `app.context` + 对应路由），把首帧（或首帧加种子帧）落成内容寻址文件，路由表直接写文件指针；不引入信号图、不做增量、不接边缘端点。这一刀今天所有零件都在（`FakeDevice`、`app._draw`、`wire` 的字节、`window.fluxenTransport`），而且它已经给出整份方案要换的东西：一个不需要 socket 的"载入器"。增量与边缘那两步都卡在上面三个缺口上（持久反向索引、闭包落点、无设备的环境），不应跟着第一刀一起报价。
+- 帧格式现成：结构帧与种子帧就是 `wire.draw` 的动作列表；示例实测两帧（第四节）；渲染器认动作列表，`ingest.check_frame` 可复用。
+- 会员价案例已验证：同一页面匿名 / ada / bob 三次绘制，结构帧逐字节相同（1195 字节，`sha256=418990894a4d53b6…`），种子帧只有价格不同（`¥99.00` / `¥79.00` / `¥89.00`）；视图登记在 `app.views["goods.price"]`，`Slot.set` 可复用该视图。
+- 路由现成：`Routes.match`、`Match.params`、逐段解码（`routes.py:69-76`、`:148-165`、`:301`）；`@app.page(..., pure=True)` 的 meta 已经在（`routes.py:182`、`application.py:1052-1082`）。要新写：缓存键/嵌套表/LRU，以及由 `pure` 驱动的分支。
+- 物化零件现成：`FakeDevice`（`tests/fakes.py:36`）+ `app._draw`（`application.py:1292`）+ `device.frames`；注意 `_draw` 是 async，`request_draw` 在无 writer 时返回协程（`application.py:1276-1290`）。
+- 出站闸门现成：`Device.send` 的 `ingest.check_frame`（`application.py:343-366`）；新写的是物化/审计的出口（不走 socket 设备）。
+- 服务端要新写：帧入口（文档 GET 与帧 GET 分开，`server.py:250-255`）、`/cache` 前缀缓存头（今天全局 `no-cache`，`server.py:202-206`）、静态模式 POST 路由（今天静态路径只收 GET/HEAD，`server.py:231-233`；`_route` 的 `Request` 已有 method/body/headers/peer/user，`server.py:265-285`）。
+- 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）；`reflux.js` 不改（hello/nav 走 `ui.send`，`reflux.js:285`、`:355-380`）。
+- 认证：`@app.on(name, auth=True)` 的门在注册表里（`application.py:1114-1136`）；静态模式禁认证页。
+- 闭包落点对不上静态：名字含具体路径、表在设备上（`application.py:1344-1415`，实测 sink dest 为 `/goods/1.<lambda>`）；静态只允许命名落点，混合由 live 重画登记。
+- 壳：`default_shell` 是纯的（一个 `frame` 带 `routes` 源，`application.py:772`）；自定义壳含用户数据必须走槽，同 @pure 条件。
+- 信号种子帧在结构帧之前（`signals.py:142-173`、`:427-445`）；缓存只取含 `set routes` 的结构帧。
+- 不确定：hello 版本对齐后动态帧的顺序（缓存 push 与 hello 重画的先后要实测）；审计对模块级信号的清理是否必须做独立 dispose；帧入口的 URL 形态与具体 CDN 的 `Vary` 行为。
+
+## 十、落地分刀
+
+第一刀（不碰上行，先让混合跑）：`pure` 路由声明 + 物化管线（匿名 FakeDevice、`_draw`、结构帧提取、ingest 校验）+ 本地 `BlobStore`/内存 `RouteIndex` + 帧 GET 入口与 `/cache` 缓存头 + 客户端 transport 的 hybrid 适配（含 hello 版本对齐）+ 出生检查。这一刀拿到 CDN 优化与首屏收益，WS 上行不变。
+
+第二刀（静态）：POST 上行端点（一次性设备、帧响应）、模式配置与约束校验（禁认证、只允许命名落点、无推送检查）、命中采样。静态只在应用声明后可用。
+
+推迟/不做：SSTable 与多层索引合并（表条目到内存/性能够不上再说）；边缘函数执行 `@app.on`；持久依赖图与增量冒泡；每用户私有缓存；显式 purge/失效 API；SSR/hydration。
