@@ -1,0 +1,433 @@
+# Reflux app guide for AI authors
+
+This file is for whoever (human or model) WRITES a Reflux application — the producer side that builds pages and answers events. Reflux is the web framework around Fluxen's renderer. **The node vocabulary, what each component does, the loom and tiles mechanisms, the style vocabulary and the action semantics belong to Fluxen and are NOT repeated here: read Fluxen's own guide first — `../fluxen/llms.txt` (English), `../fluxen/llms.zh-CN.md` (Chinese).** This file is the framework layer on top: pages and routes, slots, handlers and `Context`, signals, islands, auth, the HTTP side, the wire builders, and the tools.
+
+Runnable reference: `examples/en/` and its Chinese twin `examples/zh/`. Design rationale and decisions live in `docs/DESIGN.md`, `docs/PLAN.md`, `docs/HANDOFF.md` and `docs/adr/` (Chinese). `README.md` is the English front door.
+
+## 1. What an application is
+
+| part | where | does |
+|:--|:--|:--|
+| your code | a Python module (a Rust SDK also exists) | declares pages, handlers, slots; builds nodes with `h.*` |
+| host | `reflux/` (`App`, `Context`, `Device`, `wire`, `ingest`, `routes`) | serves the page, owns devices, routes and the uplink registry |
+| page | `www/` (`index.html`, `reflux.js` runtime, installed renderer) | static shell + client runtime + Fluxen's wasm |
+
+The wire is Fluxen's: a downlink frame is an ordered accrete action list, a bare JSON array with no envelope; an uplink frame is `{dest, id?, data}` (those three keys only). `reflux/wire.py` builds the downlink frames; Fluxen's guide §1 defines the actions.
+
+Two rules shape every handler:
+
+- **Nothing returns on the socket.** A page handler returns its structure (or draws it with `ctx.page`); an uplink handler says nothing by returning and speaks through `ctx.emit`, a `Slot` verb, or `ctx.page` / `ctx.go` / `ctx.draw`. Only an HTTP route returns.
+- **Handlers may be plain or `async`.** A plain function runs off the loop in a worker thread (`asyncio.to_thread`); an `async def` is awaited on the loop. One delivery has a budget (`App(handler_timeout=30.0)`): a handler that never returns is cancelled, counted refused, and the device survives.
+
+## 2. Smallest app
+
+```python
+from reflux import signals
+from reflux.site import app            # the process's site app, built on import of this module
+from reflux.sdk import h
+
+@app.page("/", title="Hello")
+def home(ctx, match):
+    echo = signals.Signal("").bind(ctx.slot / "echo").view(lambda v: h.text(v))
+
+    def on_name(value):                # a closure landing: receives the event's `data`
+        echo.value = value.get("name", "") if isinstance(value, dict) else ""
+
+    return h.frame(
+        h.text("Hello", variant="heading-1"),
+        h.loom(h.input(tag="name", id="name"), sink=on_name, submit=["enter"], id="form"),
+        h.text(source=ctx.slot / "echo", id="echo"),
+    )
+
+if __name__ == "__main__":
+    app.serve_forever(8000)
+```
+
+`import reflux` builds no app; `from reflux.site import app` builds the one app of this process. A second app (tests, two demos in one process) is `create_app()` — it shares no route table, registry or tokens.
+
+Run the reference app: `python3 -m examples.en.demo_app --port 8000` (in a checkout run `python3 tools/vendor.py fetch` once to install the renderer bundle under `www/static/vendor/fluxen/`).
+
+## 3. The vocabulary — `h.*` builders
+
+`from reflux.sdk import h`. One builder per accrete type, named after the wire's own `type`; keywords are that type's fields. **Component semantics are Fluxen's guide §4** — this table only says how reflux's builder spells them.
+
+| builder | positional | keywords (common) | read in Fluxen guide |
+|:--|:--|:--|:--|
+| `frame` | `*children` | `id`, `source`, `sink`, `variant`, `classes`, `grid`, `horizontal`, `accept`, `draggable`, `selector` | §4 Containers |
+| `panel` | `*children` | `id`, `shown`, `place`, `direction`, `dismiss`, `width`, `left/right/top/bottom`, `classes`, `selector` | §4 `panel` |
+| `tiles` | `*children` | `id`, `source`, `items`, `variant`, `classes`, `dir`, `wrap`, `window`, `step`, `fields`, `header`, `selector` | §4 `tiles` |
+| `tree` | `*children` | `id`, `source`, `sink`, `items`, `classes`, `check`, `collapsed`, `deletable`, `draggable`, `guides`, `indent`, `selector` | §4 `tree` |
+| `entry` | `*children` | `id`, `horizontal`, `classes`, `selector` | §4 `entry` |
+| `loom` | `*children` | `id`, `sink`, `submit`, `reset`, `sends`, `flatten`, `source`, `tag`, `classes`, `selector` | §4 Forms / "How a loom works" |
+| `input` | — | `tag`, `id`, `kind`, `multiline`, `source`, `placeholder`, `emit`, `horizontal`, `classes`, `selector` | §4 Forms |
+| `upload` | — | `tag`, `id`, `classes`, `horizontal`, `selector`, `source`, `accept`, `multiple`, `placeholder`, `children` | §4 `upload` |
+| `picker` | — | `tag`, `id`, `kind`, `options`, `source`, `emit`, `dir`, `expand`, `multiple`, `pill`, `classes`, `selector` | §4 `picker` |
+| `button` | `value` | `id`, `children` (composed label nodes), `source`, `classes`, `selector`, `oneshot` | §4 `button` |
+| `link` | `value` | `id`, `href`, `children`, `source`, `classes`, `selector` | §4 `link` |
+| `image` | `value` | `id`, `desc`, `width`, `height`, `thumb`, `classes`, `selector`, `source` | §4 `image` |
+| `text` | `value` | `id`, `source`, `variant`, `format` (`md`), `classes`, `selector` | §4 `text` |
+| `svg` | `*children` | `id`, `width`, `height`, `classes`, `selector` | §4 `svg`/`path` |
+| `path` | `value` | `id`, `source`, `horizontal`, `classes`, `selector` | §4 `svg`/`path` |
+| `addon` | `value` | `url` (required), `tag`, `attrs`, `options`, `data`, `updates`, `sink` | §4 `addon` |
+| `payload` | — | `value` | §4 `payload` |
+| `stamp` | — | `name`, `data` (a JSON object of template values) | §4 `stamp` |
+
+Reflux's differences from the raw wire vocabulary:
+
+- `upload` and `stamp` are exposed now. `h.upload(tag=..., ...)` is a field (no `sink`; its bytes travel through the host upload hook — see "Upload in reflux" below). `h.stamp(name="t1", data={...})` instantiates a template registered with `wire.tmpl(name, tree, params=[...])`; a `stamp` and a `payload` have no `id` field on the wire, so their builders offer no `id` keyword.
+- The SDK also exposes `parse(obj)` and `dump(node)` (also at `reflux.parse` / `reflux.dump`): validate a hand-built dict against the wire types, or turn a built model back into the wire dict (None fields dropped, enums as string values, `class` alias restored). `h.node(("frame", props, children))` builds a page that *is* data; props still go through the builder's keywords, so refusals survive.
+- Wire `attrs.class` is the builder keyword `classes=` (a string or list); `variant=` lowers a preset from `profile/profile.json` to `attrs.class`; inline `style` is host-owned and **not offered**.
+- `h.button(..., children=[...])` and `h.link(..., children=[...])` are composed label nodes; the positional `value` / `source=` is the label fallback. `h.text`, `h.button`, `h.image`, `h.link`, `h.path`, `h.addon` take their value positionally (it becomes `source.default`).
+
+### Value channels — `source=` and `sink=`
+
+```python
+from reflux.sdk.types import Source, Sink
+
+h.text(source=ctx.slot / "status")            # read a slot: the node re-renders when the slot is written
+h.text("literal")                              # a constant: source.default
+h.image(source=Source(slot="pic", default="/logo.svg"))
+h.frame(source=ctx.slot / "rows", id="list")   # container mounts the slot's node or array of rows
+h.loom(h.input(tag="name"), sink=on_name, submit=["enter"])          # closure landing
+h.loom(h.button("Save"), sink=ctx.slot / "save", submit=["button"])  # named landing
+h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # gated closure
+```
+
+- `source=` takes a `Slot` handle, a bound `Signal`/`Computed`, a `Source(...)`, or a bare constant where the type allows one. Container types (`frame`, `panel`, `loom`, `tiles`, `tree`, `input`) refuse a bare constant: pass a `Slot`, or a `Source(slot=...)` / `Source(default=...)` object; `panel` takes `shown=` instead of `source=`.
+- `sink=` exists on `frame` (drop landing), `loom`, `tree`, `addon`. It takes a `Slot`, a `Sink(...)`, or a callable closure / `gated(closure)`. A callable sink is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page is drawn and is replaced on the next page turn.
+- The wire shapes are Fluxen's `Source`/`Sink` objects (Fluxen's guide §2); reflux's builders accept those models directly, and a `Slot` handle stands for its name.
+
+### `variant=` presets (reflux profile tokens)
+
+- `text`: `heading-1`, `heading-2`, `heading-3`, `code`, `muted`, `danger`
+- `frame`: `card`, `message-user`, `message-assistant`, `nav-bar`, `scroll-page`, `tool-row`, `zone`, `notice-layer`, `contents`, `skill-body`, `auth-card`, `swatch`, `body`
+- `tiles`: `chat`, `stack`
+
+Style traits (`classes=`) and the whole class vocabulary are Fluxen's guide §5; reflux's only difference is that inline `style` is refused.
+
+### Loom in reflux — how the mechanism reaches your code
+
+The **mechanism** (a field is in a loom by carrying a non-empty `tag`; editing writes locally at once; `submit` resolves to the nearest enclosing loom that declares that mode; packing is `{tag: value}` in walk order; a nested loom with a `tag` contributes one key, `flatten: true` pulls direct child looms' keys one level; `sends` decrements; `reset` applies to the packed subtree; `emit` is `debounce`/`throttle` for `change`; `source: {slot: draft}` fills values one level) is written out in Fluxen's guide §4 **"How a loom works"**. Read it before writing a non-trivial loom; do not re-derive it from the wire shape.
+
+What reflux adds is only the two ends of that pipe:
+
+```python
+def save(value):                       # closure landing: `value` IS the loom's packed object
+    title = value.get("title", "")     # {tag: value, ...} — flat, no wrapper
+
+h.loom(
+    h.input(tag="title", id="title"),
+    h.input(tag="note", multiline=True, id="note"),
+    h.button("Save"),                  # inside this loom: its click resolves to this loom
+    sink=save,                         # or a Slot handle / Sink(dest="row.save")
+    submit=["enter", "button"],
+    reset="clear",
+    sends=1,
+    id="row-form",                     # becomes the Outflow `id`
+)
+```
+
+- `h.loom(..., sink=slot_or_closure, submit=..., reset=..., sends=..., flatten=...)` passes those keywords straight to the wire fields of the same name; `submit` accepts a string or list and the builder normalizes it to a list.
+- A **named** handler (`@app.on(app.slot / "row" / "save")`) gets the whole uplink frame: `frame["dest"]`, `frame["id"]` (from the loom's `id`), `frame["data"]` (the packed object). A **closure** (`sink=save`) receives `frame["data"]` only. `gated(save)` sets the gate on the landing point.
+- `h.loom(..., source=ctx.slot / "draft")` is the loom's draft-object channel (Fluxen's guide §4); fields read their entry by `tag` from that slot.
+- A `button` inside a loom that declares `button` in `submit` submits that loom; outside such a loom it draws nothing. A field (`input`/`picker`) has no `sink` — the loom owns the exit.
+
+### Tiles in reflux — one container, two shapes
+
+Fluxen's guide §4 **`tiles`** covers the renderer side: 1D list vs 2D grid decided by `fields`, entry-field projection by `selector`, row identity by `id`, `items` templates picked by `attrs.selector`, `window`/`step`, nested `entry` as child rows, `header`. In reflux you build those pieces with `h.tiles`, `h.entry`, `h.frame(selector=...)`:
+
+```python
+# 1D list: rows come from a list slot; each append is one row and carries its own id
+h.tiles(
+    source=ctx.slot / "chat",
+    items=[h.frame(selector="ask", classes=["as-end", "box"]),
+           h.frame(classes=["as-stretch", "box"])],     # default template for untagged rows
+    id="chat",
+)
+(ctx.slot / "chat").append(h.text("hello", id="m1"))    # row identity = data.id
+
+# 2D grid: each row is an entry; cells are entry children named by their selector
+h.tiles(
+    h.entry(
+        h.text(selector="area", source=ctx.slot / "cell.area"),
+        h.text(selector="sale", source=ctx.slot / "cell.sale"),
+        id="row-1",
+    ),
+    source=ctx.slot / "rows",
+    fields=[{"key": "area", "title": "Area", "width": "6rem"},
+            {"key": "sale", "title": "Sales", "width": "4rem"}],
+    header={"selector": "hd", "layers": 1},
+    id="table",
+)
+```
+
+- `items=` is a Python list of builder nodes (templates), not rows; `children=` are the default items shown while the source slot has never been written. A container that must hold only world rows declares no `children`.
+- A `Signal` bound with `.keyed(lambda row, row_id: ...)` keeps a list slot equal to a Python list by id (append/remove/move); plain `.append(row_with_id)` is the manual form.
+- `h.tree` takes `h.entry` children whose `id` is the path (`a/b`), or `items=` templates; its `sink` receives the structural gesture as `{op: "move" | "delete" | "check", ...}`.
+- `h.picker(options=ctx.slot / "words", expand=True)` reads option rows from the list slot in `options` (Fluxen's guide §4 `picker` lists every `kind`); `h.panel(shown=ctx.slot / "modal", place="viewport")` binds presence to a slot.
+- `h.addon(data=ctx.slot / "trend", updates=ctx.slot / "trend_updates", url="/assets/g2chart/index.js")` mounts an ES module; the module's files are mounted with `app.mount("/assets/g2chart", directory)` (see §9).
+
+### Upload in reflux — the field, the endpoint, the seam
+
+Fluxen's side is the `upload` field (a tagged field whose value is a record envelope `{name, size?, type?, value?}`; bytes never touch the wire — read Fluxen's guide §4 `upload`). Reflux is the host, so it supplies the three pieces the renderer leaves open:
+
+- **The application seam** — `@app.hooks.reflux.upload` above an `async def` handler `(request, file) -> value | Response`:
+
+  ```python
+  from reflux import Request, Response, UploadFile
+
+  @app.hooks.reflux.upload
+  async def store(request: Request, file: UploadFile):
+      if request.user is None:
+          return Response(401, "请先登录")
+      key = f"uploads/{file.name}"
+      ...                                  # your storage: disk, S3, an HTTP client
+      return {"key": key, "size": file.size}
+
+  @app.on(app.slot / "doc" / "save")
+  def save(value):                         # a named landing: declare it beside the page
+      ...
+
+  @app.page("/submit", title="Submit")
+  def submit(ctx, match):
+      return h.loom(
+          h.upload(tag="doc", accept=".pdf,.txt", placeholder="Choose a file"),
+          h.button("Send"),
+          sink=ctx.slot / "doc" / "save",
+          submit=["button"],
+          id="doc-form",
+      )
+  ```
+
+  `file` is an `UploadFile`: `name` (browser filename), `content_type`, `size`, `body` (bytes), `id` (the upload node's `id` when the frame gave one). `request` is the ordinary HTTP `Request` (`method`, `path`, `query`, `headers`, `peer`, `user`); `request.user` is resolved from the page runtime's `X-Reflux-Token` header against `app.tokens` (None when anonymous). A JSON-serializable return value is JSON-encoded as the record's `value` (`{"key": ...}` etc.); a `Response` or `(status, body)` is sent as-is, so a refusal (401/403/413) shows its text in the field and keeps the previous record. The hook table requires an `async def` handler, like every `reflux.*` seam.
+- **The endpoint** — registering the seam puts an `UPLOAD` sentinel in `App.mounts` at `UPLOAD_PATH` (`"/_reflux/upload"`); no seam means no route (absent, not permissive). The framework parses the multipart body (`file` part plus optional `id`), calls the seam, and returns its JSON. Move it like the channel: `app.unmount(UPLOAD_PATH); app.mount("/files", UPLOAD)`. `App(..., max_upload=32 * 1024 * 1024)` caps the request body (aiohttp `client_max_size`; over-limit is 413), and the page's boot config at `BOOT_PATH` (`"/_reflux/boot"`) reports `{"upload": {"url": <mounted path>} | null}`.
+- **The page hook** — `www/static/reflux.js` reads the boot config before `mount()` and installs `BOOT.hooks.upload` only when the app declared the seam: one XHR multipart POST per file, with progress (`onProgress`), abort (`signal`), same-origin cookies, and the `X-Reflux-Token` header. With no boot URL the hook is absent and the renderer disables the field (Fluxen ADR 0074's absent-hook contract). Returning `null` is a valid JSON value too.
+
+A complete upload is still one loom: `loom > upload(tag="doc")` packs `{doc: {name, size, type, value}}` into the same uplink frame as the other fields (the record's `value` is whatever the seam returned). `h.stamp` is the other half of `tmpl`: `wire.tmpl("row", h.frame(...), params=["label"])` registers the template, then `h.stamp(name="row", data={"label": "x"})` places the instance inside the page tree.
+
+## 4. Pages and routes
+
+```python
+@app.page("/blog/{slug}", title="Post")
+def post(ctx, match):
+    return h.frame(h.text(match.params["slug"]))
+
+@app.page("/files/{rest:path}")
+def files(ctx, match): ...
+
+@app.page("/")                          # stacking is an alias
+@app.page("/home")
+def home(ctx, match):
+    return h.text("Home")
+
+@app.page                               # bare/() = the single page; handler is (ctx, path)
+def only(ctx, path):
+    return h.text(f"path={path}")
+```
+
+- Patterns: static segments, `{name}` (one segment, never empty), `{name:path}` (closing catch-all). `match.params`, `match.path`, `match.meta`, `match.route`. Ambiguous declarations and path duplicates are startup errors.
+- Handler signature is `(ctx, match)`. It **returns** a node (or a tuple/list of sibling nodes) **or** calls `ctx.page(*children)` — never both (`RoutesError`).
+- `@app.page` registers into that app's own table (no shared default). In a page module that cannot import `app` (under `-m` the app module runs as `__main__`; importing it would build a second copy), take the app as an argument and declare by call: `app.page("/chat", title="Chat")(page)`.
+- Metadata: `title=` is the tab title; `auth=True` makes a routed page open the login surface when anonymous (the page still draws — it is context, not a secret); `layout=` wraps: `layout(ctx, match, page)`.
+- `ctx.page(*children, title=None, path=None)` builds `markers.page(...)`: a `page-root` frame carrying the `reflux:path` and `reflux:title` marker frames, then your content. The client runtime mirrors those two ids into the address bar and `document.title`. You never build markers by hand in a routed page.
+- Nothing matches and no catch-all: the framework answers its built-in 404 (`text("404", variant="heading-1")` + a muted line); a handler returning `None` gets the same. An app that wants its own 404 declares `@app.page("/{rest:path}")`.
+
+### The shell and the `routes` slot
+
+Every app has a shell — the frame around every page — declared as a hook seam (a read-mode, single-handler point):
+
+```python
+from reflux import Context
+from reflux.protocol import ROUTES_SLOT, TOKEN_SLOT
+
+@app.hooks.reflux.shell
+async def shell(ctx: Context):
+    return h.frame(
+        h.frame(h.text("app", variant="heading-3"), h.link("Home", href="/"), id="nav"),
+        h.frame(source=ctx.slot(ROUTES_SLOT), id=ROUTES_SLOT, classes=["scrolly"]),
+        h.frame(source=ctx.slot(TOKEN_SLOT), id="token-region", variant="contents"),
+        grid={"grid-template-rows": "auto 1fr", "height": "100vh"},
+        id="shell",
+    )
+```
+
+- The shell is drawn once per connection: the first frame is `create(shell)` plus the page written into the `routes` slot; every later page turn writes only `routes`.
+- An app that declares no shell gets the default: a full-screen `routes` reader. A page always lands in the slot.
+- `ctx.page` builds a page whose structure is written into `routes`; a page handler that emits only `set`/`append` operations raises (`into_routes`), because nothing would reach the page slot.
+- **A page turn replaces the page subtree** (its focus, scroll, input buffers and module state are gone). The shell is what survives a turn; state that must survive belongs in slots or on the connection.
+- The URL belongs to the client runtime: `hello` and `reflux:nav` carry `{path, query}` up, the path marker carries the path down. `ctx.path`, `ctx.query` (`{key: [values]}`, repeated keys keep all values, blank kept).
+
+## 5. Slots, named handlers and deliveries
+
+A slot is the one namespace for both directions: a node `source=`s it (downlink) and a `sink=`/`@app.on` lands on it (uplink).
+
+```python
+slots = ctx.slot                           # this delivery's table
+slots / "chat" / "status"                  # name "chat.status": built with `/`
+slots("chat.status")                       # string form: taken verbatim, no splitting
+(app.slot / "go" / "chat")                 # the app's table: name it, declare it, cannot send
+```
+
+- Names are **built with `/`**, never attributes: `slots.chat` is an `AttributeError` listing the `/` spelling. Verbs (`set`, `append`, `patch`, `move`, `remove`, `declare`, `view`) are members. A slot actually named `remove` is reached as `slots / "remove"`.
+- Verbs (each sends one frame): `set(node_or_value)`, `append(node_or_value, position=0)`, `patch(path, value, op="replace")`, `move(id, position)`, `remove(id)`. `declare()` records the name on the app (`/status` lists names in use, not names guessed). A handle without a delivery (`Slot("x")`, `app.slot / "x"`) can name an address but its verbs raise.
+- Position vocabulary (`append`/`move`) and the four planes are Fluxen's guide §1; reflux's slot verbs emit those actions (`set` with no value is the empty form that ends a name — the old `drop` is gone).
+- Uplink frame delivered to handlers: `{"dest": <name>, "id"?: <emitting node's id>, "data": <value>}`. A loom sends its packed object as `data` (`{tag: value, …}`); a drag landing sends `{id?, tag?}`; a button press sends `null`. Extra keys are refused whole.
+- Two kinds of landing point:
+  - **Named** — `@app.on(app.slot / "chat" / "send")` above `def handler(ctx, frame)`. Lives on the app's registry, exists before any page is drawn, is listed by `/status`, is the only kind that can be gated with `@app.on(name, auth=True)` or that outlives a page turn.
+  - **Closure** — `sink=add_row` where `def add_row(value)` receives `frame["data"]` directly. Written beside the button it serves, named by the framework per connection, dies with the next page turn. Use `gated(fn)` for a gate. It is what most page-local request/response should be.
+- **Host events** — `@app.on("connect")`, `@app.on("location")`, `@app.on("disconnect")`: raised by the host (`dests.announce`), not wire addresses; a client frame naming one is refused. `connect` fires after the first frame is queued; `disconnect` carries `data.reason` (`closed` / `dead` / `evicted`).
+- A handler exception is swallowed into `app.dests.log` and counted in `dests.refused` / `app.stats["refused"]` — the device survives and the symptom looks like "no frames". Read the log before debugging the wire.
+
+### `Context` — one delivery
+
+| member | meaning |
+|:--|:--|
+| `ctx.id`, `ctx.path`, `ctx.query`, `ctx.headers`, `ctx.cookies` | connection facts (`headers` lower-cased; cookies parsed plainly) |
+| `ctx.data` | the app's bag on this connection (framework writes/reads only `user` and `token`) |
+| `ctx.user`, `ctx.session` | the bound account, and the `info` dict the login seam returned |
+| `ctx.device` | the `Device` connection itself |
+| `ctx.match`, `ctx.frame` | the matched route (page deliveries) and the inbound frame (None outside a delivery; helpers called from a handler may read them) |
+| `ctx.slot` / `ctx.root` | slot table (with verbs) / the layout root (`ctx.root.patch(path, value, op=)`) |
+| `ctx.emit(*ops)` | send one frame: `reflux.wire` operations |
+| `ctx.turn()` | `with ctx.turn():` buffers several writes into one frame (not nestable) |
+| `ctx.page(*children, title=, path=)` | draw the page for this address (the framework composes shell + routes) |
+| `ctx.devices()`, `ctx.device_of(id)` | snapshot of the room / one device — how a broadcast is written |
+| `ctx.island(component, key=, props=, path=)` | expand an island outside the page draw |
+| `ctx.draw()`, `ctx.go(url)` | redraw this device's page / move it and draw (`device.draw()` / `device.go(url)` under the hood) |
+
+`ctx.page(...)` inside an event handler draws nothing (a page is composed only for a page delivery) — call `ctx.draw()` to redraw. `ctx.turn()` must wrap slot writes in a handler; a slot write outside a turn is its own frame.
+
+## 6. Signals — values that write slots
+
+`from reflux import signals` (`Signal`, `Computed`, `Effect`, `effect`, `batch`, `keyed`).
+
+```python
+count = signals.Signal(0).bind(ctx.slot / "counter" / "count").view(
+    lambda v: h.text(str(v), variant="heading-1", id="counter-value"))
+hint  = signals.Computed(lambda: f"step {step.value}").bind(ctx.slot / "counter" / "hint")
+rows  = signals.Signal([]).keyed(lambda row, row_id: h.text(row, id=row_id)).bind(ctx.slot / "rows")
+step  = signals.Signal(1).store("counter.step")          # survives the connection
+```
+
+- Declare signals at the top of the page function. `bind(slot)` keys the cell by slot name on the connection: a redraw hands back the same signal instead of seeding the slot again. A signal declared at module level is shared by every connection (use `signals.keyed(rows, slot, render)` for a shared list per connection).
+- `.store(key)` must come before `.bind(...)`; `.keyed(render)` must come before `.bind(...)` too (a keyed list's first write is its rows, not the list). `.view(render)` after `.bind`. `.store` needs a delivery — declare it during a page draw.
+- `app.view(slot_or_name, render)` declares the same value→node view at the app level (what `Slot.view` / `Signal.view` call under the hood), so a handler that only holds a `Slot` handle can declare it too.
+- An equal write is not a change: nothing is sent. `Computed` truncates on an equal result. `batch()` (`with signals.batch():`) holds one propagation round.
+- `Signal.value` reads subscribe inside effects/computeds; `effect(fn)` runs now and on change. The layer only decides **who** writes; a write is still one frame to a slot.
+- `.store(key)`: an anonymous device keeps the value in `ctx.data`; a signed-in user keeps it in `app.store` under their user id. JSON values only (store the number, let a view draw the node). Backends: `app.set_store("sqlite", {"path": ...})`, `"fjall"`, `"kv"` (`{"client": x}`), `"redis"` (tolerated, not recommended); default `"memory"`.
+- `VirtualSignal(load, render, save=..., insert=..., update=..., delete=...)` is for DB-owned long lists: rows are sent by id incrementally and read lazily as windows instead of copying a table into a `Signal`.
+
+## 7. Islands
+
+An island is a view model with an identity, placed inside a page and expanded on the server into ordinary accrete nodes — no wire type, no renderer change.
+
+```python
+@app.island()
+def composer(scope, props):
+    text = scope.signal("text", "", render=lambda v: h.text(v))
+    def send(value):
+        ...                                             # captured scope.ctx, scope / "status"
+    (scope / "text").set(h.text(""))                    # a slot below this instance's namespace
+    return h.loom(h.input(tag="text"), sink=send, submit=["enter"], id="composer")
+
+h.island(composer, key=f"turn:{turn_id}", props={...})  # in a page
+ctx.island(composer, key=..., props=...)                # later, from a handler, into any slot
+```
+
+- `@app.island`, `@app.island()`, `@app.island("name")` all record the declaration; `h.island` / `ctx.island` require a declared island and a non-empty key.
+- `scope.signal(name, value, render=)` creates a signal under the island's namespace (`__islands__.<page>.<key>`), so two instances never share state. `scope.ctx` is the delivery; `scope / "name"` is a plain slot. Nested islands scope below their parent.
+- `scope.dispose()` drops the instance's cells/views when it leaves the tree; `.store(key)` values are separate and survive.
+- A dynamic `ctx.island(...)` names its closure landings into the connection's table without clearing the page's; `path="layout"` keeps shell landings in their own namespace.
+
+## 8. Authentication
+
+Authentication is the framework's; the proof and the surface are seams. Declaring a `login` seam is what opens the door.
+
+```python
+@app.hooks.reflux.login
+async def verify(ctx, credentials, mode):            # mode is "login" or "signup"
+    if credentials.get("user") == "ada" and credentials.get("pass") == "pw":
+        return (True, "user-ada", {"role": "admin"})  # info becomes ctx.session
+    return (False, "Wrong username or password")
+
+@app.hooks.reflux.login_request
+async def login_view(ctx, state):                    # state: "login" | "signup" | "refused"
+    return h.frame(h.loom(
+        h.input(tag="user"), h.input(tag="pass", kind="password"), h.button("Sign in"),
+        sink=ctx.slot(LOGIN), submit=["enter", "button"], id="auth-form"))
+```
+
+- The three wire verbs exist only when an app declares a login seam: `reflux:login`, `reflux:signup`, `reflux:logout` (`LOGIN`, `SIGNUP`, `LOGOUT` in `reflux/protocol.py`). With no login seam a frame naming one is refused as unregistered — absent, not permissive.
+- `login_request` (or `Auth(view=...)`) draws the surface; the framework writes it into the reserved slot `AUTH_SLOT` (`"auth"`) itself when a gated event is refused or a login page is opened. A page declares a reader: `h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")` (a `panel` bound to it makes it modal). Clearing the slot closes it.
+- Gate declarations: `@app.on(name, auth=True)` or `sink=gated(fn)` on a closure, and `@app.page("/x", auth=True)` for a page that opens the login surface when anonymous. An anonymous gated click never reaches the handler.
+- Tokens: a refresh is a new connection, so `login` mints an opaque token, the runtime keeps it (marker `reflux:token` down, `hello.data.token` up), and the server adopts it before drawing. `Tokens(idle_window=..., store=...)` defaults to 30 days idle and memory; `TokenStore` is `load`/`put`/`drop` for persistence.
+- `ctx.user` is the bound user id; `ctx.session` is that user's `info` dict on `app.sessions`. Connections are admitted anonymously.
+- Chain methods: `@app.hooks.reflux.auth` (`(ctx) -> user id | None`, priority 100; the token method is 100; lower runs first; last answer wins) — `Cookie(name, verify, priority=90)`, or any such callable. `Auth(verify=..., view=..., store=..., idle_window=..., methods=(...))` is the older spelling: `Auth(verify=...)` takes `(ctx, credentials, mode) -> user id | None` and is lowered into the same login seam, so both work; the decorator seam is the current one.
+
+## 9. HTTP side, devices, lifecycle
+
+- `App.mounts` starts as `{"/ws": CHANNEL}` — the socket is one route in a table. `@app.mount("/status")` above `def status(request)`, `app.mount("/health", fn)`, `app.mount("/assets/chart", Path(...))` (directory served file by file), `app.mount("/socket", CHANNEL)` (move the channel), `app.unmount(path)`. Duplicate mount raises.
+- `Request`: `method`, `path`, `query` (`dict[str, list[str]]`), `headers` (lower-cased mapping), `peer`, `body`, `user` (resolved from the `X-Reflux-Token` header against `app.tokens`, otherwise None). A route returns `Response(status, body, content_type)`, a `(status, body)` tuple, a body (200), or `None` (404). A raise is 500 and the server keeps serving. Matching is **exact** — no prefix, no wildcard; a trailing slash misses. A directory mount must exist when `make_server` runs; the longest prefix wins.
+- `make_server` also mounts `/` to the page root and `/static/` to `<root>/static` when that directory exists, and serves the page's boot config at `BOOT_PATH` (`"/_reflux/boot"`). Use `@app.mount` for anything else. The upload endpoint (see §3) is an `UPLOAD` sentinel in the same table, mounted by `@app.hooks.reflux.upload` at `UPLOAD_PATH` (`"/_reflux/upload"`).
+- `app.start(port=0, host="127.0.0.1")` binds and returns the server; `app.serve(...)` starts it in a background thread; `app.serve_forever(...)` blocks and prints where it serves; `app.stop()` ends it. `make_server(0)` alone binds but does not serve — start the loop (`server.serve_forever`) if you build one by hand.
+- `@app.startup` / `@app.shutdown` register async or plain callables run around serving; `app.http` is the shared `aiohttp.ClientSession` built for handlers to `await app.http.get(...)`.
+- Devices: `app.live()` (snapshot), `app.device(id)` (by handler-visible id), `app.evict(id=... | where=..., reason="evicted")` (closes through the one disconnect path). Devices are identity-keyed; gates never index `app.devices`.
+- Operators' endpoints: `@app.hooks.inspect("/v1/inspect")` above `def inspect(data)` mounts `app.describe()` as JSON (`routes`, `dests`, `slots`, `seams`, `extensions`, `http`); the handler may filter or return `(403, {...})`.
+- Extensions: `from reflux.extensions import load; load(app, roots=[...], enabled=["core", ...], required=[...])` imports `<name>` packages with an `ext.toml` manifest in whitelist order, gives each an `ExtensionAPI` (`api.config(Model)`, `api.hook(...)`, `api.dispatch(...)`, `api.app`), and rolls back a failed extension's hooks. Custom hook trees declare `Group`/`Point` subclasses (`reflux/points.py`) and reach the app via `create_app(hooks_cls=...)` or `app.hooks.extend("name", Class)`; `@app.hooks.<group>.<point>` registers, `await app.hooks.<group>.<point>[args]` fires; `mode` is `all`, `first` or `read` (`uniq=True`).
+- Construction knobs: `create_app(**settings)` forwards to `App(root=None, handler_timeout=30.0, outbox=256, auth=None, store=None, hooks_cls=None, max_upload=32 * 1024 * 1024)`. `outbox` is the per-device frame queue length; on overflow the middle is shed (the first frame and the newest state stay, `stats["shed"]` counts it, the device is marked `stale`). `max_upload` is the request-body cap for the upload endpoint (aiohttp `client_max_size`).
+- Logging is the host's own surface (`from reflux import logs`): `logs.configure("info", console=True, json="logs/reflux.jsonl")` once at the entry, and `logs.event("page.draw", path="/", duration_ms=3.1)` for a shaped record; handlers and the framework both emit through it. `logs.configure_from(section)` reads a config mapping.
+
+## 10. The wire — what the framework sends
+
+Action semantics and per-component behaviour live in Fluxen's guide §1–§2; reflux's builder layer is `reflux.wire`. A frame **is** the action list (bare array); `ctx.emit(*ops)` / `Device.emit` send one; `Device.send(frame)` is the single door every outbound frame passes and the ingest boundary refuses a bad frame whole (counted `refused`, logged, device survives).
+
+Builder spellings: `wire.draw(*ops)` (returns the list; refuses empty frames and frames over the cap), `wire.create(data)`, `wire.set(slot, data=None)`, `wire.append(slot, data, position=0)`, `wire.move(slot, id, position)`, `wire.remove(slot, id)`, `wire.patch(slot, path, value, op="replace", id=None)`, `wire.tmpl(name, data, params=())`, `wire.empty()`. The eight actions are `create`, `set`, `append`, `move`, `remove`, `patch`, `tmpl`, `empty`; builder-side checks: closure of every node (unknown field refused), one id per tree, valid JSON Pointer, 1024 operations per frame (`MAX_OPS_PER_FRAME`), non-empty slot names.
+
+Uplink is `{dest, id?, data}`; the reserved prefix is `reflux:` (the client's `reflux:hello` carries `{path, query, token?}`, `reflux:nav` carries `{path, query}`). The framework answers hello/nav itself; an unregistered dest is refused whole and counted. Slots outlive a `create` — seed a list once per connection (track on `ctx.data` or bind a signal), not once per draw.
+
+## 11. Pitfalls
+
+Renderer and frame pitfalls (field `sink`, button outside a loom, empty ids, duplicate `set`, missing patch keys, panel `dismiss`, etc.) are Fluxen's guide §7 — read that list. The reflux-side pitfalls:
+
+- Do not put a `sink` on a field: the enclosing `loom` owns it; a `button` outside a loom that includes `button` in `submit` draws nothing.
+- A node tree has one id per node (including across the rows of one list payload); a repeat is refused at build time.
+- A page handler returns its structure or draws with `ctx.page`, never both. A handler that returns `None` draws the 404.
+- Page slot writes are sends: they leave as frames before the page frame (seeding rows arrives first). To draw several writes at once in a handler, wrap them in `with ctx.turn():`. `ctx.turn()` is not nestable.
+- `ctx.page(...)` in an event handler does nothing; redraw with `ctx.draw()`.
+- A slot outlives a `create`: seeding a list inside the page on every draw appends duplicates. Check `ctx.data` or bind a signal (`.bind` returns the same cell on redraw).
+- A closure `sink` is named per draw and replaced on a page turn. For landings that must exist before any page is drawn (several sources, identity in the row, host events, gated) use `@app.on` with a slot handle.
+- `Slot` without a delivery (`Slot("x")`, `app.slot / "x"`) names addresses only; verbs raise `RuntimeError`. `ctx.slot(...)` is taken verbatim; `/` joins with dots. Attribute access is refused on purpose.
+- A plain handler runs in a worker thread; an `async def` handler and a page that awaits run on the loop. Use async for DB/HTTP awaits (`app.http`); don't touch loop-bound state from a blocking handler without thought.
+- `App.make_server(0)` binds without serving; a socket client blocks in the handshake. Use `start`/`serve`/`serve_forever`.
+- A raising handler is swallowed into `dests.log` and `refused`; "no frames" is the symptom. Also check `app.dests.log` in tests.
+- The page markers are written by `ctx.page`/return; hand-build them only via `reflux.sdk.markers.page(path, title, *children)`. A marker must be a `frame` (only containers write the DOM `id`).
+- Never hand-edit `reflux/sdk/types.py` or `reflux/sdk/builders.py`; regenerate with `python3 tools/gen_sdk.py` and gate with `python3 tools/gen_sdk.py --check`.
+
+## 12. Tools, tests and docs
+
+```
+python3 tools/vendor.py fetch                  # install the renderer bundle into www/static/vendor/fluxen/
+python3 tools/gen_sdk.py --check               # profile + schema == generated Python/Rust SDKs
+python3 -m unittest discover -s tests -t .     # offline suite (no browser)
+python3 tools/gate_ingest.py                   # both ingest doors over a real socket
+python3 tools/gate_t0.py                       # page request set, per-file sha256, deep link
+python3 tools/gate_t2.py                       # the eight actions, one DOM check each
+python3 tools/gate_t3.py                       # whole vocabulary drawn and styled
+python3 tools/gate_t4.py                       # typing, clicking, loom submits
+python3 tools/gate_t6.py                       # address bar, history, deep links
+python3 tools/gate_t7.py                       # devices: reload and death
+python3 tools/gate_t8.py                       # page-side failure modes
+python3 tools/gate_t9.py                       # reference app end to end, auth included
+python3 tools/gate_t10.py                      # Rust vs Python frames byte for byte (needs cargo)
+python3 tools/gate_chat.py                     # example chat page
+python3 tools/gate_demo.py                     # example walkthrough page
+python3 tools/gate_settings.py                 # example settings page
+python3 tools/gate_interval.py                 # notched picker
+python3 tools/gate_tree.py                     # tree drawing and folding
+python3 tools/gate_upload.py                   # upload field: file chooser -> XHR -> seam -> loom pack, refusal, no-seam disabled
+python3 tools/probe_counter.py                 # one real click on the counter page
+python3 tools/serve.py --port 0                # serve the bare page (no app)
+python3 -m examples.en.demo_app --port 0       # serve the reference app
+```
+
+Files worth knowing: `reflux/application.py` (App, Context, Device, shell, auth, serving, `boot()`), `reflux/slots.py` (Slot/Slots), `reflux/signals.py`, `reflux/islands.py`, `reflux/auth.py`, `reflux/routes.py`, `reflux/wire.py`, `reflux/ingest.py`, `reflux/server.py` (`UPLOAD` sentinel, `UploadFile`, upload endpoint, boot config), `reflux/protocol.py` (constants: `MAX_OPS_PER_FRAME=1024`, `RESERVED_PREFIX="reflux:"`, `ROUTES_SLOT="routes"`, `AUTH_SLOT="auth"`, `TOKEN_SLOT="reflux:token"`, `HOST_EVENTS`, `UPLOAD_PATH`, `BOOT_PATH`), `reflux/sdk/h.py` (builders), `reflux/sdk/markers.py`, `profile/profile.json`, `schema/accrete.schema.json`, `examples/en/` and `examples/zh/` (one reference app in two languages — same code, different language; `tests/test_two_trees.py` holds them identical in node ids).
