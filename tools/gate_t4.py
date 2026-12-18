@@ -94,25 +94,11 @@ def focus(cdp: Cdp, index: int) -> None:
     cdp.eval(f"document.querySelectorAll('input')[{index}].focus()")
 
 
-# A drag is the browser's gesture: `dragstart` on the source writes the cargo into the renderer's
-# page-level session, and the drop on the landing frame is what emits. Synthetic DragEvents carry a
-# real DataTransfer, which is what `dragstart` writes a label into; the cargo itself never travels
-# through it (the session does). Cargo and landing are addressed by their own DOM ids — a draggable
-# frame is a `frame`, there is no class of its own to select.
-DRAG = """((sourceIndex) => {
-  const source = ['cargo-1', 'cargo-2'][sourceIndex];
-  const grab = document.getElementById(source);
-  const dock = document.getElementById('dock-1');
-  if (!grab || !dock) return 'missing';
-  const dt = new DataTransfer();
-  const fire = (el, type) => el.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: dt}));
-  fire(grab, 'dragstart');
-  fire(dock, 'dragenter');
-  fire(dock, 'dragover');
-  fire(dock, 'drop');
-  fire(grab, 'dragend');
-  return 'ok';
-})"""
+# A drag is a pointer gesture (fluxen ADR 0078): press on the source, cross the mouse slop, release
+# on the landing frame — a synthetic DragEvent does nothing any more. The DOM ids are the fixture's
+# own; `Cdp.drag` drives real mouse events through CDP.
+DOCK_SOURCE = "document.getElementById(['cargo-1', 'cargo-2'][%d])"
+DOCK_TARGET = "document.getElementById('dock-1')"
 
 
 def wait_for(predicate, timeout: float = 3.0) -> bool:
@@ -230,7 +216,7 @@ def main() -> int:
         # cargo's {id, tag} as data — the cargo does not travel, only its identity and its tag do
         # (ADR 0034).
         before = len(SEEN)
-        cdp.eval(f"{DRAG}(0)")
+        cdp.drag(DOCK_SOURCE % 0, DOCK_TARGET)
         wait_for(lambda: len(SEEN) == before + 1)
         drop = SEEN[-1] if len(SEEN) > before else {}
         checks.append(
@@ -248,7 +234,7 @@ def main() -> int:
 
         # 9 — a landing frame that names what it accepts refuses the rest: the wrong tag is silent.
         before = len(SEEN)
-        cdp.eval(f"{DRAG}(1)")
+        cdp.drag(DOCK_SOURCE % 1, DOCK_TARGET)
         time.sleep(0.4)
         checks.append(
             (

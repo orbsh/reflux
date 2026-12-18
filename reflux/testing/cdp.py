@@ -194,6 +194,44 @@ class Cdp:
         4 meta, 8 shift)."""
         self._press(self.box_js(expression), modifiers)
 
+    def drag(self, source: str, target: str, *, steps: int = 5) -> bool:
+        """A real pointer drag from `source` to `target` (JS expressions), fluxen's gesture model.
+
+        ADR 0078 made both mouse and touch drags go through Pointer Events (mouse: slop-then-drag),
+        so a synthetic DragEvent triggers nothing. The centres are measured in one pass after
+        scrolling the source into view; the move crosses the 5 px slop and the release lands on the
+        target's centre (`elementFromPoint` picks the drop target there).
+        """
+        boxes = self.eval(
+            "(() => {"
+            f" const s = {source}; const t = {target};"
+            " if (!s || !t) return null;"
+            " s.scrollIntoView({ block: 'center', inline: 'center' });"
+            " const a = s.getBoundingClientRect(), b = t.getBoundingClientRect();"
+            " return { s: { x: a.left + a.width / 2, y: a.top + a.height / 2 },"
+            "          t: { x: b.left + b.width / 2, y: b.top + b.height / 2 } };"
+            "})()"
+        )
+        if not boxes:
+            return False
+        start, end = boxes["s"], boxes["t"]
+        self.call(
+            "Input.dispatchMouseEvent", type="mousePressed", x=start["x"], y=start["y"],
+            button="left", buttons=1, clickCount=1,
+        )
+        for i in range(1, steps + 1):
+            x = start["x"] + (end["x"] - start["x"]) * i / steps
+            y = start["y"] + (end["y"] - start["y"]) * i / steps
+            self.call(
+                "Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y, button="left", buttons=1
+            )
+            time.sleep(0.03)
+        self.call(
+            "Input.dispatchMouseEvent", type="mouseReleased", x=end["x"], y=end["y"],
+            button="left", buttons=0, clickCount=1,
+        )
+        return True
+
     def _press(self, at: dict, modifiers: int = 0) -> None:
         for kind, buttons in (("mousePressed", 1), ("mouseReleased", 0)):
             self.call(
