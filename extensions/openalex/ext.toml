@@ -1,0 +1,11 @@
+name = "openalex"
+namespace = "openalex"
+api = 1
+entry = "extension.py"
+
+# Example data extension: a local SQLite cache of OpenAlex works, rendered through pure routes.
+# Download data with `python3 extensions/openalex/refresh.py` before serving.
+[setting]
+cache_path = ".cache/openalex/works.sqlite3"
+page_size = 24
+max_bulk = 20000

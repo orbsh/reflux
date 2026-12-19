@@ -444,6 +444,30 @@ multi-instance deployment shares the bucket/CDN (every instance hashes the same 
 same key, and writes are idempotent) and should invalidate each instance's index or supply a
 shared `RouteIndex`. See `docs/ideas/static-materializer.md` for the full design.
 
+### Example data extension: `openalex`
+
+`extensions/openalex` is the example that combines a public JSON API, a large local data cache and
+`pure` routes. It registers its own pages through `api.app.page(...)` (the core `ExtensionAPI`
+only owns hooks); no database is queried at render time from the network — `refresh.py` downloads
+OpenAlex Works (`GET https://api.openalex.org/works?per-page=200&cursor=*`, public, no key) into a
+local SQLite file (`.cache/openalex/works.sqlite3` by default), and handlers read only that file.
+The two caches stay separate: the SQLite file is mutable upstream data; `.reflux-cache/` holds the
+immutable acc structure frames materialized from it.
+
+```bash
+python3 extensions/openalex/refresh.py --pages 5 --per-page 200   # fill the local data cache
+python3 extensions/openalex/serve.py --port 8000                  # hybrid App with the extension
+# open /works, /works/page/2, /works/{work_id}, or the stress frame /works/bulk/5000
+```
+
+Routes: `/works` and `/works/page/{page}` (paged list, 24 per page by default), `/works/{work_id}`
+(one record + reconstructed abstract), and `/works/bulk/{count}` (text-only rows for measuring large
+acc frames). All are `pure=True`; links are relative under `<base href="/">` so each page load goes
+through `/_reflux/frame/...` → `/cache/<sha256>.acc` instead of a live WS draw. After a refresh,
+invalidate the frame index (`app.snapshots.delete_route("/works/page/{page}")` and the detail
+route), or restart/reuse a fresh frame cache; `[extension.openalex]` overrides `cache_path`,
+`page_size` and `max_bulk`.
+
 ## The wire
 
 Eight actions. A frame **is** the list of them — a bare JSON array, with nothing wrapped around it. An
@@ -697,7 +721,7 @@ www/               the page: index.html, reflux.js runtime, css (the renderer lo
                    installed into www/static/vendor/fluxen/ by tools/vendor.py, not committed)
 schema/ profile/   the wire's snapshot and this framework's selection over it
 sdks/rust/         the second SDK, generated from the same two files
-extensions/        deployment extensions (s3_cache: S3 blob store + CDN read path)
+extensions/        extensions (s3_cache: S3 blob store + CDN read path; openalex: example data cache + pure pages)
 tools/             generators, gates, the CDP fixture, the measurement script, vendor.py
 examples/          the reference app, twice: examples/zh (Chinese) and examples/en (English)
                    page (demo/), the model seam (chat_model.py)

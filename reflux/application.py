@@ -167,8 +167,19 @@ def default_shell(ctx: Context) -> Accrete:
     page reaches the client the same way in both apps: `set("routes", …)`.
     """
     return h.frame(
-        h.frame(source=ctx.slot(ROUTES_SLOT), id=ROUTES_SLOT),
-        grid={"grid-template-rows": "1fr", "height": "100vh"},
+        h.frame(
+            source=ctx.slot(ROUTES_SLOT),
+            id=ROUTES_SLOT,
+            # A page that fills the viewport with a `scrolly` child needs the routes row to be
+            # bounded (`minmax(0, 1fr)` + `min-height: 0`); otherwise the grid item's auto minimum
+            # lets the page grow past 100vh and the inner scroll container never scrolls.
+            grid={
+                "grid-template-rows": "minmax(0, 1fr)",
+                "height": "100%",
+                "min-height": "0",
+            },
+        ),
+        grid={"grid-template-rows": "minmax(0, 1fr)", "height": "100vh", "min-height": "0"},
         id="shell",
     )
 

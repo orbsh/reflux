@@ -230,3 +230,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 ## 修复路由级异步页面（2026-12-19，已落地）
 
 - [x] `App._compose` 解析路由时不再对 `Match.resolve` 走 `maybe`（那会把同步 `resolve` 丢到线程，里面的 `async def` 页面处理器只构造协程、从未被 await），改为 `App._resolve_match` 逐步 `maybe(handler)` / `page_of` / `maybe(layout)`，同步处理器仍在工作线程、异步页面在 loop 上 await `app.http`；`tests/test_async_handlers.py` 加路由异步页面回归测试（`/goods/{gid}`）。`Match.resolve` 保留为同步调用口
+
+## 示例扩展 openalex（2026-12-19，已落地）
+
+- [x] `extensions/openalex/`：`ext.toml`、`store.py`（SQLite 本地数据缓存，works + meta，事务 upsert，分页/详情/统计）、`pages.py`（列表/详情/大帧 bulk 纯构建器，列表与详情用 `scroll-page` 滚动容器）、`extension.py`（`api.app.page` 注册 `/works`、`/works/page/{page}`、`/works/{work_id}`、`/works/bulk/{count}`，全部 `pure=True`；配置 `cache_path`/`page_size`/`max_bulk`）、`refresh.py`（OpenAlex cursor 拉取 + `select` 字段 + 本地 SQLite 写入，支持 `--reset`/`--mailto`）、`serve.py`（hybrid 运行入口）。页面链接用相对 href，整页加载经 `/_reflux/frame` → `/cache/<hash>.acc`
+- [x] 测试 `tests/test_openalex_extension.py`：离线 SQLite 夹具验证分页/详情/摘要/大帧上限、缓存命中不重读数据库（改库后同 digest）、`delete_route` 失效后新哈希、refresh 假 fetch 的 cursor/mailto/字段；实测刷新真实 API 后 `/works/page/1` 帧入口 302 `/cache/<hash>.acc`（10,881 B acc 解出 13,040 字符），详情 3,054 B，bulk 50 行 4,322 B；README 中英补充示例章节，`.gitignore` 忽略 `.cache/`
+- [x] `default_shell` 的 `routes` root 改为 `grid-template-rows: minmax(0, 1fr)` + `height: 100%` + `min-height: 0`（外层同样 `minmax(0, 1fr)`）：默认壳里页面的 `scrolly` 子容器原先被 grid item 的 auto 最小高度撑破 100vh、内部不滚动；真 Chromium 复测 `/works/page/1` 列表 `overflow-y: auto`、clientHeight 1294 / scrollHeight 2112

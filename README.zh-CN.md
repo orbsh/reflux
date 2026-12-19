@@ -404,6 +404,26 @@ blob。路由索引在每实例内存里；多实例部署共享桶/CDN（每个
 写幂等），应该逐个实例失效或提供共享的 `RouteIndex`。完整设计见
 `docs/ideas/static-materializer.md`。
 
+### 示例数据扩展：`openalex`
+
+`extensions/openalex` 把「公开 JSON 接口 + 大数据量本地缓存 + pure 路由」合成一个可运行的例子。
+它通过 `api.app.page(...)` 注册自己的页面（核心 `ExtensionAPI` 只持有 hook）；渲染时不访问远程
+接口——`refresh.py` 把 OpenAlex Works（`GET https://api.openalex.org/works?per-page=200&cursor=*`，
+公开无需 key）下载进本地 SQLite（默认 `.cache/openalex/works.sqlite3`），页面处理器只读这个文件。
+两层缓存分开：SQLite 是可变的源数据缓存；`.reflux-cache/` 是从它物化出来的不可变 acc 结构帧。
+
+```bash
+python3 extensions/openalex/refresh.py --pages 5 --per-page 200   # 填充本地数据缓存
+python3 extensions/openalex/serve.py --port 8000                  # 带扩展的 hybrid App
+# 打开 /works、/works/page/2、/works/{work_id}，或压力帧 /works/bulk/5000
+```
+
+路由：`/works` 与 `/works/page/{page}`（分页列表，默认每页 24 条）、`/works/{work_id}`（单条记录 +
+还原摘要）、`/works/bulk/{count}`（纯文本行，用来测大 acc 帧）。全部 `pure=True`；链接用
+`<base href="/">` 下的相对路径，让每次翻页都走 `/_reflux/frame/...` → `/cache/<sha256>.acc`，而不是
+WS 实时绘制。刷新数据后要失效帧索引（`app.snapshots.delete_route("/works/page/{page}")` 和详情路由），
+或重启/换一个新的帧缓存目录；`[extension.openalex]` 可覆盖 `cache_path`、`page_size`、`max_bulk`。
+
 ## 线上格式（wire）
 
 八个动作。一帧**就是**它们的列表——一个裸 JSON 数组，外面没有信封。树里的地址是 `slot`
@@ -638,7 +658,7 @@ www/               页面：index.html、reflux.js runtime、css（渲染器 loo
                    安装到 www/static/vendor/fluxen/，不入库）
 schema/ profile/   线上格式快照与本框架在其上的选择
 sdks/rust/         第二个 SDK，从同样两个文件生成
-extensions/        部署扩展（s3_cache：S3 blob 存储 + CDN 读路径）
+extensions/        扩展（s3_cache：S3 blob 存储 + CDN 读路径；openalex：本地数据缓存 + pure 页面示例）
 tools/             生成器、门、CDP 夹具、测量脚本、vendor.py
 examples/          参考应用，两份：examples/zh（中文）与 examples/en（英文）
                    页面（demo/）、模型接缝（chat_model.py）
