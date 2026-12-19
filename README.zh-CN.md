@@ -291,6 +291,56 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 缓存帧机制的结构允许 CDN 挡在应用服务器前面伺服不可变内容，而源站只保留可变路由与实时通道。
 没有构建步骤，也没有 purge 调用：每个结构帧都按 sha256 存储，所以页面变化就是一个新 URL。
 
+### 商城页：只有价格会变，其它都不变
+
+`/goods/{gid}` 对所有会员卖同一件商品。名称、描述、布局和「加入购物车」按钮对每个人都一样；
+只有价格取决于会员等级，并且在页面打开期间会变。
+
+```python
+from reflux import signals
+from reflux.sdk import h
+
+GOODS = {"1": {"name": "Mechanical keyboard", "desc": "87-key · hot-swap"}}
+PRICE = {"1": {None: "99.00", "gold": "79.00", "silver": "89.00"}}
+
+@app.page("/goods/{gid}", title="商品", pure=True)
+def goods(ctx, match):
+    item = GOODS[match.params["gid"]]
+    tier = (ctx.session or {}).get("tier") if ctx.user else None
+    price = signals.Signal(PRICE[match.params["gid"]][tier]).bind(
+        ctx.slot / "goods" / "price"
+    ).view(lambda value: h.text(f"¥{value}"))
+    return h.frame(
+        h.text(item["name"], variant="heading-1"),
+        h.text(item["desc"], variant="muted"),
+        h.frame(source=price.slot, id="goods-price"),
+        h.loom(h.button("加入购物车"), sink=ctx.slot / "goods" / "cart",
+               submit=["button"], id="goods-cart"),
+    )
+
+
+def set_price(new_price: str) -> None:
+    for device in app.live():                    # 调价会送到每个打开的页面
+        (app.context(device).slot / "goods" / "price").set(new_price)
+```
+
+CDN 看到的东西：
+
+- 匿名、金卡、银卡会员的结构帧完全相同，所以 `/goods/1` 哈希成同一个 sha256，所有会员从 CDN
+  读同一个不可变对象。
+- 三条种子帧（`¥99.00`、`¥79.00`、`¥89.00`）是槽写而不是结构，所以从不进缓存；hybrid 在
+  `hello` 带结构哈希之后，经 socket 把每个会员自己的种子帧送过去。
+- 价格变化时，一条 `set goods.price` 帧更新每个打开页面里的价格节点——CDN blob、它的哈希与
+  路由索引全都不用碰。不重建、不刷缓存、不 purge。
+- 只有名称、描述、布局或按钮变化才会改变结构帧哈希：那会产生一个新 URL 和新 blob，旧 blob 对
+  仍在加载旧页面的客户端继续有效。
+
+在传统模式下，这个简单场景需要围着动静切分写一圈代码：要么把价格烤进 HTML/SSG 产物（按等级
+生成缓存变体，每次调价都重建或 purge），要么把页面切成片段/ESI/边缘占位符，再加一层客户端
+hydration 去取价格、维护自己的状态并 patch DOM，最后还要补一个 websocket 或轮询客户端只为更新
+一个数字。reflux 在同一个页面函数里就得到这个结果，因为结构帧与槽写本来就是两件事：缓存持有
+前者，实时通道携带后者。
+
 ### 三个平面
 
 | 平面 | 谁伺服 | 放什么 | 缓存 |

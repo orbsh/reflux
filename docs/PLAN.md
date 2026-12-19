@@ -206,3 +206,4 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] `README.md` 顶部加语言切换（`English | 中文`）与「Highlights — what is unusual here」六条卖点：三种部署模式、CDN 原生、后端 MVVM、动态界面、AI 原生面、零客户端构建/双 SDK；新增 `## Deployment modes` 表；wire 表补 `move`；修正首个应用示例 import 与两处引号残留；Verified 计数与 gate_snapshot 同步
 - [x] 新建 `README.zh-CN.md` 完整中文对照（同结构、同卖点前置、同代码示例与配置样例）；`pyproject.toml` 的 sdist 收录 `README.zh-CN.md`
+- [x] CDN 原生章节加「商城页：只有价格会变，其它都不变」案例（中英）：`pure` 结构帧对匿名/金卡/银卡同一哈希走 CDN，价格是槽写/种子帧经 live 通道到达，调价只发 `set goods.price` 帧、blob/哈希/索引不动；对比传统模式需按等级缓存变体/重建 purge 或片段+hydration+客户端状态同步

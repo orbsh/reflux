@@ -324,6 +324,58 @@ The cached-frame mechanism is shaped so a CDN can sit in front of the app server
 content while the origin keeps only the mutable routing and live channels. There is no build step
 and no purge call: every structure frame is stored under its sha256, so a page change is a new URL.
 
+### A mall page where only the price changes
+
+`/goods/{gid}` sells one product to every member. The name, description, layout and "Add to cart"
+button are identical for everyone; only the price depends on the member tier, and it changes while
+the page is open.
+
+```python
+from reflux import signals
+from reflux.sdk import h
+
+GOODS = {"1": {"name": "Mechanical keyboard", "desc": "87-key · hot-swap"}}
+PRICE = {"1": {None: "99.00", "gold": "79.00", "silver": "89.00"}}
+
+@app.page("/goods/{gid}", title="Product", pure=True)
+def goods(ctx, match):
+    item = GOODS[match.params["gid"]]
+    tier = (ctx.session or {}).get("tier") if ctx.user else None
+    price = signals.Signal(PRICE[match.params["gid"]][tier]).bind(
+        ctx.slot / "goods" / "price"
+    ).view(lambda value: h.text(f"¥{value}"))
+    return h.frame(
+        h.text(item["name"], variant="heading-1"),
+        h.text(item["desc"], variant="muted"),
+        h.frame(source=price.slot, id="goods-price"),
+        h.loom(h.button("Add to cart"), sink=ctx.slot / "goods" / "cart",
+               submit=["button"], id="goods-cart"),
+    )
+
+
+def set_price(new_price: str) -> None:
+    for device in app.live():                    # a price change reaches every open tab
+        (app.context(device).slot / "goods" / "price").set(new_price)
+```
+
+What the CDN sees:
+
+- The structure frame is identical for anonymous, gold and silver members, so `/goods/1` hashes to
+  one sha256 and every member reads the same immutable object from the CDN.
+- The seed frames (`¥99.00`, `¥79.00`, `¥89.00`) are slot writes, not structure, so they never enter
+  the cache; hybrid sends each member's seed over the socket after `hello` carries the hash.
+- When the price changes, one `set goods.price` frame updates the price node in each open page —
+  the CDN blob, its hash and the route index are untouched. No rebuild, no cache busting, no purge.
+- Only a change to the name, description, layout or button changes the structure frame's hash: that
+  produces a new URL and a new blob, while the old blob stays valid for pages still finishing on it.
+
+In a traditional setup this simple case needs code built around the split: either bake price into
+HTML/SSG output (per-tier cache variants, rebuild or purge on every price change), or cut the page
+into fragments/ESI/edge placeholders plus a client-side hydration layer that fetches price, owns its
+state and patches the DOM, then add a websocket or polling client just to update one number. Reflux
+gets it from the same page function because the structure frame and the slot write are already two
+different things: the cache holds the first, the live channel carries the second.
+
 ### Three planes
 
 | plane | who serves it | what lives there | cache |
