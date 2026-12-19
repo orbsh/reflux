@@ -220,3 +220,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux/application.py`：`App(..., cache_codec="acc")`（可选 `"acc"`/`"json"`，非法值启动报错）；传入 `SnapshotCache(codec=...)`；`_draw` 的 hello 版本对齐按缓存 codec 编码后哈希（此前固定 JSON 口径）；`reflux/snapshots.py`：`frame_bytes(frame, codec="acc")` / `decode_frame_bytes` / `check_codec`，`LocalBlobStore(extension=...)`，`SnapshotCache.codec`、`blob_extension`（`.acc`/`.json`）、`blob_content_type`（`application/octet-stream`/`application/json`）；物化、出生检查、审计与 diff 解码统一走 codec；`blob_url` 用对应后缀
 - [x] `reflux/server.py`：`/cache/` 按 `snapshots.blob_extension` 解析 digest 并返回 `snapshots.blob_content_type`；`www/static/reflux.js` 两个 transport 的 URL 哈希正则接受 `.acc`/`.json`；`extensions/s3_cache`：`S3BlobStore` 的键与 Content-Type 跟随 app `cache_codec`（默认 `.acc` + `application/octet-stream`）
 - [x] 测试与文档：`tests/test_snapshots.py` 更新 blob 断言并加 `cache_codec` 默认/opt-in 测试；`tests/test_s3_cache.py` 更新默认 acc 并加 JSON codec 用例；`tools/gate_snapshot.py` 10/10 真 Chromium（acc 缓存块被渲染器解码、hybrid/static 均通过）；README 中英、`docs/DESIGN.md`、`docs/ideas/static-materializer.md`、`llms.txt`/`llms.zh-CN.md`、`reflux/protocol.py` 注释同步
+
+## 修复 Ctrl+C 无法中止服务（2026-12-19，已落地）
+
+- [x] 根因在 `reflux/server.py` 的 `Server.serve_forever`：直接 `threading.Event.wait()` 在 POSIX 上停在不可中断的 C 锁获取，SIGINT 到达但 KeyboardInterrupt 无法从等待中展开，主线程卡住；reSKILL 只是调用 `app.serve_forever()`。改为 `while not self._stopped.wait(0.25): pass`：每 0.25s 回到解释器投递 KeyboardInterrupt，`shutdown()` 仍即时唤醒；不放空转（正常 shutdown 时 wait 立刻返回）。
+- [x] 回归测试 `tests/test_lifecycle.py::TestStartStop::test_serve_forever_exits_promptly_on_sigint`（子进程 `serve_forever`，收到 SIGINT 3s 内退出码 0）；实测 reskill 发 SIGINT 约 1s 内退出，reflux 全量 652 例通过

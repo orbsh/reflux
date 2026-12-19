@@ -8,7 +8,12 @@ cannot be called out of order.
 from __future__ import annotations
 
 import asyncio
+import os
+import signal
+import subprocess
+import sys
 import threading
+import time
 import unittest
 
 from reflux.application import create_app, App
@@ -116,6 +121,44 @@ class TestStartStop(unittest.TestCase):
         app.stop()
         self.assertEqual(seen, ["hook"], "the hooks ran once, not once per stop")
         self.assertTrue(server._stopped.is_set())
+
+    @unittest.skipIf(os.name != "posix", "SIGINT delivery semantics are POSIX")
+    def test_serve_forever_exits_promptly_on_sigint(self) -> None:
+        code = (
+            "from reflux.application import create_app\n"
+            "create_app().serve_forever(port=0, host='127.0.0.1')\n"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-c", code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            deadline = time.monotonic() + 10
+            ready = False
+            assert proc.stdout is not None
+            while time.monotonic() < deadline:
+                line = proc.stdout.readline()
+                if "[reflux] serving" in line:
+                    ready = True
+                    break
+                if proc.poll() is not None:
+                    break
+            self.assertTrue(ready, f"server did not announce readiness; rc={proc.poll()}")
+            started = time.monotonic()
+            os.kill(proc.pid, signal.SIGINT)
+            proc.wait(timeout=5)
+            self.assertEqual(proc.returncode, 0)
+            self.assertLess(time.monotonic() - started, 3.0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            if proc.stdout:
+                proc.stdout.close()
+            if proc.stderr:
+                proc.stderr.close()
 
     def test_stop_leaves_no_loop_thread_behind(self) -> None:
         app = create_app()

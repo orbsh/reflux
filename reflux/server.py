@@ -524,8 +524,15 @@ class Server:
     # --- the blocking interface ---------------------------------------------------------
 
     def serve_forever(self) -> None:
-        """Block until `shutdown()` — the loop itself has been running since construction."""
-        self._stopped.wait()
+        """Block until `shutdown()` — the loop itself has been running since construction.
+
+        Waits with a timeout instead of a bare `Event.wait()`: on POSIX the bare wait parks the
+        main thread in a C lock acquire that does not unwind on SIGINT, so Ctrl+C is swallowed
+        until the event fires. A timed wait returns through the interpreter each tick, which lets
+        KeyboardInterrupt reach the caller promptly; `shutdown()` still wakes it immediately.
+        """
+        while not self._stopped.wait(0.25):
+            pass
 
     def shutdown(self) -> None:
         """Stop the site, close the loop and let the thread go. Safe to call twice."""
