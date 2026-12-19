@@ -27,13 +27,22 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 import aiohttp
 from aiohttp import web
 
 from . import ingest
-from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH, PAGE_PATH, RESERVED_PREFIX, UPLINK_PATH
+from .protocol import (
+    BOOT_PATH,
+    CACHE_PATH,
+    FRAGMENT_PATH,
+    FRAME_PATH,
+    MANIFEST_PATH,
+    PAGE_PATH,
+    RESERVED_PREFIX,
+    UPLINK_PATH,
+)
 from .settle import maybe
 from .snapshots import StaticDevice
 
@@ -289,6 +298,42 @@ def build_application(
                     "Cache-Control": LOOKUP_CACHE,
                     "X-Reflux-Hash": digest,
                     "X-Reflux-Page-Hash": page_digest,
+                },
+            )
+
+        if raw_path == MANIFEST_PATH or raw_path.startswith(MANIFEST_PATH + "/"):
+            if snapshots is None:
+                return web.Response(status=404, text="no snapshot cache")
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="a fragment manifest is a GET")
+            remainder = raw_path[len(MANIFEST_PATH) :]
+            path = remainder if remainder else "/"
+            query = parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
+            fragments = await snapshots.manifest(path, query)
+            if fragments is None:
+                return web.Response(status=404, text="nothing cached for this address")
+            response = web.json_response({"fragments": fragments})
+            response.headers["Cache-Control"] = LOOKUP_CACHE
+            return response
+
+        if raw_path == FRAGMENT_PATH or raw_path.startswith(FRAGMENT_PATH + "/"):
+            if snapshots is None:
+                return web.Response(status=404, text="no snapshot cache")
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="a fragment is a GET")
+            remainder = raw_path[len(FRAGMENT_PATH) :].lstrip("/")
+            island_part, separator, key = remainder.rpartition("/")
+            if not separator or not island_part or not key or not SNAPSHOT_HASH.fullmatch(key):
+                return web.Response(status=404, text="not found")
+            digest = await snapshots.resolve_fragment(unquote(island_part), key)
+            if digest is None:
+                return web.Response(status=404, text="nothing cached for this fragment")
+            return web.Response(
+                status=302,
+                headers={
+                    "Location": snapshots.blob_url(digest),
+                    "Cache-Control": LOOKUP_CACHE,
+                    "X-Reflux-Hash": digest,
                 },
             )
 

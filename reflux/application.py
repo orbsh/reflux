@@ -76,12 +76,15 @@ from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
 from .dests import Registry
 from .hooks import Hooks
+from .islands import fragment_draw
 from .protocol import (
     AUTH_SLOT,
     AUTH_VERBS,
+    FRAGMENT_PATH,
     FRAME_PATH,
     LOGIN,
     LOGOUT,
+    MANIFEST_PATH,
     PAGE_PATH,
     RESERVED_PREFIX,
     ROUTES_SLOT,
@@ -99,7 +102,7 @@ from .sdk.types import Accrete
 from .server import CHANNEL, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
-from .snapshots import SnapshotCache, frame_bytes, pure_policy
+from .snapshots import SnapshotCache, frame_bytes, pure_policy, validate_pure
 from .slots import Root, Slot, Slots
 from .stores import MemoryStore, make_store
 
@@ -295,6 +298,8 @@ class Device:
         self.connected = False  # the hello landed: `connect` is raised once, not per hello frame
         self.shell_drawn = False  # the shell is on the client; a page turn now only writes `routes`
         self.snapshot: str | None = None  # a hello's cached structure hash, consumed by the first draw
+        self.fragment_origin = "live"  # snapshot/static materializers override; live may seed pure islands
+        self.island_fragments: list[dict[str, Any]] = []
         # The landing points this device's current page drew: `sink=add_row` became a name at draw
         # time and lives here, not in the app's registry — a closure is one connection's, and a page
         # turn replaces the table (a stale name is then simply unregistered).
@@ -1162,7 +1167,10 @@ class App:
         return declared
 
     def island(
-        self, name: str | Callable | None = None
+        self,
+        name: str | Callable | None = None,
+        *,
+        pure: Any = None,
     ) -> Any:
         """Declare a view model that a page can place anywhere: `@app.island()`.
 
@@ -1171,6 +1179,10 @@ class App:
         instance's key, and `scope.ctx` is the current delivery. The decorator only records the
         function and marks it as an island — there is no route and no separate lifecycle owner.
         `h.island(fn, key=...)` expands it.
+
+        `pure=True` (or `pure={"mod": N}`) also registers the island as a fragment cache entry: on a
+        pure page in hybrid/static mode `h.island(...)` emits a slot placeholder, and the island is
+        materialized as its own content-addressed fragment blob keyed by name + canonical props.
 
         Three spellings, one table: `@app.island`, `@app.island()`, and
         `@app.island("name")`. The bare form is the common one; the string form names the declaration
@@ -1185,6 +1197,8 @@ class App:
                 raise ValueError(f"island {declared!r} is already declared")
             self.islands[declared] = component
             component.__reflux_island__ = declared  # type: ignore[attr-defined]
+            policy = validate_pure(pure, f"island {declared!r}")
+            component.__reflux_island_pure__ = policy  # type: ignore[attr-defined]
             return component
 
         if callable(name):  # @app.island above the function
@@ -1272,6 +1286,8 @@ class App:
                 snapshot["page"] = PAGE_PATH
             if self.mode == "static":
                 snapshot["uplink"] = UPLINK_PATH
+            snapshot["manifest"] = MANIFEST_PATH
+            snapshot["fragment"] = FRAGMENT_PATH
             config["snapshot"] = snapshot
         return config
 
@@ -1390,50 +1406,61 @@ class App:
         """
         if self._single is None and len(self.routes) == 0:
             return None
-        ctx = self.context(device)
-        with drawing(ctx):  # a signal declared while drawing can find its connection (`.store`)
-            if self._single is not None:
-                drawn = page_of(ctx, await maybe(self._single, ctx, device.path), "the single page")
-            else:
-                match = self.routes.match(device.path)
-                if match is not None and match.meta.get("auth") and not device.data.get("user"):
-                    # The page is the app's, so it still draws — it is context, not a secret. The surface
-                    # opens beside it, which is where a person needs it; a page that must not be seen at
-                    # all is the app's own 404 to write.
-                    await self._open_auth(device, "login")
-                drawn = None
-                if match is not None:
-                    ctx = self.context(device, match=match)
-                    drawn = await self._resolve_match(match, ctx)
-        drew = drawn is not None
-        if drawn is None:  # nothing drew for this address: the app's own 404, not a blank page
-            drawn = not_found(device.path)
-        # The shell owns a separate landing namespace; keep its names when this page turn clears
-        # the table for the page's own closures.
-        shell_landings = {
-            name: entry for name, entry in device.landings.items() if name.startswith("layout.")
-        }
-        drawn, named = self._name_landings(device, drawn, device.path)
-        device.landings.update(shell_landings)
-        if named and isinstance(drawn, dict) and "type" in drawn:
-            drawn = parse(drawn)  # named now, so it can be held to the wire's types again
-        operations = drawn if isinstance(drawn, list) else [wire.create(drawn)]
-        frame: list[dict] = []
-        seeds: list[dict] = []
-        if not device.shell_drawn:
-            device.shell_drawn = True
-            # A shell may place signals (the channel list). Its first writes belong after the shell
-            # node that carries their slots — as a seed frame after the structure, never inside it.
-            previous_buffer = ctx._buffer
-            ctx._buffer = []
-            try:
-                with drawing(ctx):
-                    shell = await maybe(self.shell, ctx)
-            finally:
-                buffered, ctx._buffer = ctx._buffer or [], previous_buffer
-            frame.append(wire.create(shell))
-            seeds.extend(buffered)
-        frame.extend(into_routes(operations))
+        placeholder = self.snapshots is not None and self.mode in ("hybrid", "static")
+        live = self.mode == "hybrid" and getattr(device, "fragment_origin", "live") == "live"
+        with fragment_draw(placeholder=placeholder, live=live) as fragment_state:
+            ctx = self.context(device)
+            match = None if self._single is not None else self.routes.match(device.path)
+            if match is not None:
+                ctx.match = match
+            with drawing(ctx):  # a signal declared while drawing can find its connection (`.store`)
+                if self._single is not None:
+                    drawn = page_of(ctx, await maybe(self._single, ctx, device.path), "the single page")
+                else:
+                    if match is not None and match.meta.get("auth") and not device.data.get("user"):
+                        # The page is the app's, so it still draws — it is context, not a secret. The surface
+                        # opens beside it, which is where a person needs it; a page that must not be seen at
+                        # all is the app's own 404 to write.
+                        await self._open_auth(device, "login")
+                    drawn = None
+                    if match is not None:
+                        drawn = await self._resolve_match(match, ctx)
+            drew = drawn is not None
+            if drawn is None:  # nothing drew for this address: the app's own 404, not a blank page
+                drawn = not_found(device.path)
+            # The shell owns a separate landing namespace; keep its names when this page turn clears
+            # the table for the page's own closures.
+            shell_landings = {
+                name: entry for name, entry in device.landings.items() if name.startswith("layout.")
+            }
+            drawn, named = self._name_landings(device, drawn, device.path)
+            device.landings.update(shell_landings)
+            if named and isinstance(drawn, dict) and "type" in drawn:
+                drawn = parse(drawn)  # named now, so it can be held to the wire's types again
+            operations = drawn if isinstance(drawn, list) else [wire.create(drawn)]
+            frame: list[dict] = []
+            seeds: list[dict] = []
+            if not device.shell_drawn:
+                device.shell_drawn = True
+                # A shell may place signals (the channel list). Its first writes belong after the shell
+                # node that carries their slots — as a seed frame after the structure, never inside it.
+                previous_buffer = ctx._buffer
+                ctx._buffer = []
+                try:
+                    with drawing(ctx):
+                        shell = await maybe(self.shell, ctx)
+                finally:
+                    buffered, ctx._buffer = ctx._buffer or [], previous_buffer
+                frame.append(wire.create(shell))
+                seeds.extend(buffered)
+            frame.extend(into_routes(operations))
+        seen_slots: set[str] = set()
+        refs: list[dict] = []
+        for ref in fragment_state["refs"]:
+            if ref["slot"] not in seen_slots:
+                seen_slots.add(ref["slot"])
+                refs.append(ref)
+        device.island_fragments = refs
         return frame, drew, seeds
 
     async def _resolve_match(self, match: Match, ctx: Context) -> Any:

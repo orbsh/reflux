@@ -391,12 +391,24 @@ class TestTheHttpEntries(unittest.TestCase):
         app, _ = self.make_app()
         self.assertEqual(
             app.boot()["snapshot"],
-            {"entry": FRAME_PATH, "mode": "hybrid", "page": PAGE_PATH},
+            {
+                "entry": FRAME_PATH,
+                "mode": "hybrid",
+                "page": PAGE_PATH,
+                "manifest": "/_reflux/manifest",
+                "fragment": "/_reflux/fragment",
+            },
         )
         static = App(mode="static", cache_dir=tempfile.mkdtemp())
         self.assertEqual(
             static.boot()["snapshot"],
-            {"entry": FRAME_PATH, "mode": "static", "uplink": "/_reflux/uplink"},
+            {
+                "entry": FRAME_PATH,
+                "mode": "static",
+                "uplink": "/_reflux/uplink",
+                "manifest": "/_reflux/manifest",
+                "fragment": "/_reflux/fragment",
+            },
         )
 
     def test_frame_entry_redirects_and_the_blob_is_immutable(self) -> None:

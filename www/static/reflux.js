@@ -290,7 +290,36 @@ function snapshotTransport(config) {
   const backlog = [];
   let frameLoad = null;
   let navSeq = 0;
+  let fragmentGen = 0;
   const frameUrl = base + config.entry + toApp(location.pathname) + location.search;
+
+  // 片段清单与片段块：页面结构只带槽占位，纯 island 的内容按清单单独拉取后 push 到槽里。
+  // generation 丢弃导航前的迟到片段，避免旧内容落到新页面。
+  async function loadFragments(path, search, gen) {
+    if (!config.manifest || !config.fragment) return;
+    try {
+      const response = await fetch(base + config.manifest + path + search);
+      if (!response.ok) return;
+      const body = await response.json();
+      const fragments = Array.isArray(body && body.fragments) ? body.fragments : [];
+      await Promise.all(
+        fragments.map(async (item) => {
+          if (!item || typeof item.entry !== "string") return;
+          try {
+            const reply = await fetch(base + item.entry);
+            if (!reply.ok) return;
+            const bytes = new Uint8Array(await reply.arrayBuffer());
+            if (gen !== fragmentGen) return;
+            if (sink && bytes.length) sink(bytes);
+          } catch {
+            /* 片段拉取失败：占位保持原样，不阻塞页面 */
+          }
+        })
+      );
+    } catch {
+      /* 没有清单（非纯页面/旧源站）：页面照常工作 */
+    }
+  }
 
   function loadFrame() {
     if (frameLoad) return frameLoad;
@@ -331,6 +360,7 @@ function snapshotTransport(config) {
   async function navigate(data) {
     if (!ui) return;
     const seq = ++navSeq;
+    const gen = ++fragmentGen;
     const page = await loadPage(data.path || "/", location.search);
     if (seq !== navSeq) return;
     const payload = { ...data };
@@ -338,6 +368,7 @@ function snapshotTransport(config) {
       hash = page.hash || null;
       if (page.pageHash) payload.snapshot = page.pageHash;
       if (sink && page.bytes.length) sink(page.bytes);
+      if (page.pageHash) loadFragments(data.path || "/", location.search, gen);
     } else {
       hash = null;
     }
@@ -380,6 +411,7 @@ function snapshotTransport(config) {
       if (frame) {
         hash = frame.hash;
         sink(frame.bytes);
+        loadFragments(toApp(location.pathname), location.search, ++fragmentGen);
       }
       connect();
     });
@@ -414,9 +446,36 @@ function snapshotTransport(config) {
 function staticTransport(config) {
   let sink = null;
   let frameLoad = null;
+  let fragmentGen = 0;
   let chain = Promise.resolve();
   const frameUrl = base + config.entry + toApp(location.pathname) + location.search;
   const uplinkUrl = base + config.uplink + toApp(location.pathname) + location.search;
+
+  async function loadFragments(path, search, gen) {
+    if (!config.manifest || !config.fragment) return;
+    try {
+      const response = await fetch(base + config.manifest + path + search);
+      if (!response.ok) return;
+      const body = await response.json();
+      const fragments = Array.isArray(body && body.fragments) ? body.fragments : [];
+      await Promise.all(
+        fragments.map(async (item) => {
+          if (!item || typeof item.entry !== "string") return;
+          try {
+            const reply = await fetch(base + item.entry);
+            if (!reply.ok) return;
+            const bytes = new Uint8Array(await reply.arrayBuffer());
+            if (gen !== fragmentGen) return;
+            if (sink && bytes.length) sink(bytes);
+          } catch {
+            /* 片段拉取失败：占位保持原样 */
+          }
+        })
+      );
+    } catch {
+      /* 没有清单：页面照常工作 */
+    }
+  }
 
   function loadFrame() {
     if (frameLoad) return frameLoad;
@@ -435,7 +494,10 @@ function staticTransport(config) {
     subscribe(push) {
       sink = push;
       loadFrame().then((frame) => {
-        if (frame) sink(frame.bytes);
+        if (frame) {
+          sink(frame.bytes);
+          loadFragments(toApp(location.pathname), location.search, ++fragmentGen);
+        }
       });
     },
     emit(bytes) {

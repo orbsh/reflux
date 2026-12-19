@@ -42,7 +42,7 @@ from typing import Any
 from urllib.parse import quote
 
 from . import acc as acc_codec, ingest, wire
-from .protocol import CACHE_PATH, RESERVED_PREFIX, ROUTES_SLOT
+from .protocol import CACHE_PATH, FRAGMENT_PATH, RESERVED_PREFIX, ROUTES_SLOT
 
 AUDIT_FACTOR_MIN = 1.0 / 1024.0
 AUDIT_FACTOR_MAX = 1024.0
@@ -57,14 +57,45 @@ __all__ = [
     "StaticDevice",
     "frame_bytes",
     "frame_hash",
+    "island_pure_policy",
     "page_ops",
     "pure_policy",
     "query_key",
+    "validate_pure",
 ]
 
 CODECS = ("acc", "json")
 
 _LEAF = object()
+
+
+def _normalize_pure(raw: Any, label: str) -> dict[str, Any] | None:
+    if raw is None or raw is False:
+        return None
+    if raw is True:
+        return {"query": False, "mod": None}
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"{label}: pure must be True or a policy object, got {raw!r}"
+        )
+    unknown = sorted(set(raw) - {"query", "mod"})
+    if unknown:
+        raise ValueError(f"{label}: unknown pure keys: {unknown}")
+    query = bool(raw.get("query", False))
+    mod = raw.get("mod")
+    if mod is not None and (not isinstance(mod, int) or isinstance(mod, bool) or mod < 1):
+        raise ValueError(f"{label}: pure mod must be a positive integer, got {mod!r}")
+    return {"query": query, "mod": mod}
+
+
+def validate_pure(raw: Any, label: str) -> dict[str, Any] | None:
+    """Validate a pure declaration for a route or island (same policy knobs)."""
+    return _normalize_pure(raw, label)
+
+
+def island_pure_policy(component: Any) -> dict[str, Any] | None:
+    """The purity policy declared on an island (`@app.island(pure=...)`), or None."""
+    return getattr(component, "__reflux_island_pure__", None)
 
 
 def pure_policy(route: Any) -> dict[str, Any] | None:
@@ -76,22 +107,7 @@ def pure_policy(route: Any) -> dict[str, Any] | None:
     """
     meta = getattr(route, "meta", None) or {}
     raw = meta.get("pure")
-    if raw is None or raw is False:
-        return None
-    if raw is True:
-        return {"query": False, "mod": None}
-    if not isinstance(raw, dict):
-        raise ValueError(
-            f"route {route.path!r}: pure must be True or a policy object, got {raw!r}"
-        )
-    unknown = sorted(set(raw) - {"query", "mod"})
-    if unknown:
-        raise ValueError(f"route {route.path!r}: unknown pure keys: {unknown}")
-    query = bool(raw.get("query", False))
-    mod = raw.get("mod")
-    if mod is not None and (not isinstance(mod, int) or isinstance(mod, bool) or mod < 1):
-        raise ValueError(f"route {route.path!r}: pure mod must be a positive integer, got {mod!r}")
-    return {"query": query, "mod": mod}
+    return _normalize_pure(raw, f"route {route.path!r}")
 
 
 def query_key(query: dict[str, list[str]]) -> tuple:
@@ -419,6 +435,8 @@ class _SnapshotDevice:
         self.stale = False
         self.landings: dict[str, Any] = {}
         self.headers: dict[str, str] = {}
+        self.fragment_origin = "snapshot"
+        self.island_fragments: list[dict[str, Any]] = []
         self.emits = 0
         self.frames: list[list[dict]] = []
 
@@ -463,6 +481,8 @@ class StaticDevice:
         self.shell_drawn = True
         self.stale = False
         self.snapshot = None
+        self.fragment_origin = "static"
+        self.island_fragments: list[dict[str, Any]] = []
         self.landings: dict[str, Any] = {}
         self.headers: dict[str, str] = dict(headers or {})
         self.emits = 0
@@ -588,11 +608,20 @@ class SnapshotCache:
         self._audit_pending: set[tuple] = set()
         self._audit_tasks: set[asyncio.Task] = set()
         self._auditor: asyncio.Task | None = None
+        # Fragment cache (pure islands): its own index/namespace, page digest -> public manifest,
+        # and fragment key -> props kept server-side for lazy rematerialization.
+        self.fragments = MemoryRouteIndex()
+        self._fragment_props: dict[tuple[str, str], dict[str, Any]] = {}
+        self._fragment_manifests: dict[str, list[dict[str, Any]]] = {}
+        self._fragment_inflight: dict[tuple[str, str], asyncio.Future] = {}
 
     def validate_routes(self) -> None:
-        """Check every declared route's policy at startup — a bad `pure=` fails loud, once."""
+        """Check every declared route's and pure island's policy at startup — a bad `pure=` fails loud, once."""
         for route in self.app.routes.routes():
             pure_policy(route)
+        for name, component in self.app.islands.items():
+            if island_pure_policy(component) is not None:
+                validate_pure(island_pure_policy(component), f"island {name!r}")
 
     @property
     def blob_extension(self) -> str:
@@ -650,6 +679,9 @@ class SnapshotCache:
 
     def delete_route(self, route: str) -> int:
         """Drop every key of one route pattern and clear its audit state (re-enables it)."""
+        if route.startswith("fragment:"):
+            count_fragment = self.delete_fragment(route[len("fragment:") :])
+            return int(count_fragment) if isinstance(count_fragment, int) else 0
         count = self.index.delete_route(route)
         for mapping in (self._locations, self._hits, self._audited, self._audit_factors):
             for key in [item for item in mapping if item[0] == route]:
@@ -662,15 +694,19 @@ class SnapshotCache:
     def clear(self) -> int:
         """Drop every index entry (blobs stay); return how many entries were removed."""
         entries = self.index.entries()
+        fragment_entries = self.fragments.entries()
         self.index.clear()
+        self.fragments.clear()
         self._locations.clear()
         self._hits.clear()
         self._audited.clear()
         self._audit_factors.clear()
         self._mismatch_counts.clear()
         self._warned_at.clear()
+        self._fragment_props.clear()
+        self._fragment_manifests.clear()
         self.disabled.clear()
-        return len(entries)
+        return len(entries) + len(fragment_entries)
 
     def _key(
         self, match: Any, query: dict[str, list[str]]
@@ -795,13 +831,13 @@ class SnapshotCache:
         values: tuple[str, ...],
         qk: Any,
     ) -> str | None:
-        frame = await self._structure(path, query)
+        frame, fragments = await self._structure(path, query)
         if frame is None:
             return None
         raw = frame_bytes(frame, codec=self.codec)
         digest = hashlib.sha256(raw).hexdigest()
         if self.birth_check:
-            again = await self._structure(path, query)
+            again, _again_fragments = await self._structure(path, query)
             if again is None:
                 self.mismatches += 1
                 self._log(
@@ -818,26 +854,198 @@ class SnapshotCache:
                         f"is not invariant ({digest[:16]} -> {other[:16]})"
                     )
         await asyncio.to_thread(self.blobs.put_if_absent, digest, raw)
+        for ref in fragments:
+            self._fragment_props[(ref["island"], ref["key"])] = ref["props"]
+        if fragments:
+            for ref in fragments:
+                fragment_digest = await self.resolve_fragment(ref["island"], ref["key"])
+                if fragment_digest is None:
+                    raise SnapshotError(
+                        f"fragment {ref['island']!r} ({ref['key'][:16]}) failed to materialize"
+                    )
         self.index.put(match.route.path, values, qk, digest)
+        self._fragment_manifests[digest] = self._public_manifest(fragments)
         self._audited[(match.route.path, values, qk)] = time.monotonic()
         self._wake_audit()
         return digest
 
-    async def _structure(self, path: str, query: dict[str, list[str]]) -> list[dict] | None:
+    async def _structure(
+        self, path: str, query: dict[str, list[str]]
+    ) -> tuple[list[dict] | None, list[dict]]:
         device = _SnapshotDevice(path, dict(query), self.app)
         composed = await self.app._compose(device)
         if composed is None:
-            return None
+            return None, []
         frame, drew, _seeds = composed
+        fragments = list(getattr(device, "island_fragments", []))
         if not drew:
-            return None  # nothing matched (the 404 fallback) — not cacheable
+            return None, fragments  # nothing matched (the 404 fallback) — not cacheable
         try:
             ingest.check_frame(frame)
         except ingest.Refused as bad:
             raise SnapshotError(str(bad)) from bad
         if getattr(self.app, "mode", None) == "static":
             self._check_named_landings(frame)
+        return frame, fragments
+
+    # --- fragments (pure islands) ------------------------------------------------------
+
+    @staticmethod
+    def _fragment_route(name: str) -> str:
+        return f"fragment:{name}"
+
+    @staticmethod
+    def _fragment_entry(name: str, key_hash: str) -> str:
+        return f"{FRAGMENT_PATH}/{quote(name, safe='')}/{key_hash}"
+
+    def _public_manifest(self, fragments: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+        seen: set[str] = set()
+        public: list[dict[str, Any]] = []
+        for ref in fragments:
+            slot = ref["slot"]
+            if slot in seen:
+                continue
+            seen.add(slot)
+            public.append(
+                {
+                    "slot": slot,
+                    "island": ref["island"],
+                    "key": ref["key"],
+                    "entry": self._fragment_entry(ref["island"], ref["key"]),
+                }
+            )
+        return public
+
+    async def _fragment_structure(
+        self,
+        component: Any,
+        name: str,
+        key_hash: str,
+        props: dict[str, Any],
+    ) -> list[dict] | None:
+        from .islands import fragment_slot, render_fragment
+        from .signals import drawing
+
+        path = f"/__reflux_fragment__/{name}/{key_hash}"
+        device = _SnapshotDevice(path, {}, self.app)
+        ctx = self.app.context(device)
+        try:
+            with drawing(ctx):
+                node = render_fragment(
+                    component, name=name, key_hash=key_hash, props=props, ctx=ctx
+                )
+            frame = [wire.set(fragment_slot(name, key_hash), node)]
+            ingest.check_frame(frame)
+        except ingest.Refused as bad:
+            raise SnapshotError(str(bad)) from bad
+        except SnapshotError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — a fragment draw failure is a SnapshotError
+            raise SnapshotError(
+                f"fragment {name!r} draw failed ({key_hash[:16]}): {exc!r}"
+            ) from exc
+        if getattr(self.app, "mode", None) == "static":
+            self._check_named_landings(frame)
         return frame
+
+    async def _materialize_fragment(
+        self, name: str, key_hash: str, props: dict[str, Any]
+    ) -> str | None:
+        route = self._fragment_route(name)
+        values = (key_hash,)
+        existing = self.fragments.lookup(route, values, None)
+        if existing is not None and self.blobs.exists(existing):
+            return existing
+        component = self.app.islands.get(name)
+        if component is None:
+            return None
+        if island_pure_policy(component) is None:
+            return None
+        frame = await self._fragment_structure(component, name, key_hash, props)
+        if frame is None:
+            return None
+        raw = frame_bytes(frame, codec=self.codec)
+        digest = hashlib.sha256(raw).hexdigest()
+        if self.birth_check:
+            again = await self._fragment_structure(component, name, key_hash, props)
+            if again is None or frame_bytes(again, codec=self.codec) != raw:
+                self.mismatches += 1
+                other = hashlib.sha256(frame_bytes(again or [], codec=self.codec)).hexdigest()
+                self._log(
+                    f"snapshot birth check: fragment {name!r} ({key_hash[:16]}) "
+                    f"is not invariant ({digest[:16]} -> {other[:16]})"
+                )
+        await asyncio.to_thread(self.blobs.put_if_absent, digest, raw)
+        self.fragments.put(route, values, None, digest)
+        self._audited[(route, values, None)] = time.monotonic()
+        return digest
+
+    async def resolve_fragment(self, name: str, key_hash: str) -> str | None:
+        """Serve one pure-island fragment blob by identity, materializing on a miss."""
+        if not isinstance(name, str) or not name:
+            return None
+        if (name, key_hash) not in self._fragment_props:
+            return None
+        props = self._fragment_props[(name, key_hash)]
+        route = self._fragment_route(name)
+        if route in self.disabled:
+            return None
+        values = (key_hash,)
+        existing = self.fragments.lookup(route, values, None)
+        if existing is not None and self.blobs.exists(existing):
+            return existing
+        pending = self._fragment_inflight.get((name, key_hash))
+        if pending is not None:
+            return await pending
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._fragment_inflight[(name, key_hash)] = future
+        try:
+            digest = await self._materialize_fragment(name, key_hash, props)
+        except Exception as exc:  # noqa: BLE001 — a bad fragment is a miss, not a crash
+            self._log(f"fragment materialize {name!r} failed: {exc!r}")
+            digest = None
+        finally:
+            self._fragment_inflight.pop((name, key_hash), None)
+        if not future.done():
+            future.set_result(digest)
+        return digest
+
+    async def manifest(
+        self, path: str, query: dict[str, list[str]] | None = None
+    ) -> list[dict[str, Any]] | None:
+        """The public fragment manifest for one page address (None when not cacheable)."""
+        query = query or {}
+        resolved = await self.page_info(path, query)
+        if resolved is None:
+            return None
+        page_digest, digest, _static = resolved
+        cached = self._fragment_manifests.get(digest)
+        if cached is not None:
+            return list(cached)
+        frame, fragments = await self._structure(path, query)
+        if frame is None:
+            return None
+        for ref in fragments:
+            self._fragment_props[(ref["island"], ref["key"])] = ref["props"]
+        public = self._public_manifest(fragments)
+        self._fragment_manifests[digest] = public
+        return list(public)
+
+    def delete_fragment(self, name: str, key_hash: str | None = None) -> int | bool:
+        """Drop one fragment index key (or every key for one island); blobs stay immutable."""
+        route = self._fragment_route(name)
+        if key_hash is None:
+            count = self.fragments.delete_route(route)
+            for mapping in (self._locations, self._hits, self._audited, self._audit_factors):
+                for key in [item for item in mapping if item[0] == route]:
+                    mapping.pop(key, None)
+            self._mismatch_counts.pop(route, None)
+            self._warned_at.pop(route, None)
+            self.disabled.discard(route)
+            return count
+        removed = self.fragments.delete(route, (key_hash,), None)
+        self._forget_key((route, (key_hash,), None))
+        return removed is not None
 
     def _check_named_landings(self, frame: Sequence[dict]) -> None:
         names = set(self.app.dests.names())
@@ -906,7 +1114,7 @@ class SnapshotCache:
         self._auditing.add(key)
         try:
             self._audited[key] = time.monotonic()
-            frame = await self._structure(path, query)
+            frame, _fragments = await self._structure(path, query)
             if frame is None:
                 self._record_mismatch(route_path, path, key, digest, None, None)
             else:
@@ -997,12 +1205,75 @@ class SnapshotCache:
         query = {name: list(found) for name, found in qk} if qk is not None else {}
         return path, query
 
+    async def _audit_fragment_key(
+        self, name: str, key_hash: str, key: tuple, digest: str
+    ) -> bool:
+        """Re-draw one cached fragment entry and compare bytes (same adaptive policy)."""
+        ok = False
+        route = self._fragment_route(name)
+        path = f"/__reflux_fragment__/{name}/{key_hash}"
+        self._auditing.add(key)
+        try:
+            self._audited[key] = time.monotonic()
+            props = self._fragment_props.get((name, key_hash))
+            component = self.app.islands.get(name)
+            frame = None
+            if (
+                props is not None
+                and component is not None
+                and island_pure_policy(component) is not None
+            ):
+                frame = await self._fragment_structure(component, name, key_hash, props)
+            if frame is None:
+                self._record_mismatch(route, path, key, digest, None, None)
+            else:
+                raw = frame_bytes(frame, codec=self.codec)
+                fresh = hashlib.sha256(raw).hexdigest()
+                if fresh == digest:
+                    ok = True
+                else:
+                    old_frame = None
+                    old_raw = await asyncio.to_thread(self.blobs.get, digest)
+                    if old_raw is not None:
+                        with contextlib.suppress(ValueError):
+                            old_frame = decode_frame_bytes(old_raw, self.codec)
+                    diff = _first_difference(old_frame, frame) if old_frame is not None else None
+                    self._record_mismatch(route, path, key, digest, fresh, diff)
+        except Exception as exc:  # noqa: BLE001 — a bad audit is a log line, never a crash
+            self._log(f"fragment audit {name!r} ({key_hash[:16]}) failed: {exc!r}")
+        finally:
+            factor = self._audit_factors.get(key, 1.0)
+            if ok:
+                factor = min(factor * 2.0, AUDIT_FACTOR_MAX)
+            else:
+                factor = max(factor / 2.0, AUDIT_FACTOR_MIN)
+            self._audit_factors[key] = factor
+            self._audited[key] = time.monotonic()
+            self._auditing.discard(key)
+        return ok
+
+    async def _run_audit(
+        self, route_path: str, values: tuple[str, ...], qk: Any, digest: str
+    ) -> tuple[str, tuple[str, ...], Any]:
+        key = (route_path, values, qk)
+        if route_path.startswith("fragment:"):
+            name = route_path[len("fragment:") :]
+            key_hash = values[0] if values else ""
+            await self._audit_fragment_key(name, key_hash, key, digest)
+        else:
+            path, query = self._audit_location(route_path, values, qk)
+            await self._audit_key(route_path, path, query, key, digest)
+        return key
+
+    def _all_index_entries(self) -> list[tuple[str, tuple[str, ...], Any, str]]:
+        return list(self.index.entries()) + list(self.fragments.entries())
+
     def _due_entries(self, now: float) -> list[tuple[float, str, tuple[str, ...], Any, str]]:
-        """Index entries whose adaptive interval has elapsed, earliest first."""
+        """Index entries (pages and fragments) whose adaptive interval has elapsed, earliest first."""
         due: list[tuple[float, str, tuple[str, ...], Any, str]] = []
         if self.audit_interval <= 0:
             return due
-        for route_path, values, qk, digest in self.index.entries():
+        for route_path, values, qk, digest in self._all_index_entries():
             if route_path in self.disabled:
                 continue
             key = (route_path, values, qk)
@@ -1021,7 +1292,7 @@ class SnapshotCache:
         if self.audit_interval <= 0:
             return 1.0
         delays: list[float] = []
-        for route_path, values, qk, _digest in self.index.entries():
+        for route_path, values, qk, _digest in self._all_index_entries():
             if route_path in self.disabled:
                 continue
             key = (route_path, values, qk)
@@ -1040,10 +1311,7 @@ class SnapshotCache:
         now = time.monotonic()
         checked: list[tuple[str, tuple[str, ...], Any]] = []
         for _due_at, route_path, values, qk, digest in self._due_entries(now)[:limit]:
-            key = (route_path, values, qk)
-            path, query = self._audit_location(route_path, values, qk)
-            await self._audit_key(route_path, path, query, key, digest)
-            checked.append(key)
+            checked.append(await self._run_audit(route_path, values, qk, digest))
         return checked
 
     async def audit_once(self, budget: int | None = None) -> list[tuple[str, tuple[str, ...], Any]]:
@@ -1054,15 +1322,12 @@ class SnapshotCache:
         """
         limit = self.audit_budget if budget is None else max(1, int(budget))
         entries = [
-            row for row in self.index.entries() if row[0] not in self.disabled
+            row for row in self._all_index_entries() if row[0] not in self.disabled
         ]
         entries.sort(key=lambda row: self._audited.get((row[0], row[1], row[2]), 0.0))
         checked: list[tuple[str, tuple[str, ...], Any]] = []
         for route_path, values, qk, digest in entries[:limit]:
-            key = (route_path, values, qk)
-            path, query = self._audit_location(route_path, values, qk)
-            await self._audit_key(route_path, path, query, key, digest)
-            checked.append(key)
+            checked.append(await self._run_audit(route_path, values, qk, digest))
         return checked
 
     async def begin(self) -> None:

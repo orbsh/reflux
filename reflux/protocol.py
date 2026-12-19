@@ -21,10 +21,12 @@ __all__ = [
     "AUTH_VERBS",
     "BOOT_PATH",
     "CACHE_PATH",
+    "FRAGMENT_PATH",
     "FRAME_PATH",
     "HOST_EVENTS",
     "LOGIN",
     "LOGOUT",
+    "MANIFEST_PATH",
     "MAX_OPS_PER_FRAME",
     "PAGE_PATH",
     "RESERVED_PREFIX",
@@ -101,6 +103,10 @@ FRAME_PATH = "/_reflux/frame"
 # carries the full structure hash in `X-Reflux-Hash`, which the client sends with its `reflux:nav`
 # so the server skips the live structure frame when the cache still matches.
 PAGE_PATH = "/_reflux/page"
+# Fragment cache entries (pure islands): the manifest names the fragments a page needs, and the
+# fragment entry redirects to a single-op content-addressed blob ([set(slot, node)]).
+MANIFEST_PATH = "/_reflux/manifest"
+FRAGMENT_PATH = "/_reflux/fragment"
 CACHE_PATH = "/cache/"
 # Static mode's uplink: one request in (`Outflow`), one action list out. The path suffix and query
 # are the page address, so a one-shot device stands where the client is.

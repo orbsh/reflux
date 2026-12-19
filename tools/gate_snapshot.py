@@ -38,6 +38,13 @@ def build_app(directory: Path) -> tuple[App, dict]:
     app = App(mode="hybrid", cache_dir=directory)
     state = {"hits": 0, "list": 0}
 
+    @app.island(pure=True)
+    def promo(scope, props):
+        return h.frame(
+            h.text("推荐片段", variant="muted", id="promo-title"),
+            h.text(props["tag"], variant="muted", id="promo-tag"),
+        )
+
     @app.page("/goods/{gid}", title="商品", pure=True)
     def goods(ctx: Context, match):
         price = signals.Signal(79).bind(ctx.slot / "goods" / "price").view(
@@ -46,6 +53,7 @@ def build_app(directory: Path) -> tuple[App, dict]:
         return h.frame(
             h.text("机械键盘", variant="heading-1"),
             h.text("87 键 · 热插拔", variant="muted"),
+            h.island(promo, key="promo", props={"tag": "热门"}),
             h.frame(source=price.slot, id="goods-price"),
             h.loom(
                 h.button("改价"),
@@ -76,6 +84,13 @@ def build_static_app(directory: Path) -> tuple[App, dict]:
     app = App(mode="static", cache_dir=directory)
     state = {"hits": 0}
 
+    @app.island(pure=True)
+    def badge(scope, props):
+        return h.frame(
+            h.text("静态片段", variant="muted", id="static-frag"),
+            h.text(props["tag"], variant="muted", id="static-frag-tag"),
+        )
+
     @app.page("/item/{iid}", title="商品", pure=True)
     def item(ctx: Context, match):
         price = signals.Signal(0).bind(ctx.slot / "item" / "price").view(
@@ -84,6 +99,7 @@ def build_static_app(directory: Path) -> tuple[App, dict]:
         return h.frame(
             h.text("静态页", variant="heading-1"),
             h.text("无 socket · POST 上行", variant="muted"),
+            h.island(badge, key="badge", props={"tag": "片段"}),
             h.frame(source=price.slot, id="item-price"),
             h.loom(
                 h.button("查询价格"),
@@ -117,10 +133,19 @@ def main() -> int:
     app, state = build_app(directory)
     try:
         with open_page(path="/goods/1", app=app, settle=0.6) as (cdp, _base):
+            fragment_loaded = wait_for(
+                lambda: "推荐片段" in str(cdp.eval("document.body.innerText") or "")
+            )
             text = cdp.eval("document.body.innerText") or ""
             checks.append((
                 "the cached structure renders the static content",
-                "机械键盘" in text and "87 键 · 热插拔" in text,
+                bool(
+                    fragment_loaded
+                    and "机械键盘" in text
+                    and "87 键 · 热插拔" in text
+                    and "推荐片段" in text
+                    and "热门" in text
+                ),
                 f"text={text[:120]!r}",
             ))
             priced = wait_for(lambda: "¥79" in str(cdp.eval("document.body.innerText") or ""))
@@ -197,8 +222,11 @@ def main() -> int:
             ) or ""
             checks.append((
                 "navigation fetched the page entry from the cache",
-                "/_reflux/page/list" in resources and "/_reflux/page/goods/1" in resources,
-                f"pageEntries={resources.count('_reflux/page/')}",
+                "/_reflux/page/list" in resources
+                and "/_reflux/page/goods/1" in resources
+                and "/_reflux/manifest/goods/1" in resources
+                and "/_reflux/fragment/promo/" in resources,
+                f"pageEntries={resources.count('_reflux/page/')} fragmentEntries={resources.count('_reflux/fragment/')}",
             ))
             errors = console_errors(cdp)
             checks.append(("no console errors", not errors, f"errors={errors[:2]}"))
@@ -209,10 +237,19 @@ def main() -> int:
     static_app, static_state = build_static_app(static_directory)
     try:
         with open_page(path="/item/1", app=static_app, settle=0.6) as (cdp, _base):
+            fragment_loaded = wait_for(
+                lambda: "静态片段" in str(cdp.eval("document.body.innerText") or "")
+            )
             text = str(cdp.eval("document.body.innerText") or "")
             checks.append((
                 "static mode renders the cached structure without a socket",
-                "静态页" in text and "无 socket · POST 上行" in text,
+                bool(
+                    fragment_loaded
+                    and "静态页" in text
+                    and "无 socket · POST 上行" in text
+                    and "静态片段" in text
+                    and "片段" in text
+                ),
                 f"text={text[:120]!r}",
             ))
             static_entry = (
