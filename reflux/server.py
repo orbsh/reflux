@@ -18,7 +18,6 @@ callers — the gates, `tools/serve.py`, `tools/cdp.py` — already speak.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import mimetypes
 import re
@@ -277,17 +276,21 @@ def build_application(
             remainder = raw_path[len(PAGE_PATH) :]
             path = remainder if remainder else "/"
             query = parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
-            page = await snapshots.page(path, query)
+            page = await snapshots.page_info(path, query)
             if page is None:
                 return web.Response(status=404, text="nothing cached for this address")
-            body, digest, _static = page
-            response = web.Response(
-                status=200, body=body, content_type=snapshots.blob_content_type
+            page_digest, digest, _static = page
+            location = snapshots.blob_url(page_digest)
+            separator = "&" if "?" in location else "?"
+            return web.Response(
+                status=302,
+                headers={
+                    "Location": f"{location}{separator}structure={digest}",
+                    "Cache-Control": LOOKUP_CACHE,
+                    "X-Reflux-Hash": digest,
+                    "X-Reflux-Page-Hash": page_digest,
+                },
             )
-            response.headers["Cache-Control"] = LOOKUP_CACHE
-            response.headers["X-Reflux-Hash"] = digest
-            response.headers["X-Reflux-Page-Hash"] = hashlib.sha256(body).hexdigest()
-            return response
 
         if raw_path == UPLINK_PATH or raw_path.startswith(UPLINK_PATH + "/"):
             if snapshots is None or app is None or getattr(app, "mode", None) != "static":

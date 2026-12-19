@@ -153,7 +153,7 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 
 生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.acc` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
 
-下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.acc`（`CACHE_PATH`；`cache_codec="json"` 时为 `.json`）；页内导航入口 `/_reflux/page/<path>[?query]`（`PAGE_PATH`）直接回 200 页面半段（去掉根 `create(shell)`），带完整结构哈希 `X-Reflux-Hash` 和页面半段哈希 `X-Reflux-Page-Hash`；`/_reflux/boot` 的 `snapshot` 项给出 `entry`、`mode`（hybrid 另给 `page`，static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
+下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.acc`（`CACHE_PATH`；`cache_codec="json"` 时为 `.json`）；页内导航入口 `/_reflux/page/<path>[?query]`（`PAGE_PATH`）302 到页面半段的内容寻址块 `/cache/<pagehash>.acc?structure=<fullhash>`（去掉根 `create(shell)` 的页面半段也按自身 sha256 存为不可变 blob，302 带完整结构哈希 `X-Reflux-Hash` 与页面半段哈希 `X-Reflux-Page-Hash`）；`/_reflux/boot` 的 `snapshot` 项给出 `entry`、`mode`（hybrid 另给 `page`，static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
 
 ## 八、审计：发现不变量破坏
 

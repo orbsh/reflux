@@ -315,13 +315,14 @@ cacheable. `App(mode="hybrid", cache_dir=…)` materializes the structure frame 
 `set routes`) of every `@pure` route and serves it content-addressed — `GET /_reflux/frame/<path>[?query]`
 (short cache, 302) redirects to the blob URL — and the page runtime fetches it before opening the
 socket; `hello` carries `snapshot: <hash>` so the socket sends only the dynamic seeds. In-app
-navigation in hybrid mode fetches `GET /_reflux/page/<path>[?query]` (the same structure without the
-root `create(shell)`, only the `routes` ops), mounts it into the existing shell without a full reload,
-and tells the socket the page snapshot hash; a static pure page then needs no live draw at all, while
-a dynamic page gets only its seeds over the socket. `App(mode="static")` has no socket: uplinks POST
-one `Outflow` in and one action list out. Cached blobs are binary `acc` frames (`.acc`,
-`application/octet-stream`) by default; `App(cache_codec="json")` opts into readable JSON (`.json`,
-`application/json`). The cache directory defaults to `.reflux-cache/`;
+navigation in hybrid mode fetches `GET /_reflux/page/<path>[?query]` (short-cache 302 to the
+page-half blob under its own hash; the structure without the root `create(shell)`, only the
+`routes` ops), mounts it into the existing shell without a full reload, and tells the socket the
+page snapshot hash; a static pure page then needs no live draw at all, while a dynamic page gets
+only its seeds over the socket. `App(mode="static")` has no socket: uplinks POST one `Outflow` in
+and one action list out. Cached blobs are binary `acc` frames (`.acc`, `application/octet-stream`)
+by default; `App(cache_codec="json")` opts into readable JSON (`.json`, `application/json`). The
+cache directory defaults to `.reflux-cache/`;
 `App(audit_interval=…, audit_disable_after=…)` configures the audit. Design:
 `docs/ideas/static-materializer.md`.
 

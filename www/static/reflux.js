@@ -311,11 +311,14 @@ function snapshotTransport(config) {
       const response = await fetch(base + config.page + path + search);
       if (!response.ok) return null;
       const bytes = new Uint8Array(await response.arrayBuffer());
-      const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
+      const resolved = new URL(response.url, location.href);
+      const fromUrl = (resolved.pathname.match(/\/([0-9a-f]{64})\.(?:acc|json)$/) || [])[1] || null;
       return {
         bytes,
-        hash: response.headers.get("X-Reflux-Hash") || fromUrl,
-        pageHash: response.headers.get("X-Reflux-Page-Hash") || null,
+        // 页面入口 302 到页面半段哈希块；完整结构哈希随 Location 的 `structure` 参数带过来，
+        // 重连 hello 仍要用它对齐整帧，`pageHash` 才是导航承诺的页面半段哈希。
+        hash: resolved.searchParams.get("structure") || response.headers.get("X-Reflux-Hash") || fromUrl,
+        pageHash: response.headers.get("X-Reflux-Page-Hash") || fromUrl,
       };
     } catch {
       return null;

@@ -1102,10 +1102,10 @@ class App:
         promised = promised if isinstance(promised, str) and promised else None
         device.snapshot = None
         if promised is not None and self.snapshots is not None and self.mode == "hybrid":
-            page = await self.snapshots.page(device.path, device.query)
+            page = await self.snapshots.page_info(device.path, device.query)
             if page is not None:
-                body, _, static = page
-                if hashlib.sha256(body).hexdigest() == promised and static:
+                page_digest, _, static = page
+                if page_digest == promised and static:
                     layout = {
                         name: entry
                         for name, entry in device.landings.items()

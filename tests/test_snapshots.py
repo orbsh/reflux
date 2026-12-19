@@ -424,26 +424,42 @@ class TestTheHttpEntries(unittest.TestCase):
         finally:
             served.close()
 
-    def test_page_entry_returns_the_routes_half_and_the_full_hash(self) -> None:
+    def test_page_entry_redirects_to_the_page_half_blob(self) -> None:
         app, calls = self.make_app()
         served = self.Served(app)
         try:
-            status, headers, body = served.request(PAGE_PATH + "/goods/1")
-            self.assertEqual(status, 200)
-            self.assertEqual(headers["content-type"], "application/octet-stream")
+            status, headers, _ = served.request(PAGE_PATH + "/goods/1")
+            self.assertEqual(status, 302)
             self.assertIn("max-age=30", headers["cache-control"])
             digest = headers["x-reflux-hash"]
-            self.assertEqual(headers["x-reflux-page-hash"], hashlib.sha256(body).hexdigest())
+            page_digest = headers["x-reflux-page-hash"]
+            self.assertEqual(
+                headers["location"],
+                f"{CACHE_PATH}{page_digest}.acc?structure={digest}",
+            )
             frame_status, frame_headers, _ = served.request(FRAME_PATH + "/goods/1")
             self.assertEqual(frame_status, 302)
             self.assertEqual(frame_headers["x-reflux-hash"], digest)
+            self.assertEqual(calls["n"], 2)
+            status, blob_headers, body = served.request(headers["location"])
+            self.assertEqual(status, 200)
+            self.assertEqual(blob_headers["content-type"], "application/octet-stream")
+            self.assertEqual(
+                blob_headers["cache-control"], "public, max-age=31536000, immutable"
+            )
+            self.assertEqual(blob_headers["x-reflux-hash"], page_digest)
             ops = acc_codec.decode_frame(body)
             self.assertEqual([(op["action"], op["slot"]) for op in ops], [("set", ROUTES_SLOT)])
             self.assertNotIn("create", [op["action"] for op in ops])
-            self.assertEqual(calls["n"], 2)
-            page, page_digest, static = run_sync(app.snapshots.page("/goods/1"))
-            self.assertEqual(page_digest, digest)
+            page, page_full, static = run_sync(app.snapshots.page("/goods/1"))
+            self.assertEqual(page_full, digest)
+            self.assertEqual(hashlib.sha256(page).hexdigest(), page_digest)
             self.assertFalse(static)  # the price slot binds remote data
+            # a hit does not draw again; the page entry redirects from the memoized page digest
+            status, again, _ = served.request(PAGE_PATH + "/goods/1")
+            self.assertEqual(status, 302)
+            self.assertEqual(again["location"], headers["location"])
+            self.assertEqual(calls["n"], 2)
         finally:
             served.close()
 

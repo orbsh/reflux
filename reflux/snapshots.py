@@ -5,7 +5,9 @@ The frame a page draws has two kinds of operations: the structure frame (`create
 an imperative `ctx.slot(...).set(...)`). Only the structure frame is a function of the route and
 its parameters, so this layer caches that frame — content-addressed, served as static binary
 `acc` frames by default (`App(cache_codec="json")` for the readable form) — and leaves every slot
-write to the live channel (hybrid's WebSocket, or static's one-shot POST).
+write to the live channel (hybrid's WebSocket, or static's one-shot POST). The page-half view
+(used by hybrid in-app navigation) is derived from the cached structure, stored content-addressed
+under its own sha256 as well, and served through a short-cached 302 just like the full frame.
 
     from reflux import App
     app = App(mode="hybrid")           # dynamic by default; "static" serves frames + POST only
@@ -574,6 +576,7 @@ class SnapshotCache:
         self._locations: dict[tuple, tuple[str, dict[str, list[str]]]] = {}
         self._hits: dict[tuple, int] = {}
         self._audited: dict[tuple, float] = {}
+        self._page_info: OrderedDict[str, tuple[str, bool]] = OrderedDict()
         self._mismatch_counts: dict[str, int] = {}
         self._warned_at: dict[str, float] = {}
         self._auditing: set[tuple] = set()
@@ -716,19 +719,19 @@ class SnapshotCache:
             future.set_result(digest)
         return digest
 
-    async def page(
-        self, path: str, query: dict[str, list[str]] | None = None
-    ) -> tuple[bytes, str, bool] | None:
-        """The page-only frame for an in-app navigation: bytes, full structure hash, is-static.
+    async def _page_for(self, digest: str) -> tuple[str, bool] | None:
+        """The page-half blob for a full structure digest: (page digest, is-static).
 
-        Resolves (and materializes on a miss) through the same entry as the initial frame, then
-        strips the root shell create from the cached blob. The hash is the *full* structure hash,
-        so the client can send it with `reflux:nav` and the server can compare its live composition
-        against the exact cached version. None means the address has no cacheable structure.
+        The page half is derived from the cached full structure (root `create(shell)` stripped)
+        and stored as its own content-addressed blob under its sha256, so the page entry can 302
+        to it just like the frame entry redirects to the full blob. The digest -> page-digest map
+        is a bounded in-memory memo; after a restart the first page request re-derives and ensures
+        the blob exists.
         """
-        digest = await self.resolve(path, query)
-        if digest is None:
-            return None
+        cached = self._page_info.get(digest)
+        if cached is not None:
+            self._page_info.move_to_end(digest)
+            return cached
         raw = await asyncio.to_thread(self.blobs.get, digest)
         if raw is None:
             return None
@@ -736,7 +739,46 @@ class SnapshotCache:
         ops = page_ops(frame)
         if not ops:
             return None
-        return frame_bytes(ops, codec=self.codec), digest, static_page_ops(ops)
+        page_raw = frame_bytes(ops, codec=self.codec)
+        page_digest = hashlib.sha256(page_raw).hexdigest()
+        await asyncio.to_thread(self.blobs.put_if_absent, page_digest, page_raw)
+        info = (page_digest, static_page_ops(ops))
+        self._page_info[digest] = info
+        self._page_info.move_to_end(digest)
+        while len(self._page_info) > 4096:
+            self._page_info.popitem(last=False)
+        return info
+
+    async def page_info(
+        self, path: str, query: dict[str, list[str]] | None = None
+    ) -> tuple[str, str, bool] | None:
+        """The page-half entry for an in-app navigation: (page hash, full structure hash, static).
+
+        Resolves (and materializes on a miss) through the same entry as the initial frame, derives
+        the page-only blob and stores it content-addressed under its own sha256. None means the
+        address has no cacheable structure.
+        """
+        digest = await self.resolve(path, query)
+        if digest is None:
+            return None
+        info = await self._page_for(digest)
+        if info is None:
+            return None
+        page_digest, static = info
+        return page_digest, digest, static
+
+    async def page(
+        self, path: str, query: dict[str, list[str]] | None = None
+    ) -> tuple[bytes, str, bool] | None:
+        """The page-only frame bytes, full structure hash, and is-static flag for one address."""
+        info = await self.page_info(path, query)
+        if info is None:
+            return None
+        page_digest, digest, static = info
+        raw = await asyncio.to_thread(self.blobs.get, page_digest)
+        if raw is None:
+            return None
+        return raw, digest, static
 
     async def _build(
         self,
