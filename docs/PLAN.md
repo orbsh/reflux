@@ -262,4 +262,4 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 ## 开放问题（待方案/实现）
 
-- [ ] fragment/section 级缓存入口：一个页面内多个各自独立更新、独立失效的纯片段如何拥有自己的缓存键、blob 与挂载入口；方案见 `docs/adr/0012-fragment-level-cache.md`（Proposed）
+- [ ] fragment/section 级缓存入口：一个页面内多个各自独立更新、独立失效的纯片段如何拥有自己的缓存键、blob 与挂载入口；方案见 `docs/adr/0012-fragment-level-cache.md`（Proposed，复用 `@app.island(pure=True)` 与 `h.island(...)`，不新增 `@app.fragment`）
