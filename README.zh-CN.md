@@ -16,7 +16,8 @@
   缓存结构帧 + WebSocket、或缓存结构帧 + POST 上行（无 socket、无认证）。`@app.page(..., pure=True)`
   声明哪些路由可缓存；hybrid 在 socket 建立前先用 CDN 送来的结构帧完成首屏，static 把同一页面
   变成无需 socket 的 HTML/JSON 服务。
-- **构造上就是 CDN 原生。** 缓存单位是内容寻址的**结构帧**（`sha256.json`）——永久不可变，按
+- **构造上就是 CDN 原生。** 缓存单位是内容寻址的**结构帧**（`sha256.acc`，默认二进制 `acc`，
+  `App(cache_codec="json")` 可切可读 JSON）——永久不可变，按
   `prefix` 写到 S3，按 `cdn_base`/`cdn_prefix` 从 CDN 读取，通过一个 30 秒短缓存的 302 查表到达。
   没有构建步骤，也不需要 purge：失效接口（`app.snapshots.delete` / `delete_route` / `clear`）只
   删索引条目，新内容得到新 URL。以 `extensions/s3_cache` 扩展形态提供（`reflux[s3]`）。
@@ -282,7 +283,9 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 `App(mode="hybrid", cache_dir=…)` 为每个 `@pure` 路由物化结构帧（`create` 外壳 + `set routes`）并按
 内容寻址伺服——`GET /_reflux/frame/<path>[?query]`（短缓存 302）重定向到 blob URL——页面 runtime
 在开 socket 前取它；`hello` 带 `snapshot: <hash>`，所以 socket 只发送动态种子帧。`App(mode="static")`
-没有 socket：上行 POST 一次 `Outflow` 进去，一条动作列表出来。缓存目录默认 `.reflux-cache/`；
+没有 socket：上行 POST 一次 `Outflow` 进去，一条动作列表出来。缓存块默认是二进制 `acc` 帧
+（`.acc`、`application/octet-stream`），`App(cache_codec="json")` 可切回可读 JSON（`.json`、
+`application/json`）。缓存目录默认 `.reflux-cache/`；
 `App(audit_interval=…, audit_disable_after=…)` 配置审计。设计见
 `docs/ideas/static-materializer.md`。
 
@@ -346,15 +349,15 @@ hydration 去取价格、维护自己的状态并 patch DOM，最后还要补一
 | 平面 | 谁伺服 | 放什么 | 缓存 |
 | --- | --- | --- | --- |
 | 源站（reflux 应用） | `/`、`/_reflux/boot`、`/_reflux/frame/<path>`、`/ws`、`/_reflux/uplink` | HTML 外壳、启动配置、路由→哈希查表（302）、实时通道、上行 | `no-cache`；只有 302 短缓存（`public, max-age=30`） |
-| blob 存储（S3 兼容） | 源站写，CDN 读 | `<prefix><sha256>.json` 结构帧，`Content-Type: application/json`，`Cache-Control: public, max-age=31536000, immutable` | 永久不可变 |
-| CDN 边缘 | 挡在 blob 存储前面 | `<cdn_base>/<cdn_prefix><sha256>.json` | 不可变 + 边缘 TTL |
+| blob 存储（S3 兼容） | 源站写，CDN 读 | `<prefix><sha256>.acc` 结构帧，`Content-Type: application/octet-stream`，`Cache-Control: public, max-age=31536000, immutable` | 永久不可变 |
+| CDN 边缘 | 挡在 blob 存储前面 | `<cdn_base>/<cdn_prefix><sha256>.acc` | 不可变 + 边缘 TTL |
 
 ```
 browser ──GET /goods/1──────────────► 源站: HTML 外壳 (no-cache)
-browser ──GET /_reflux/frame/goods/1► 源站: 302 Location: <cdn_base>/<cdn_prefix><hash>.json (max-age=30)
-browser ──GET <cdn_base>/<cdn_prefix><hash>.json► CDN ──miss──► S3 对象
+browser ──GET /_reflux/frame/goods/1► 源站: 302 Location: <cdn_base>/<cdn_prefix><hash>.acc (max-age=30)
+browser ──GET <cdn_base>/<cdn_prefix><hash>.acc► CDN ──miss──► S3 对象
 browser ──WS /ws 或 POST /_reflux/uplink/...► 源站: 只有槽写/上行经过这里
-源站    ──PUT s3://<bucket>/<prefix><hash>.json──► S3 (首次物化时)
+源站    ──PUT s3://<bucket>/<prefix><hash>.acc──► S3 (首次物化时)
 ```
 
 页面 runtime 跟随 302 从 CDN 读取帧（CDN 必须配 CORS 允许页面源）。源站的 `/_reflux/frame/...`
@@ -377,9 +380,9 @@ extensions.load(
     enabled=["s3_cache"],
     settings={"extension": {"s3_cache": {
         "bucket": "my-reflux-cache",
-        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.json
+        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.acc
         "cdn_base": "https://cdn.example.com",
-        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.json
+        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.acc
         "region": "eu-west-1",          # 可选；S3 兼容存储用 endpoint_url/path_style
     }}},
 )
@@ -387,7 +390,9 @@ extensions.load(
 
 `bucket` 与 `cdn_base` 必填；`prefix` 与 `cdn_prefix` 默认空（桶根、CDN 根）。凭据走 boto3 的正常
 链（环境变量、实例角色、配置文件），不放在扩展配置里。不加载扩展时，blob 留在 `.reflux-cache/`
-（或 `cache_dir=...`），`/_reflux/frame/...` 重定向到源站的 `/cache/<hash>.json`。
+（或 `cache_dir=...`），`/_reflux/frame/...` 重定向到源站的 `/cache/<hash>.acc`。后缀与
+Content-Type 跟随 `App(cache_codec=...)`（默认 `acc`；`json` 在源站和 S3 都用 `.json` /
+`application/json`）。
 
 ### 不需要 purge 的失效
 

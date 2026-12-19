@@ -183,16 +183,16 @@ class TestS3Extension(unittest.TestCase):
         self.assertEqual(type(app.snapshots.blobs).__name__, "S3BlobStore")
 
         digest = run_sync(app.snapshots.resolve("/item/1"))
-        key = f"deploy/cache/{digest}.json"
+        key = f"deploy/cache/{digest}.acc"
         self.assertIn(key, client.objects)
         self.assertEqual(client.objects[key][0], "bucket")
         put = client.puts[0]
-        self.assertEqual(put["ContentType"], "application/json")
+        self.assertEqual(put["ContentType"], "application/octet-stream")
         self.assertIn("immutable", put["CacheControl"])
         self.assertEqual(put["Body"], app.snapshots.blobs.get(digest))
         self.assertEqual(
             app.snapshots.blob_url(digest),
-            f"https://cdn.example.com/assets/{digest}.json",
+            f"https://cdn.example.com/assets/{digest}.acc",
         )
         # a second hit does not write again
         self.assertEqual(run_sync(app.snapshots.resolve("/item/1")), digest)
@@ -203,11 +203,11 @@ class TestS3Extension(unittest.TestCase):
             status, headers, _ = served.request(FRAME_PATH + "/item/1")
             self.assertEqual(status, 302)
             self.assertEqual(
-                headers["location"], f"https://cdn.example.com/assets/{digest}.json"
+                headers["location"], f"https://cdn.example.com/assets/{digest}.acc"
             )
             self.assertEqual(headers["x-reflux-hash"], digest)
             # origin fallback still reads the blob from the store when asked directly
-            status, _, body = served.request(f"/cache/{digest}.json")
+            status, _, body = served.request(f"/cache/{digest}.acc")
             self.assertEqual(status, 200)
             self.assertEqual(body, client.objects[key][1])
         finally:
@@ -228,8 +228,8 @@ class TestS3Extension(unittest.TestCase):
         self.assertTrue(app.snapshots.delete("/p/1"))
         new = run_sync(app.snapshots.resolve("/p/1"))
         self.assertNotEqual(old, new)
-        self.assertIn(f"deploy/cache/{old}.json", client.objects)
-        self.assertIn(f"deploy/cache/{new}.json", client.objects)
+        self.assertIn(f"deploy/cache/{old}.acc", client.objects)
+        self.assertIn(f"deploy/cache/{new}.acc", client.objects)
 
     def test_blob_store_errors_are_misses_and_bad_digests_are_refused(self) -> None:
         app = self.make_app()
@@ -243,7 +243,8 @@ class TestS3Extension(unittest.TestCase):
         store.put_if_absent(missing, b"one")
         store.put_if_absent(missing, b"two")
         self.assertEqual(len(client.puts), 1)
-        self.assertEqual(client.puts[0]["Key"], f"p/{missing}.json")
+        self.assertEqual(client.puts[0]["Key"], f"p/{missing}.acc")
+        self.assertEqual(client.puts[0]["ContentType"], "application/octet-stream")
         self.assertEqual(store.get(missing), b"one")
         with self.assertRaises(ValueError):
             store.put_if_absent("short", b"x")
@@ -269,6 +270,24 @@ class TestS3Extension(unittest.TestCase):
         with self.assertRaises(RuntimeError) as caught:
             self.load(app)
         self.assertIn("reflux[s3]", str(caught.exception))
+
+    def test_s3_follows_the_json_cache_codec_when_opted_in(self) -> None:
+        app = App(mode="hybrid", cache_dir=tempfile.mkdtemp(prefix="reflux-s3-"), cache_codec="json")
+
+        @app.page("/item/{id}", pure=True)
+        def item(ctx, match):
+            return h.frame(h.text(f"item {match.params['id']}"))
+
+        self.load(app)
+        client = self.clients[0]
+        digest = run_sync(app.snapshots.resolve("/item/1"))
+        key = f"deploy/cache/{digest}.json"
+        self.assertIn(key, client.objects)
+        self.assertEqual(client.puts[0]["ContentType"], "application/json")
+        self.assertEqual(
+            app.snapshots.blob_url(digest),
+            f"https://cdn.example.com/assets/{digest}.json",
+        )
 
     def test_dynamic_app_is_refused(self) -> None:
         app = App()

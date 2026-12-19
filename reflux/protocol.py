@@ -92,7 +92,8 @@ BOOT_PATH = "/_reflux/boot"
 
 # Snapshot cache paths (the frame entry and the immutable blob tree). Framework paths, like the
 # upload endpoint: the frame entry maps a page address to its structure frame and redirects to the
-# content-addressed blob, and `/cache/<hash>.json` is served from the blob store.
+# content-addressed blob, and `/cache/<hash>.acc` (or `.json` with `cache_codec="json"`) is served
+# from the blob store.
 FRAME_PATH = "/_reflux/frame"
 CACHE_PATH = "/cache/"
 # Static mode's uplink: one request in (`Outflow`), one action list out. The path suffix and query

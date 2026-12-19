@@ -93,20 +93,20 @@ def cart(ctx, frame):
     pass
 ```
 
-实测（`FakeDevice(path="/goods/1")`，匿名 / ada 金 / bob 银）：
+实测（`FakeDevice(path="/goods/1")`，匿名 / ada 金 / bob 银；下面用 JSON 可读形式展示动作列表，括号里另给默认 `acc` 编码的字节数/哈希）：
 
 ```
-匿名 种子帧（121 字节，sha256=c1a463ebe49f196d…，不进缓存）
+匿名 种子帧（JSON 121 字节 / acc 68 字节，sha256 JSON=c1a463ebe49f196d…、acc=fd825dbfbe00213e…，不进缓存）
 [{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥99.00", "scope": "remote"}, "type": "text"}}]
-ada 种子帧（121 字节，sha256=de5b3dcf2eab1716…，不进缓存）
+ada 种子帧（JSON 121 字节，sha256=de5b3dcf2eab1716…，不进缓存）
 [{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥79.00", "scope": "remote"}, "type": "text"}}]
-bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
+bob 种子帧（JSON 121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 [{"action": "set", "slot": "goods.price", "data": {"source": {"default": "¥89.00", "scope": "remote"}, "type": "text"}}]
-结构帧（三人相同，1195 字节，sha256=418990894a4d53b6…，进缓存）
+结构帧（三人相同；JSON 1195 字节 sha256=418990894a4d53b6…，默认 acc 763 字节 sha256=6abe250811c9a94d…，进缓存）
 [{"action": "create", "slot": "", "data": {"attrs": {"grid": {"grid-template-rows": "1fr", "height": "100vh"}}, "children": [{"id": "routes", "source": {"scope": "remote", "slot": "routes"}, "type": "frame"}], "id": "shell", "type": "frame"}}, {"action": "set", "slot": "routes", "data": {"children": [{"children": [{"source": {"default": "/goods/1", "scope": "remote"}, "type": "text"}], "id": "reflux:path", "type": "frame"}, {"children": [{"source": {"default": "商品", "scope": "remote"}, "type": "text"}], "id": "reflux:title", "type": "frame"}, {"children": [{"attrs": {"class": ["rx-heading-1"]}, "source": {"default": "机械键盘", "scope": "remote"}, "type": "text"}, {"attrs": {"class": ["rx-muted"]}, "source": {"default": "87 键 · 热插拔", "scope": "remote"}, "type": "text"}, {"id": "goods-price", "source": {"scope": "remote", "slot": "goods.price"}, "type": "frame"}, {"attrs": {"submit": ["button"]}, "children": [{"attrs": {"oneshot": false}, "source": {"default": "加入购物车", "scope": "remote"}, "type": "button"}], "id": "goods-cart", "sink": {"dest": "goods.cart", "scope": "remote"}, "type": "loom"}], "type": "frame"}], "id": "page-root", "type": "frame"}}]
 ```
 
-一次访问（hybrid）的走法：物化用匿名设备，只把结构帧落成 `/cache/418990…json`，三条种子帧都不进缓存（它们随身份不同，正好是槽值）。会员 ada 打开页面，先渲染缓存结构帧：商品名、描述、按钮立刻在，`goods-price` 节点已绑定 `goods.price` 槽，槽未写时是空的；随后 WS 发 hello 带结构哈希，服务端按真实身份重画，结构哈希相同，只回那条 `set goods.price ¥79.00` 种子帧，价格填上，结构不重建。bob 拿到 `¥89.00`，用的是同一份结构帧。调价时改这条连接的 Signal（或按设备写同一个槽；视图已注册在 `app.views["goods.price"]`，`Slot.set` 会套用 `h.text(f"¥{v}")`），产生的 `set` 帧经 WS 推给它，每个会员按自己的价格推，不动共享缓存。注意 Signal 在绘制时按槽名登记在 `ctx.data` 的 cells 里、重画会拿回旧的那个（`signals.py:148-156`），所以调价要改 Signal 值或写槽，不能靠重画换价。首屏价格要等 WS 连上后到，这是 hybrid 的预期：静态部分先显示，动态部分后到。会员价要求身份，static 模式做不了，这也是「静态内容用混合优化」的理由。
+一次访问（hybrid）的走法：物化用匿名设备，只把结构帧落成 `/cache/<hash><ext>`（默认 acc：`/cache/6abe25…acc`，763 字节；`cache_codec="json"` 时是 `/cache/418990…json`，1195 字节），三条种子帧都不进缓存（它们随身份不同，正好是槽值）。会员 ada 打开页面，先渲染缓存结构帧：商品名、描述、按钮立刻在，`goods-price` 节点已绑定 `goods.price` 槽，槽未写时是空的；随后 WS 发 hello 带结构哈希，服务端按真实身份重画，结构哈希相同，只回那条 `set goods.price ¥79.00` 种子帧，价格填上，结构不重建。bob 拿到 `¥89.00`，用的是同一份结构帧。调价时改这条连接的 Signal（或按设备写同一个槽；视图已注册在 `app.views["goods.price"]`，`Slot.set` 会套用 `h.text(f"¥{v}")`），产生的 `set` 帧经 WS 推给它，每个会员按自己的价格推，不动共享缓存。注意 Signal 在绘制时按槽名登记在 `ctx.data` 的 cells 里、重画会拿回旧的那个（`signals.py:148-156`），所以调价要改 Signal 值或写槽，不能靠重画换价。首屏价格要等 WS 连上后到，这是 hybrid 的预期：静态部分先显示，动态部分后到。会员价要求身份，static 模式做不了，这也是「静态内容用混合优化」的理由。
 
 ## 五、路由处理与物化
 
@@ -116,7 +116,7 @@ bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 
 一条请求的走法（以 `/goods/1` 为例）：
 
-- static：浏览器 GET /goods/1 拿文档（`index.html`），客户端起来后取该地址的结构帧；命中索引直接给 `/cache/<hash>.json`，miss 就物化再给。点击「下单」发 `POST {dest, id, data}` 到上行端点，响应是动作列表帧。
+- static：浏览器 GET /goods/1 拿文档（`index.html`），客户端起来后取该地址的结构帧；命中索引直接给 `/cache/<hash>.acc`，miss 就物化再给。点击「下单」发 `POST {dest, id, data}` 到上行端点，响应是动作列表帧。
 - hybrid：结构帧那条路相同；随后客户端开 WS 发 hello（带结构帧哈希），同版本只补动态帧，不同版本整页重画；交互走 WS。
 - dynamic：打开 WS 发 hello，服务端 `_draw` 下发首帧，没有缓存层。
 
@@ -149,11 +149,11 @@ BlobStore（不可变、内容寻址）：put_if_absent(hash, bytes)、get(hash)
 RouteIndex（可变映射）：lookup(route, values, query)、put(route, values, query, hash)、batch(entries)、entries()、delete(route, values, query)、delete_route(route)
 ```
 
-实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。落地的是 `LocalBlobStore`（默认目录 `.reflux-cache/`，`App(cache_dir=...)` 可指定）与 `MemoryRouteIndex`（每路由按参数值逐级嵌套字典，LRU 封顶 4096）；`entries()` 给审计用（`warm` 未做，CDN 侧落写）。S3 与 CDN 以扩展形态落地在 `extensions/s3_cache`（`extensions.load(app, roots=["extensions"], enabled=["s3_cache"], settings={"extension": {"s3_cache": {...}}})`；需 `pip install reflux[s3]`）：`blobs` 换成 `S3BlobStore`，对象键 `<prefix><digest>.json`（put 带 `Content-Type: application/json` 与 immutable `Cache-Control`，`exists/get` 走 S3 并在进程内记住已知哈希）；`bucket`/`cdn_base` 必填，`prefix`（S3 键前缀）/`cdn_prefix`（CDN URL 路径前缀）/`region`/`endpoint_url`/`path_style` 可选；`SnapshotCache.set_cdn(cdn_base, cdn_prefix)` 后 `blob_url(digest)` 返回 `<cdn_base>/<cdn_prefix><hash>.json`，帧入口 302 直接指向 CDN，浏览器从 CDN 读块（CORS 归部署方配置），应用服务器不在 blob 读路径上。显式失效：`app.snapshots.delete(path, query?)` 删一条路由键（query 只在路由声明 `pure={"query": True}` 时参与键）、`delete_route(pattern)` 删整个路由模式的所有参数键并清审计状态（被 `disable_after` 停用的路由重新启用）、`clear()` 清空索引；只动可变索引，不可变块保留（CDN 仍可能缓存旧 302 最多 30s，新内容产生新哈希，不需要 purge）。多实例共享桶与 CDN，索引是每实例内存，失效只作用于本实例（要逐实例调用或换共享 `RouteIndex`）。
+实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。落地的是 `LocalBlobStore`（默认目录 `.reflux-cache/`，`App(cache_dir=...)` 可指定；文件后缀跟随 `cache_codec`，默认 `.acc`）与 `MemoryRouteIndex`（每路由按参数值逐级嵌套字典，LRU 封顶 4096）；`entries()` 给审计用（`warm` 未做，CDN 侧落写）。缓存编码默认是 `acc` 二进制（`App(cache_codec="json")` 可选回 JSON；后缀 `.acc`/`.json` 与 Content-Type `application/octet-stream`/`application/json` 随 codec 变化，审计解码与 hello 哈希对齐同用该 codec）。S3 与 CDN 以扩展形态落地在 `extensions/s3_cache`（`extensions.load(app, roots=["extensions"], enabled=["s3_cache"], settings={"extension": {"s3_cache": {...}}})`；需 `pip install reflux[s3]`）：`blobs` 换成 `S3BlobStore`，对象键 `<prefix><digest><ext>`（put 带与 codec 匹配的 `Content-Type` 与 immutable `Cache-Control`，`exists/get` 走 S3 并在进程内记住已知哈希）；`bucket`/`cdn_base` 必填，`prefix`（S3 键前缀）/`cdn_prefix`（CDN URL 路径前缀）/`region`/`endpoint_url`/`path_style` 可选；`SnapshotCache.set_cdn(cdn_base, cdn_prefix)` 后 `blob_url(digest)` 返回 `<cdn_base>/<cdn_prefix><hash><ext>`，帧入口 302 直接指向 CDN，浏览器从 CDN 读块（CORS 归部署方配置），应用服务器不在 blob 读路径上。显式失效：`app.snapshots.delete(path, query?)` 删一条路由键（query 只在路由声明 `pure={"query": True}` 时参与键）、`delete_route(pattern)` 删整个路由模式的所有参数键并清审计状态（被 `disable_after` 停用的路由重新启用）、`clear()` 清空索引；只动可变索引，不可变块保留（CDN 仍可能缓存旧 302 最多 30s，新内容产生新哈希，不需要 purge）。多实例共享桶与 CDN，索引是每实例内存，失效只作用于本实例（要逐实例调用或换共享 `RouteIndex`）。
 
-生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.json` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
+生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.acc` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
 
-下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.json`（`CACHE_PATH`）；`/_reflux/boot` 的 `snapshot` 项给出 `entry` 与 `mode`（static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
+下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.acc`（`CACHE_PATH`；`cache_codec="json"` 时为 `.json`）；`/_reflux/boot` 的 `snapshot` 项给出 `entry` 与 `mode`（static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
 
 ## 八、审计：发现不变量破坏
 

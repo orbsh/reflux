@@ -211,7 +211,7 @@ Fluxen 那边是 `upload` 字段（带 `tag` 的字段，值是记录信封 `{na
 
 ### CDN 原生部署
 
-默认 blob URL 是源站的 `/cache/<hash>.json`；配置 `SnapshotCache.set_cdn(cdn_base, cdn_prefix)`（或 `extensions/s3_cache` 扩展）后 302 指向 `<cdn_base>/<cdn_prefix><hash>.json`。该扩展（`pip install reflux[s3]`，用 `extensions.load(app, roots=["extensions"], enabled=["s3_cache"], settings={"extension": {"s3_cache": {...}}})` 加载）把 `blobs` 换成 S3 兼容存储（对象键 `<prefix><hash>.json`，写时带 `application/json` 与 immutable `Cache-Control`）并把读路径指向 CDN；`bucket`、`cdn_base` 必填，`prefix`/`cdn_prefix`/`region`/`endpoint_url`/`path_style` 可选，凭据走 boto3 默认链。源站只负责 HTML、启动配置、短缓存 302 查询与实时通道；CDN 从 S3 回源（需配 CORS）；路由索引是每实例内存（多实例共享桶与 CDN，失效要逐实例调用或换共享 `RouteIndex`）。设计见 `docs/ideas/static-materializer.md`。
+默认 blob URL 是源站的 `/cache/<hash>.acc`（二进制 `acc` 帧、`application/octet-stream`；`App(cache_codec="json")` 切到 `.json` / `application/json`）；配置 `SnapshotCache.set_cdn(cdn_base, cdn_prefix)`（或 `extensions/s3_cache` 扩展）后 302 指向 `<cdn_base>/<cdn_prefix><hash>.acc`。该扩展（`pip install reflux[s3]`，用 `extensions.load(app, roots=["extensions"], enabled=["s3_cache"], settings={"extension": {"s3_cache": {...}}})` 加载）把 `blobs` 换成 S3 兼容存储（对象键 `<prefix><hash><ext>`，写时带 codec 对应的 `Content-Type` 与 immutable `Cache-Control`）并把读路径指向 CDN；`bucket`、`cdn_base` 必填，`prefix`/`cdn_prefix`/`region`/`endpoint_url`/`path_style` 可选，凭据走 boto3 默认链。源站只负责 HTML、启动配置、短缓存 302 查询与实时通道；CDN 从 S3 回源（需配 CORS）；路由索引是每实例内存（多实例共享桶与 CDN，失效要逐实例调用或换共享 `RouteIndex`）。设计见 `docs/ideas/static-materializer.md`。
 
 ## 4. 页面与路由
 

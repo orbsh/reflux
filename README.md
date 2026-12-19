@@ -19,7 +19,8 @@ interface does.
   `@app.page(..., pure=True)` declares what can be cached; hybrid boots from a CDN-served frame
   before any socket opens, and static turns the same page into a socket-free HTML/JSON service.
 - **CDN-native by construction.** The cached unit is a content-addressed **structure frame**
-  (`sha256.json`) — immutable forever, written to S3 under `prefix`, read through a CDN at
+  (`sha256.acc`, binary `acc` by default; `App(cache_codec="json")` for readable JSON) — immutable
+  forever, written to S3 under `prefix`, read through a CDN at
   `cdn_base`/`cdn_prefix`, and reached through a 30-second 302 lookup. No build step and no purge:
   invalidation (`app.snapshots.delete` / `delete_route` / `clear`) drops an index entry, new content
   hashes to a new URL. Ships as the `extensions/s3_cache` extension (`reflux[s3]`).
@@ -314,8 +315,10 @@ cacheable. `App(mode="hybrid", cache_dir=…)` materializes the structure frame 
 `set routes`) of every `@pure` route and serves it content-addressed — `GET /_reflux/frame/<path>[?query]`
 (short cache, 302) redirects to the blob URL — and the page runtime fetches it before opening the
 socket; `hello` carries `snapshot: <hash>` so the socket sends only the dynamic seeds. `App(mode="static")`
-has no socket: uplinks POST one `Outflow` in and one action list out. The cache directory defaults to
-`.reflux-cache/`; `App(audit_interval=…, audit_disable_after=…)` configures the audit. Design:
+has no socket: uplinks POST one `Outflow` in and one action list out. Cached blobs are binary `acc`
+frames (`.acc`, `application/octet-stream`) by default; `App(cache_codec="json")` opts into readable
+JSON (`.json`, `application/json`). The cache directory defaults to `.reflux-cache/`;
+`App(audit_interval=…, audit_disable_after=…)` configures the audit. Design:
 `docs/ideas/static-materializer.md`.
 
 ## CDN-native architecture
@@ -381,15 +384,15 @@ different things: the cache holds the first, the live channel carries the second
 | plane | who serves it | what lives there | cache |
 | --- | --- | --- | --- |
 | origin (reflex app) | `/`, `/_reflux/boot`, `/_reflux/frame/<path>`, `/ws`, `/_reflux/uplink` | HTML shell, boot config, route to hash lookup (302), live channels, uplinks | `no-cache`; only the 302 is short-cached (`public, max-age=30`) |
-| blob store (S3-compatible) | written by the origin, read by the CDN | `<prefix><sha256>.json` structure frames, `Content-Type: application/json`, `Cache-Control: public, max-age=31536000, immutable` | immutable, forever |
-| CDN edge | in front of the blob store | `<cdn_base>/<cdn_prefix><sha256>.json` | immutable + edge TTL |
+| blob store (S3-compatible) | written by the origin, read by the CDN | `<prefix><sha256>.acc` structure frames, `Content-Type: application/octet-stream`, `Cache-Control: public, max-age=31536000, immutable` | immutable, forever |
+| CDN edge | in front of the blob store | `<cdn_base>/<cdn_prefix><sha256>.acc` | immutable + edge TTL |
 
 ```
 browser ──GET /goods/1──────────────► origin: HTML shell (no-cache)
-browser ──GET /_reflux/frame/goods/1► origin: 302 Location: <cdn_base>/<cdn_prefix><hash>.json (max-age=30)
-browser ──GET <cdn_base>/<cdn_prefix><hash>.json► CDN ──miss──► S3 object
+browser ──GET /_reflux/frame/goods/1► origin: 302 Location: <cdn_base>/<cdn_prefix><hash>.acc (max-age=30)
+browser ──GET <cdn_base>/<cdn_prefix><hash>.acc► CDN ──miss──► S3 object
 browser ──WS /ws or POST /_reflux/uplink/...► origin: only slot writes / uplinks travel here
-origin  ──PUT s3://<bucket>/<prefix><hash>.json──► S3 (on first materialization)
+origin  ──PUT s3://<bucket>/<prefix><hash>.acc──► S3 (on first materialization)
 ```
 
 The page runtime follows the 302 and reads the frame from the CDN (CORS on the CDN must allow the
@@ -414,9 +417,9 @@ extensions.load(
     enabled=["s3_cache"],
     settings={"extension": {"s3_cache": {
         "bucket": "my-reflux-cache",
-        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.json
+        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.acc
         "cdn_base": "https://cdn.example.com",
-        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.json
+        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.acc
         "region": "eu-west-1",          # optional; endpoint_url/path_style for S3-compatible stores
     }}},
 )
@@ -425,7 +428,9 @@ extensions.load(
 `bucket` and `cdn_base` are required; `prefix` and `cdn_prefix` default to empty (bucket root,
 CDN root). Credentials come from boto3's normal chain (environment, instance role, config file),
 not from the extension config. Without the extension, blobs stay in `.reflux-cache/` (or
-`cache_dir=...`) and `/_reflux/frame/...` redirects to the origin's `/cache/<hash>.json`.
+`cache_dir=...`) and `/_reflux/frame/...` redirects to the origin's `/cache/<hash>.acc`. Suffixes
+and Content-Types follow `App(cache_codec=...)` (`acc` default; `json` gives `.json` /
+`application/json` in both the origin and S3).
 
 ### Invalidation without purging
 

@@ -98,7 +98,7 @@ from .sdk.types import Accrete
 from .server import CHANNEL, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
-from .snapshots import SnapshotCache, pure_policy
+from .snapshots import SnapshotCache, frame_bytes, pure_policy
 from .slots import Root, Slot, Slots
 from .stores import MemoryStore, make_store
 
@@ -743,12 +743,17 @@ class App:
         max_upload: int = 32 * 1024 * 1024,
         mode: str = "dynamic",
         cache_dir: str | Path | None = None,
+        cache_codec: str = "acc",
         audit_interval: float = 300.0,
         audit_disable_after: int = 3,
     ) -> None:
         if mode not in ("dynamic", "hybrid", "static"):
             raise ValueError(
                 f"App(mode=...): unknown mode {mode!r} — dynamic, hybrid and static are available"
+            )
+        if cache_codec not in ("acc", "json"):
+            raise ValueError(
+                f"App(cache_codec=...): unknown codec {cache_codec!r} — acc and json are available"
             )
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
@@ -785,6 +790,7 @@ class App:
             self.snapshots = SnapshotCache(
                 self,
                 directory=directory,
+                codec=cache_codec,
                 audit_interval=audit_interval,
                 disable_after=audit_disable_after,
             )
@@ -1405,7 +1411,8 @@ class App:
             return
         frame, _, seeds = composed
         if promised is not None:
-            raw = json.dumps(frame, ensure_ascii=False).encode("utf-8")
+            codec = self.snapshots.codec if self.snapshots is not None else "json"
+            raw = frame_bytes(frame, codec=codec)
             if hashlib.sha256(raw).hexdigest() == promised:
                 if seeds:
                     device.emit(*seeds)

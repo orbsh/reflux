@@ -234,13 +234,16 @@ def build_application(
             if request.method not in ("GET", "HEAD"):
                 return web.Response(status=405, text="snapshot blobs are GETs")
             name = raw_path[len(CACHE_PATH) :]
-            digest = name[: -len(".json")] if name.endswith(".json") else None
+            extension = snapshots.blob_extension
+            digest = name[: -len(extension)] if name.endswith(extension) else None
             if digest is None or not SNAPSHOT_HASH.fullmatch(digest):
                 return web.Response(status=404, text="not found")
             blob = snapshots.blobs.get(digest)
             if blob is None:
                 return web.Response(status=404, text="not found")
-            response = web.Response(status=200, body=blob, content_type="application/json")
+            response = web.Response(
+                status=200, body=blob, content_type=snapshots.blob_content_type
+            )
             response.headers["Cache-Control"] = IMMUTABLE
             response.headers["X-Reflux-Hash"] = digest
             return response

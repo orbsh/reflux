@@ -17,7 +17,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from reflux import App, signals
+from reflux import App, acc as acc_codec, signals
 from reflux.protocol import CACHE_PATH, FRAME_PATH, ROUTES_SLOT, UPLINK_PATH
 from reflux.sdk import h
 from reflux.snapshots import (
@@ -112,7 +112,7 @@ class TestStorageSeams(unittest.TestCase):
         store.put_if_absent(digest, b"first")
         store.put_if_absent(digest, b"second")
         self.assertEqual(store.get(digest), b"first")
-        self.assertEqual((directory / f"{digest}.json").read_bytes(), b"first")
+        self.assertEqual((directory / f"{digest}.acc").read_bytes(), b"first")
         self.assertIsNone(store.get("not-a-digest"))
         self.assertFalse(store.exists("../escape"))
         with self.assertRaises(ValueError):
@@ -201,13 +201,14 @@ class TestMaterialization(unittest.TestCase):
         self.assertIsNotNone(digest)
         blob = app.snapshots.blobs.get(digest)
         self.assertEqual(hashlib.sha256(blob).hexdigest(), digest)  # the blob is its own digest
-        frame = json.loads(blob)
+        frame = acc_codec.decode_frame(blob)
         self.assertEqual(
             [(op["action"], op["slot"]) for op in frame],
             [("create", ""), ("set", ROUTES_SLOT)],
         )
-        self.assertNotIn("¥79", blob.decode())  # the price is a seed, not in the structure frame
-        self.assertIn("机械键盘", blob.decode())  # the static part is a node default
+        text = json.dumps(frame, ensure_ascii=False)
+        self.assertNotIn("¥79", text)  # the price is a seed, not in the structure frame
+        self.assertIn("机械键盘", text)  # the static part is a node default
         self.assertTrue(
             all(not (op["action"] == "set" and op["slot"] == "goods.price") for op in frame)
         )
@@ -292,8 +293,8 @@ class TestMaterialization(unittest.TestCase):
         desc = run_sync(app.snapshots.resolve("/list", {"sort": ["desc"]}))
         self.assertNotEqual(asc, desc)
         self.assertEqual(run_sync(app.snapshots.resolve("/list", {"sort": ["asc"]})), asc)
-        self.assertIn("sorted asc", app.snapshots.blobs.get(asc).decode())
-        self.assertIn("sorted desc", app.snapshots.blobs.get(desc).decode())
+        self.assertIn("sorted asc", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(asc)), ensure_ascii=False))
+        self.assertIn("sorted desc", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(desc)), ensure_ascii=False))
 
     def test_the_cap_bounds_the_route_keys(self) -> None:
         app, calls = self.build()
@@ -350,6 +351,39 @@ class TestTheHttpEntries(unittest.TestCase):
 
         return app, calls
 
+    def test_the_origin_cache_codec_defaults_to_acc_and_json_is_opt_in(self) -> None:
+        app, _ = self.make_app()
+        self.assertEqual(app.snapshots.codec, "acc")
+        digest = run_sync(app.snapshots.resolve("/goods/1"))
+        blob = app.snapshots.blobs.get(digest)
+        self.assertEqual(blob[0], 1, "the acc frame starts with its version byte")
+        self.assertEqual(app.snapshots.blob_url(digest), f"{CACHE_PATH}{digest}.acc")
+
+        json_app = fresh_app(cache_codec="json")
+
+        @json_app.page("/goods/{gid}", pure=True)
+        def goods(ctx, match):
+            return h.frame(h.text("机械键盘"))
+
+        digest = run_sync(json_app.snapshots.resolve("/goods/1"))
+        blob = json_app.snapshots.blobs.get(digest)
+        self.assertEqual(json.loads(blob)[0]["action"], "create")
+        self.assertEqual(
+            json_app.snapshots.blob_url(digest), f"{CACHE_PATH}{digest}.json"
+        )
+        served = self.Served(json_app)
+        try:
+            status, headers, _ = served.request(FRAME_PATH + "/goods/1")
+            self.assertEqual(status, 302)
+            status, headers, body = served.request(headers["location"])
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["content-type"], "application/json")
+            self.assertEqual(json.loads(body)[0]["action"], "create")
+        finally:
+            served.close()
+        with self.assertRaises(ValueError):
+            App(cache_codec="yaml")
+
     def test_boot_advertises_the_frame_entry_only_in_hybrid(self) -> None:
         dynamic = App()
         self.assertEqual(dynamic.boot(), {"upload": None})
@@ -369,19 +403,20 @@ class TestTheHttpEntries(unittest.TestCase):
             self.assertEqual(status, 302)
             self.assertIn("max-age=30", headers["cache-control"])
             digest = headers["x-reflux-hash"]
-            self.assertEqual(headers["location"], f"{CACHE_PATH}{digest}.json")
+            self.assertEqual(headers["location"], f"{CACHE_PATH}{digest}.acc")
             self.assertEqual(calls["n"], 2)
 
             status, headers, body = served.request(headers["location"])
             self.assertEqual(status, 200)
             self.assertEqual(headers["cache-control"], "public, max-age=31536000, immutable")
+            self.assertEqual(headers["content-type"], "application/octet-stream")
             self.assertEqual(headers["x-reflux-hash"], digest)
             self.assertEqual(hashlib.sha256(body).hexdigest(), digest)
 
             # a hit does not draw again
             status, again, _ = served.request(FRAME_PATH + "/goods/1")
             self.assertEqual(status, 302)
-            self.assertEqual(again["location"], f"{CACHE_PATH}{digest}.json")
+            self.assertEqual(again["location"], f"{CACHE_PATH}{digest}.acc")
             self.assertEqual(calls["n"], 2)
         finally:
             served.close()
@@ -412,9 +447,9 @@ class TestTheHttpEntries(unittest.TestCase):
         served = self.Served(app)
         try:
             self.assertEqual(served.request(FRAME_PATH + "/goods/1", "POST")[0], 405)
-            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".json")[0], 404)
-            self.assertEqual(served.request(CACHE_PATH + "nope.json")[0], 404)
-            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".json", "POST")[0], 405)
+            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".acc")[0], 404)
+            self.assertEqual(served.request(CACHE_PATH + "nope.acc")[0], 404)
+            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".acc", "POST")[0], 405)
         finally:
             served.close()
 
@@ -562,7 +597,10 @@ class TestStaticMode(unittest.TestCase):
             self.assertEqual(status, 302)
             status, headers, blob = served.request(headers["location"])
             self.assertEqual(status, 200)
-            self.assertIn("机械键盘", blob.decode())
+            self.assertIn(
+                "机械键盘",
+                json.dumps(acc_codec.decode_frame(blob), ensure_ascii=False),
+            )
 
             body = json.dumps(
                 {"dest": "shop.reprice", "id": "shop-reprice", "data": {"tag": "x"}}
@@ -753,7 +791,7 @@ class TestInvalidation(unittest.TestCase):
         self.assertFalse(app.snapshots.delete("/p/1"))
         new = run_sync(app.snapshots.resolve("/p/1"))
         self.assertNotEqual(old, new)
-        self.assertIn("B", app.snapshots.blobs.get(new).decode())
+        self.assertIn("B", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(new)), ensure_ascii=False))
         self.assertFalse(app.snapshots.delete("/missing"))
 
     def test_delete_matches_the_query_only_when_declared(self) -> None:
@@ -791,7 +829,7 @@ class TestInvalidation(unittest.TestCase):
         fresh = run_sync(app.snapshots.resolve("/p/1"))
         self.assertNotEqual(fresh, one)
         self.assertNotEqual(one, two)
-        self.assertIn("B", app.snapshots.blobs.get(fresh).decode())
+        self.assertIn("B", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(fresh)), ensure_ascii=False))
         self.assertEqual(app.snapshots.delete_route("/nope"), 0)
 
     def test_clear_drops_all_entries(self) -> None:

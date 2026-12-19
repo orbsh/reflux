@@ -3,7 +3,7 @@
 
 What it proves (docs/ideas/static-materializer.md):
   hybrid
-  - the page boots with the structure frame from `/_reflux/frame` -> `/cache/<hash>.json` and
+  - the page boots with the structure frame from `/_reflux/frame` -> `/cache/<hash>.acc` and
     renders it before any socket opens;
   - the WebSocket hello carries the structure hash, so the server's draw sends only the dynamic
     seed frame — the structure frame is never re-sent over the socket;

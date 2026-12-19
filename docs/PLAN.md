@@ -214,3 +214,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux/application.py`：`_compose` 把壳绘制期缓冲的槽写（`ctx._buffer`）作为 `seeds` 列表单独返回，结构帧只保留 `create(shell)` + `set("routes", page)`；`_draw` 在结构帧之后以独立 seed 帧发出，并在 hello 哈希命中（跳过结构帧）时仍发送壳 seeds；`reflux/snapshots.py` 解包 `_compose` 新三元组，缓存只取结构帧
 - [x] `tests/test_app.py` 按新帧序更新（页面 seeds → 结构帧 `create + set routes` → 壳 seeds `set __CONFIG__`；`drawn()` 取含 `set routes` 的结构帧）；全量测试 649 例通过，`tools/gate_snapshot.py` 10/10 真 Chromium
 - [x] 文档：`docs/DESIGN.md`（shell 首帧与快照缓存小节）、`docs/ideas/static-materializer.md`（帧切分与壳判据：壳的树形对所有用户一致；壳槽写由框架分离进 seed 帧）同步；动态模式最终状态/UI 不变，只是壳 seeds 的帧边界与顺序变了（结构帧之后的独立帧，不再夹在 `create` 与 `set routes` 同一帧里）
+
+## 缓存默认编码改为 acc（2026-12-19，已落地）
+
+- [x] `reflux/application.py`：`App(..., cache_codec="acc")`（可选 `"acc"`/`"json"`，非法值启动报错）；传入 `SnapshotCache(codec=...)`；`_draw` 的 hello 版本对齐按缓存 codec 编码后哈希（此前固定 JSON 口径）；`reflux/snapshots.py`：`frame_bytes(frame, codec="acc")` / `decode_frame_bytes` / `check_codec`，`LocalBlobStore(extension=...)`，`SnapshotCache.codec`、`blob_extension`（`.acc`/`.json`）、`blob_content_type`（`application/octet-stream`/`application/json`）；物化、出生检查、审计与 diff 解码统一走 codec；`blob_url` 用对应后缀
+- [x] `reflux/server.py`：`/cache/` 按 `snapshots.blob_extension` 解析 digest 并返回 `snapshots.blob_content_type`；`www/static/reflux.js` 两个 transport 的 URL 哈希正则接受 `.acc`/`.json`；`extensions/s3_cache`：`S3BlobStore` 的键与 Content-Type 跟随 app `cache_codec`（默认 `.acc` + `application/octet-stream`）
+- [x] 测试与文档：`tests/test_snapshots.py` 更新 blob 断言并加 `cache_codec` 默认/opt-in 测试；`tests/test_s3_cache.py` 更新默认 acc 并加 JSON codec 用例；`tools/gate_snapshot.py` 10/10 真 Chromium（acc 缓存块被渲染器解码、hybrid/static 均通过）；README 中英、`docs/DESIGN.md`、`docs/ideas/static-materializer.md`、`llms.txt`/`llms.zh-CN.md`、`reflux/protocol.py` 注释同步

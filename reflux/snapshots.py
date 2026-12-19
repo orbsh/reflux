@@ -3,8 +3,9 @@
 The frame a page draws has two kinds of operations: the structure frame (`create(shell)` plus
 `set("routes", page)`) and the slot writes a page emits along the way (a signal's first write,
 an imperative `ctx.slot(...).set(...)`). Only the structure frame is a function of the route and
-its parameters, so this layer caches that frame — content-addressed, served as static JSON — and
-leaves every slot write to the live channel (hybrid's WebSocket, or static's one-shot POST).
+its parameters, so this layer caches that frame — content-addressed, served as static binary
+`acc` frames by default (`App(cache_codec="json")` for the readable form) — and leaves every slot
+write to the live channel (hybrid's WebSocket, or static's one-shot POST).
 
     from reflux import App
     app = App(mode="hybrid")           # dynamic by default; "static" serves frames + POST only
@@ -38,7 +39,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from . import ingest, wire
+from . import acc as acc_codec, ingest, wire
 from .protocol import CACHE_PATH, RESERVED_PREFIX, ROUTES_SLOT
 
 __all__ = [
@@ -54,6 +55,8 @@ __all__ = [
     "pure_policy",
     "query_key",
 ]
+
+CODECS = ("acc", "json")
 
 _LEAF = object()
 
@@ -90,13 +93,31 @@ def query_key(query: dict[str, list[str]]) -> tuple:
     return tuple(sorted((str(key), tuple(values)) for key, values in query.items()))
 
 
-def frame_bytes(frame: Sequence[dict]) -> bytes:
-    """The exact bytes a frame is written as on the socket (and the bytes the hash covers)."""
+def check_codec(codec: str) -> str:
+    """Validate a snapshot cache codec name (`acc` binary default, `json` readable opt-in)."""
+    if codec not in CODECS:
+        raise ValueError(f"cache_codec must be one of {CODECS}, got {codec!r}")
+    return codec
+
+
+def frame_bytes(frame: Sequence[dict], codec: str = "acc") -> bytes:
+    """The exact bytes a structure frame is cached as (and the bytes the hash covers)."""
+    check_codec(codec)
+    if codec == "acc":
+        return acc_codec.encode_frame(list(frame))
     return json.dumps(frame, ensure_ascii=False).encode("utf-8")
 
 
-def frame_hash(frame: Sequence[dict]) -> str:
-    return hashlib.sha256(frame_bytes(frame)).hexdigest()
+def decode_frame_bytes(raw: bytes, codec: str = "acc") -> Any:
+    """Decode cached bytes back to the action list (used by audit diffs)."""
+    check_codec(codec)
+    if codec == "acc":
+        return acc_codec.decode_frame(raw)
+    return json.loads(raw.decode("utf-8"))
+
+
+def frame_hash(frame: Sequence[dict], codec: str = "acc") -> str:
+    return hashlib.sha256(frame_bytes(frame, codec=codec)).hexdigest()
 
 
 class SnapshotError(Exception):
@@ -117,16 +138,17 @@ class BlobStore:
 
 
 class LocalBlobStore(BlobStore):
-    """One directory of `<digest>.json` files; writes land by rename so a reader never sees half."""
+    """One directory of `<digest><extension>` files; writes land by rename so a reader never sees half."""
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(self, directory: str | Path, *, extension: str = ".acc") -> None:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.extension = extension if extension.startswith(".") else f".{extension}"
 
     def _path(self, digest: str) -> Path:
         if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
             raise ValueError(f"not a snapshot digest: {digest!r}")
-        return self.directory / f"{digest}.json"
+        return self.directory / f"{digest}{self.extension}"
 
     def put_if_absent(self, digest: str, data: bytes) -> None:
         target = self._path(digest)
@@ -479,12 +501,14 @@ class SnapshotCache:
         warn_interval: float = 60.0,
         cdn_base: str = "",
         cdn_prefix: str = "",
+        codec: str = "acc",
     ) -> None:
         self.app = app
+        self.codec = check_codec(codec)
         if blobs is None:
             if directory is None:
                 raise TypeError("SnapshotCache needs blobs= or directory=")
-            blobs = LocalBlobStore(directory)
+            blobs = LocalBlobStore(directory, extension=self.blob_extension)
         self.blobs = blobs
         self.index = index if index is not None else MemoryRouteIndex()
         self.birth_check = birth_check
@@ -514,10 +538,19 @@ class SnapshotCache:
         for route in self.app.routes.routes():
             pure_policy(route)
 
-    def set_cdn(self, base: str, prefix: str = "") -> None:
-        """Point blob reads at a CDN: `<base>/<prefix><hash>.json` (both are deployment config).
+    @property
+    def blob_extension(self) -> str:
+        """The file suffix / URL extension of cached blobs for this app's cache codec."""
+        return ".acc" if self.codec == "acc" else ".json"
 
-        An empty base keeps the origin's `/cache/<hash>.json` path. The prefix is the URL path
+    @property
+    def blob_content_type(self) -> str:
+        return "application/octet-stream" if self.codec == "acc" else "application/json"
+
+    def set_cdn(self, base: str, prefix: str = "") -> None:
+        """Point blob reads at a CDN: `<base>/<prefix><hash><ext>` (both are deployment config).
+
+        An empty base keeps the origin's `/cache/<hash><ext>` path. The prefix is the URL path
         segment the deployment mounted the bucket at; slashes on either side are normalised.
         """
         self.cdn_base = base.rstrip("/")
@@ -525,12 +558,13 @@ class SnapshotCache:
 
     def blob_url(self, digest: str) -> str:
         """Where a client should read this blob: the CDN when configured, else the origin cache."""
+        name = f"{digest}{self.blob_extension}"
         if self.cdn_base:
             path = f"{self.cdn_base}/"
             if self.cdn_prefix:
                 path += f"{self.cdn_prefix}/"
-            return f"{path}{digest}.json"
-        return f"{CACHE_PATH}{digest}.json"
+            return f"{path}{name}"
+        return f"{CACHE_PATH}{name}"
 
     def _forget_key(self, key: tuple) -> None:
         self._locations.pop(key, None)
@@ -645,7 +679,7 @@ class SnapshotCache:
         frame = await self._structure(path, query)
         if frame is None:
             return None
-        raw = frame_bytes(frame)
+        raw = frame_bytes(frame, codec=self.codec)
         digest = hashlib.sha256(raw).hexdigest()
         if self.birth_check:
             again = await self._structure(path, query)
@@ -656,7 +690,7 @@ class SnapshotCache:
                     f"on the second draw (first {digest[:16]})"
                 )
             else:
-                raw_again = frame_bytes(again)
+                raw_again = frame_bytes(again, codec=self.codec)
                 if raw_again != raw:
                     self.mismatches += 1
                     other = hashlib.sha256(raw_again).hexdigest()
@@ -735,7 +769,7 @@ class SnapshotCache:
             if frame is None:
                 self._record_mismatch(route_path, path, key, digest, None, None)
                 return
-            raw = frame_bytes(frame)
+            raw = frame_bytes(frame, codec=self.codec)
             fresh = hashlib.sha256(raw).hexdigest()
             if fresh == digest:
                 return
@@ -743,7 +777,7 @@ class SnapshotCache:
             old_raw = await asyncio.to_thread(self.blobs.get, digest)
             if old_raw is not None:
                 with contextlib.suppress(ValueError):
-                    old_frame = json.loads(old_raw)
+                    old_frame = decode_frame_bytes(old_raw, self.codec)
             diff = _first_difference(old_frame, frame) if old_frame is not None else None
             self._record_mismatch(route_path, path, key, digest, fresh, diff)
         except Exception as exc:  # noqa: BLE001 — a bad audit is a log line, never a crash
