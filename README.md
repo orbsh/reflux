@@ -331,6 +331,11 @@ cache directory defaults to `.reflux-cache/`;
 The cached-frame mechanism is shaped so a CDN can sit in front of the app server for immutable
 content while the origin keeps only the mutable routing and live channels. There is no build step
 and no purge call: every structure frame is stored under its sha256, so a page change is a new URL.
+That split is why the frame and page entries answer with a short-cached `302`, not a `200` body:
+a client only knows the route address, not the content hash (the entry may be cold or the content
+may have changed), so the mutable address stays a tiny origin alias that resolves route → current
+hash and redirects to the immutable blob URL. Returning `acc` directly from the address would put
+bytes behind a mutable URL that needs short TTLs or purges and stays on the origin read path.
 
 ### A mall page where only the price changes
 
