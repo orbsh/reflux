@@ -117,7 +117,7 @@ class TestOpenAlexExtension(unittest.TestCase):
         digest = run_sync(self.app.snapshots.resolve(path))
         self.assertIsNotNone(digest, f"no cached frame for {path}")
         blob = self.app.snapshots.blobs.get(digest)
-        self.assertEqual(blob[0], 1, "cached bytes are acc")
+        self.assertEqual(blob[0], 2, "cached bytes are acc")
         text = json.dumps(acc_codec.decode_frame(blob), ensure_ascii=False)
         return digest, text
 
