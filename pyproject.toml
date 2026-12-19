@@ -1,6 +1,6 @@
 [project]
 name = "reflux"
-version = "0.5.1"
+version = "0.6.0"
 description = "A spec plus a static shell: write frontend UI in any language"
 # 3.12, not 3.11: the `fjall` extra is `pyfjall`, which declares 3.12 as its own floor, and one floor
 # that covers every extra beats a floor plus a footnote the extra's users have to find.
@@ -49,7 +49,9 @@ include = [
     "/reflux",
     "/www",
     "/extensions",
+    "/bindings",
     "/tools/vendor.py",
+    "/tools/build_acc.py",
     "/hatch_build.py",
     "/pyproject.toml",
     "/README.md",

@@ -63,10 +63,10 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 各 action 的字段形状以 `content` crate 为准（`SetOp` / `InfluxTmpl` / `AppendOp` / `MoveOp` / `RemoveOp` / `PatchOp`）——**取它那八个，逐字，不留翻译层**（2026-10-17 裁决；逐条转换与代价见「操作」）。
 
-- 帧**永远是数组**（单条动作也是「一个元素的数组」），线上要么 JSON 要么 CBOR。对象在这里就是信封，两端都拒收，理由用的是同一句话（渲染器那条是 `frame is an envelope (map), not an action list`，服务端那条点名它看到的键）：一个会被渲染器拒的形状，不该被服务端放上 socket。连接未开先攒帧的窗口、慢客户端的丢帧，都在这一层之下。
+- 帧**永远是数组**（单条动作也是「一个元素的数组」），线上默认是 `acc`（fluxen ADR 0080 的 schema 驱动二进制帧），JSON 是可读/调试形态（`?codec=json`）。对象在这里就是信封，两端都拒收，理由用的是同一句话（渲染器那条是 `frame is an envelope (map), not an action list`，服务端那条点名它看到的键）：一个会被渲染器拒的形状，不该被服务端放上 socket。连接未开先攒帧的窗口、慢客户端的丢帧，都在这一层之下。
 - **框架没有下行帧**：`reflux:hello` 与 `reflux:nav` 都是上行（`Outflow` 的 `data` 是自由的，正合它们的载荷），它们要的东西由下行的一次动作列表回答，存活走协议层 ping。要给框架一类自己的下行帧，那不是给帧加字段（连信封都不在了），而是给它另一条腿——今天不需要（见「Why Not」）。
 - 一回合一批而不是一操作一帧：一个处理器可能改动多处，成批才让一个回合在客户端看来是一个整体（`content` 本来就是 `OneOrMany`）。
-- 编解码两边都认 JSON 与 CBOR（`ActiveCodec`）：先只走 JSON，帧本来就小（操作是增量、结构低频），第二种编码意味着第二份要和第一份同步的 schema；什么时候切由实测定，不由预感定。
+- 编解码直接包 fluxen 的 Rust 库（PyO3：`bindings/acc-py` → `reflux/_acc`）：同一个 `content`/`acc` 编码器，Python 侧没有第二份 schema、字段序或位图；默认 `acc`（二进制帧），`?codec=json` 是调试形态，读侧按首字节自适应。构建命令 `tools/build_acc.py`（wheel 的 hatch 钩子也会跑）。
 - 下行帧不直接写 socket：每设备一条**有界出帧队列**，由它自己的写线程送出（写是唯一会被客户端拖住的一步，慢客户端只能拖住它自己那条线程）。队列满时丢中间帧并标记陈旧，排空后用一帧 `create` 重同步——细节见「失败模式」。
 
 ### 连接与握手

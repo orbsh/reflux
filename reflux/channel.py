@@ -1,4 +1,4 @@
-"""The channel: one per device, ops down and uplinks up, JSON text frames.
+"""The channel: one per device, ops down and uplinks up — acc binary by default, JSON text.
 
 One class, and it is a wrapper rather than a codec. `WsChannel` is what the aiohttp server hands to
 `App.handle`: a `WebSocketResponse` seen as a channel — framing, masking, fragmentation, ping/pong and
@@ -38,22 +38,25 @@ class WsChannel:
     reassembles messages, which is the whole reason this class is a wrapper.
     """
 
-    def __init__(self, ws: Any, headers: dict[str, str] | None = None) -> None:
+    def __init__(self, ws: Any, headers: dict[str, str] | None = None, codec: str = "acc") -> None:
         self.ws = ws
+        # The wire codec this connection fixed at the handshake: `acc` (fluxen ADR 0080) or
+        # `json` for debugging. The high layers only pass frames; this is where bytes are chosen.
+        self.codec = codec
         # The upgrade request's headers, lowercased, as the HTTP side hands them over: a cookie is a
         # browser's own credential and this is the only place it exists (ADR 0009). The channel does
         # not interpret them; `Device` keeps them for the connection's lifetime.
         self.headers: dict[str, str] = dict(headers or {})
         self.closed = False
 
-    async def recv(self) -> str | None:
+    async def recv(self) -> bytes | str | None:
         message = await self.ws.receive()
         if message.type is WSMsgType.TEXT:
             return message.data
         if message.type is WSMsgType.BINARY:
-            # The wire here is JSON text; a binary frame is still bytes we can read, and refusing it
-            # would only turn a producer's mistake into a silent hang.
-            return message.data.decode("utf-8", "replace")
+            # The default wire is acc binary; a JSON client over a binary frame still decodes
+            # through `acc.decode_uplink` (it looks at the first byte), so both arrive raw.
+            return message.data
         if message.type in (WSMsgType.PING, WSMsgType.PONG):
             return ""
         self.closed = True
@@ -68,9 +71,12 @@ class WsChannel:
             raise StopAsyncIteration
         return message
 
-    async def send(self, text: str) -> None:
+    async def send(self, payload: str | bytes) -> None:
         try:
-            await self.ws.send_str(text)
+            if isinstance(payload, (bytes, bytearray)):
+                await self.ws.send_bytes(bytes(payload))
+            else:
+                await self.ws.send_str(payload)
         except (ConnectionError, RuntimeError) as exc:
             # aiohttp says this several ways depending on where the socket died (a reset, a closed
             # transport, a response already written). The framework only ever needs one answer.

@@ -18,3 +18,7 @@ reflux/www/
 
 # 本地快照缓存（hybrid 模式的默认目录）
 .reflux-cache/
+
+# PyO3 wire codec build product (tools/build_acc.py)
+reflux/_acc.so
+bindings/acc-py/target/

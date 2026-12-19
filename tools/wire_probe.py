@@ -3,8 +3,9 @@
 This is **not** what a client of this framework is: a client is the page — a runtime that speaks the
 frames. What a gate needs is the other end of a socket, in the standard library, with a deadline on
 `recv`; that is all this is. The producer side only ever *accepts* upgrades (`reflux.channel`), and
-`tools/cdp.py` speaks DevTools framing, so this is the missing half: masked text frames out, text
-frames in.
+`tools/cdp.py` speaks DevTools framing, so this is the missing half. The wire is fluxen's acc
+binary frame (ADR 0080) by default; a text frame is read as JSON, a binary frame through the same
+PyO3 codec the server uses (`reflux.acc.decode_frame`).
 
     with Socket(port) as ws:
         ws.send({"dest": "reflux:hello", "data": {"path": "/"}})
@@ -27,7 +28,7 @@ from typing import Self
 __all__ = ["Socket"]
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-TEXT, CLOSE, PING, PONG = 0x1, 0x8, 0x9, 0xA
+BINARY, CLOSE, PING, PONG, TEXT = 0x2, 0x8, 0x9, 0xA, 0x1
 
 
 class Socket:
@@ -95,7 +96,11 @@ class Socket:
         self.sock.sendall(self._frame(TEXT, json.dumps(frame, ensure_ascii=False).encode("utf-8")))
 
     def recv(self, timeout: float | None = 10.0) -> dict | None:
-        """The next JSON frame, or None when the server closed. `timeout=None` waits forever."""
+        """The next frame (decoded to its Python list/dict), or None on close.
+
+        `timeout=None` waits forever. Text frames are JSON; binary frames are the acc action
+        list, decoded through the shared Rust codec.
+        """
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             first, second = self._take(2, deadline)
@@ -116,9 +121,15 @@ class Socket:
                 continue
             if kind == PONG:
                 continue
-            if kind != TEXT or not final:
-                continue  # this protocol carries unfragmented JSON text, nothing else
-            return json.loads(payload.decode("utf-8"))
+            if not final:
+                continue
+            if kind == TEXT:
+                return json.loads(payload.decode("utf-8"))
+            if kind == BINARY:
+                from reflux import acc as _acc
+
+                return _acc.decode_frame(payload)
+            continue
 
     def close(self) -> None:
         try:

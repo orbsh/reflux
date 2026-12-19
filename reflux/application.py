@@ -70,6 +70,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
+from . import acc as acc_codec
 from . import ingest, wire
 from .auth import DEFAULT_IDLE_WINDOW, Auth, Tokens, credentials_of
 from .channel import EVICTED, WS_PATH, ChannelClosed
@@ -1706,10 +1707,11 @@ class App:
         try:
             async for raw in channel:
                 try:
-                    frame = json.loads(raw)
+                    frame = acc_codec.decode_uplink(raw)
                 except ValueError:
                     self.dests.refused += 1
-                    self.dests.log.append(f"not JSON from {device.id}: {raw[:200]!r}")
+                    shown = raw[:200] if isinstance(raw, (bytes, str)) else raw
+                    self.dests.log.append(f"not an uplink frame from {device.id}: {shown!r}")
                     continue
                 self._record("recv", frame)
                 try:
@@ -1851,9 +1853,14 @@ class App:
         return frame
 
     async def _write(self, channel: Any, frame: list[dict]) -> bool:
-        """One frame onto the socket. False when the client cannot take it — then it is its own."""
+        """One frame onto the socket. False when the client cannot take it — then it is its own.
+
+        The frame is encoded in the connection's codec (`acc` by default; a fake channel without
+        one stays on JSON, which is what the unit tests' text doubles read).
+        """
+        codec = getattr(channel, "codec", "json")
         try:
-            await channel.send(json.dumps(frame, ensure_ascii=False))
+            await channel.send(acc_codec.encode_for(codec, frame))
             return True
         except (ChannelClosed, OSError, ValueError) as exc:
             self.dests.log.append(f"write failed: {exc}")

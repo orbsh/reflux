@@ -68,10 +68,31 @@ class VendorHook(BuildHookInterface):
         if self.target_name != "wheel":
             return  # an sdist carries the fetch script; the wheel is what needs pages
         self._ensure_bundle()
+        self._ensure_acc()
         for path in sorted(PAGES.rglob("*")):
             if not path.is_file() or not self._ship(path):
                 continue
             build_data["force_include"][str(path)] = f"reflux/www/{path.relative_to(PAGES)}"
+
+    def _ensure_acc(self) -> None:
+        """Compile the PyO3 wire codec (`bindings/acc-py`) into the wheel's `reflux/_acc.so`.
+
+        The extension is a build product of this checkout (Rust + fluxen's acc/content crates),
+        not tracked source, so a wheel build has to produce it; a healthy build product is reused
+        offline. `tools/build_acc.py --check` decides staleness.
+        """
+        check = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "build_acc.py"), "--check"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if check.returncode == 0:
+            return
+        print("vendor: building the acc PyO3 extension for the wheel", file=sys.stderr)
+        subprocess.run([sys.executable, str(ROOT / "tools" / "build_acc.py")], check=True, cwd=str(ROOT))
+        if not (ROOT / "reflux" / "_acc.so").is_file():
+            raise SystemExit("vendor: build_acc.py left no reflux/_acc.so")
 
     def _ship(self, path: pathlib.Path) -> bool:
         """Only the renderer goes in with the vendored tree.

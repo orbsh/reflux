@@ -4,10 +4,11 @@ name: tests
 # runs `tools/vendor.py fetch` gets the newest renderer release, and every test that reads
 # `versions.json` passes on exactly those bytes.
 #
-# There is no pin and nothing to publish here (2026-11-25): the renderer is a build product
-# of another repository (fluxen), its releases are published under that repository's own
-# `v*` tags, and `fetch` follows the newest one. So this workflow builds nothing, publishes
-# nothing, and needs no Rust toolchain — `fetch` downloads the artifact fluxen already made.
+# There is no pin and nothing to publish here: the renderer is a build product of another
+# repository (fluxen), its releases are published under that repository's own `v*` tags, and
+# `fetch` follows the newest one. The workflow DOES need Rust: reflux's wire codec is fluxen's
+# acc encoder bound through PyO3 (`bindings/acc-py` → `reflux/_acc.so`), built in its own step
+# so there is no second Python implementation of the wire to keep in sync.
 
 on:
   push:
@@ -42,6 +43,12 @@ jobs:
           # an hour per IP, and a runner shares its IP — `fetch` spends three.
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/vendor.py fetch
+
+      - name: Rust toolchain, for the PyO3 wire codec
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the acc extension (bindings/acc-py → reflux/_acc.so)
+        run: python3 tools/build_acc.py
 
       - name: Tests
         run: python3 -m unittest discover -s tests -t .

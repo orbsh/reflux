@@ -329,12 +329,15 @@ async def _static_uplink(app: Any, raw_path: str, request: web.Request) -> web.R
     outlives the response — no connection state, no broadcast, no deferred push.
     """
     body = await request.read()
+    from . import acc as acc_codec
+
+    binary = acc_codec.looks_like_acc(body)
     try:
-        frame = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+        frame = acc_codec.decode_uplink(body)
+    except ValueError:
         app.stats["refused"] += 1
-        app.dests.log.append(f"static uplink: not JSON on {raw_path}")
-        return web.Response(status=400, text="an uplink frame is JSON")
+        app.dests.log.append(f"static uplink: not JSON or acc on {raw_path}")
+        return web.Response(status=400, text="an uplink frame is JSON or an acc frame")
     try:
         ingest.check_uplink(frame)
     except ingest.Refused as bad:
@@ -369,6 +372,12 @@ async def _static_uplink(app: Any, raw_path: str, request: web.Request) -> web.R
     if not handled:
         return web.Response(status=404, text="no handler for that destination")
     operations = [op for emitted in device.frames for op in emitted]
+    if binary:
+        return web.Response(
+            status=200,
+            body=acc_codec.encode_frame(operations),
+            content_type="application/octet-stream",
+        )
     payload = json.dumps(operations, ensure_ascii=False).encode("utf-8")
     return web.Response(status=200, body=payload, content_type="application/json")
 
@@ -462,14 +471,18 @@ async def _upgrade(app: Any, request: web.Request) -> web.StreamResponse:
     """The connection stops being HTTP here: the app reads frames until it closes."""
     from .channel import WsChannel
 
-
+    # The codec is fixed here, like the page's other host facts: `acc` (fluxen ADR 0080) is the
+    # production wire, `?codec=json` is the readable one. Anything else is refused, never guessed.
+    codec = request.query.get("codec", "acc")
+    if codec not in ("acc", "json"):
+        return web.Response(status=400, text="codec must be `json` or `acc`")
     ws = web.WebSocketResponse(heartbeat=request.app[HEARTBEAT_KEY])
     await ws.prepare(request)
     # The handshake's headers go with the connection: a cookie set by the site this page is embedded
     # in is the one credential a browser carries without any client code, and after `prepare` there
     # is no request left to ask (ADR 0009).
     headers = {key.lower(): value for key, value in request.headers.items()}
-    await app.handle(WsChannel(ws, headers=headers))
+    await app.handle(WsChannel(ws, headers=headers, codec=codec))
     return ws
 
 

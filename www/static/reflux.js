@@ -354,9 +354,9 @@ function snapshotTransport(config) {
       begin();
     },
     emit(bytes) {
-      const text = new TextDecoder().decode(bytes);
-      if (ready && socket && socket.readyState === WebSocket.OPEN) socket.send(text);
-      else backlog.push(text);
+      const data = new Uint8Array(bytes);
+      if (ready && socket && socket.readyState === WebSocket.OPEN) socket.send(data);
+      else backlog.push(data);
     },
     close() {
       if (socket) socket.close();
@@ -399,7 +399,9 @@ function staticTransport(config) {
         .then(() =>
           fetch(uplinkUrl, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": body[0] === 1 ? "application/octet-stream" : "application/json",
+            },
             body,
           })
         )
@@ -414,13 +416,14 @@ function staticTransport(config) {
 }
 
 /**
- * How this host mounts the renderer. The codec is the host's word — the wire is ours, and a JSON
- * uplink is the one this runtime reads — and so is the path. Neither belongs to the renderer, and
- * neither belongs in a page's markup: a page that mounts reflux asks this module for them (ADR 0046
- * put the same split inside fluxen: the boot decides nothing about the address).
+ * How this host mounts the renderer. The codec is the host's word — `acc`, fluxen's schema-driven
+ * binary wire (fluxen ADR 0080), with `json` left as the readable debug form — and so is the path.
+ * Neither belongs to the renderer, and neither belongs in a page's markup: a page that mounts
+ * reflux asks this module for them (ADR 0046 put the same split inside fluxen: the boot decides
+ * nothing about the address).
  */
 export const BOOT = {
-  codec: "json",
+  codec: "acc",
   path: "/ws",
   hooks: {
     // 握手挂在连接的门口，不挂在"页面启动"上：重连是另一次握手，服务端那时是另一个人
