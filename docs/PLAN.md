@@ -201,3 +201,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `extensions/s3_cache/`（`ext.toml` + `extension.py`）：扩展形态的 S3 blob 存储 + CDN 读路径；`S3BlobStore`（对象键 `<prefix><digest>.json`，put 带 `Content-Type: application/json` 与 immutable `Cache-Control`，`exists`/`get` 走 S3 并在进程内记住已知哈希，404 当 miss，非法 digest 拒收）；`S3CacheConfig`（`bucket`/`cdn_base` 必填，`prefix`/`cdn_prefix`/`region`/`endpoint_url`/`path_style` 可选，extra forbid）；`register(api)` 替换 `app.snapshots.blobs` 并 `set_cdn`，动态模式报错，缺 boto3 提示 `pip install reflux[s3]`；`pyproject.toml` 加 `s3` extra 与 sdist 收录 `/extensions`
 - [x] 测试：`tests/test_snapshots.py` 46 例（含删单键/query 键/删整个路由重新启用/clear）；`tests/test_s3_cache.py` 6 例（fake boto3：S3 前缀键与头、CDN Location、源站 `/cache` 回退读 S3、失效后新哈希、404 与坏 digest、配置与 boto3 缺失、dynamic 拒载）；全量 642 例；`gen_sdk.py --check` 同步；`gate_snapshot.py` 10/10
 - [x] 文档：`README.md` 加「CDN-native architecture」（三平面表、请求流程、S3/CDN 前缀配置样例、无 purge 失效语义、多实例说明）与 Layout 的 `extensions/`；`docs/DESIGN.md`、`docs/ideas/static-materializer.md`（存储/失效/扩展/CDN 前缀、去掉"不做显式失效"）、`llms.txt`/`llms.zh-CN.md` 同步
+
+## README 双语与卖点前置（2026-12-18，已落地）
+
+- [x] `README.md` 顶部加语言切换（`English | 中文`）与「Highlights — what is unusual here」六条卖点：三种部署模式、CDN 原生、后端 MVVM、动态界面、AI 原生面、零客户端构建/双 SDK；新增 `## Deployment modes` 表；wire 表补 `move`；修正首个应用示例 import 与两处引号残留；Verified 计数与 gate_snapshot 同步
+- [x] 新建 `README.zh-CN.md` 完整中文对照（同结构、同卖点前置、同代码示例与配置样例）；`pyproject.toml` 的 sdist 收录 `README.zh-CN.md`

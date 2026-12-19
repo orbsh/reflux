@@ -1,5 +1,7 @@
 # reflux
 
+**English** | [中文](README.zh-CN.md)
+
 A UI stack where the producer sends **operations**, not HTML.
 
 The browser runs a WebAssembly renderer that knows one vocabulary (accrete: the node and
@@ -9,6 +11,34 @@ this row*. The page draws it, and sends back what the user did.
 
 Nothing is templated, nothing is compiled per app, and the renderer loom never changes when your
 interface does.
+
+## Highlights — what is unusual here
+
+- **Three deployment modes, one page tree.** `App(mode="dynamic" | "hybrid" | "static")`: pure
+  WebSocket, cached structure frame + WebSocket, or cached frame + POST uplinks (no socket, no auth).
+  `@app.page(..., pure=True)` declares what can be cached; hybrid boots from a CDN-served frame
+  before any socket opens, and static turns the same page into a socket-free HTML/JSON service.
+- **CDN-native by construction.** The cached unit is a content-addressed **structure frame**
+  (`sha256.json`) — immutable forever, written to S3 under `prefix`, read through a CDN at
+  `cdn_base`/`cdn_prefix`, and reached through a 30-second 302 lookup. No build step and no purge:
+  invalidation (`app.snapshots.delete` / `delete_route` / `clear`) drops an index entry, new content
+  hashes to a new URL. Ships as the `extensions/s3_cache` extension (`reflux[s3]`).
+- **MVVM in the backend.** Dependency-tracked signals, computed values, effects and slots run next
+  to your model; the page is a projection of the connection's state. No client-side model, no API
+  translation layer, no virtual DOM and no tree diff — a change re-runs exactly the readers that
+  looked, and writes one slot operation. `@app.island` gives repeated regions their own scoped MVVM.
+- **Dynamic interfaces, not templates.** A small closed vocabulary (18 accrete node types, eight
+  wire actions) builds live pages: fine-grained `set`/`patch`/`append`/`move` frames, streaming text
+  via `patch(op="append")`, rows keyed by identity, drag & drop, uploads, and module hosts for
+  charts, 3D viewers, editors and graphs. Nothing is compiled per app.
+- **AI-native surface.** One small machine-readable spec (`profile/profile.json` +
+  `schema/accrete.schema.json`) generates typed SDKs for Python and Rust; both sides validate a
+  closed key set, so an AI (or a person) edits UI and behaviour in one backend language and a typo
+  is a constructor/boundary error rather than a silent failure. The reference `/chat` page ships
+  streaming, stop, single-flight and an OpenAI-compatible SSE seam (`Scripted` offline by default).
+- **Zero client build, one state, two SDKs.** A self-contained wheel carries the page and the wasm
+  renderer — no npm, no bundler, no per-app JavaScript. Python and Rust producers emit byte-identical
+  frames from the same generated spec (`gate_t10` compares them).
 
 ## The three parts
 
@@ -161,9 +191,8 @@ Roughly twenty lines, and every one of them is used:
 
 ```python
 from reflux.site import app
-from reflux import wire
-from reflux.sdk import builders as b
-from reflux.sdk import markers
+from reflux.sdk import h
+
 
 # `reflux.site.app` is the deployment's app: one per process, built when that module is imported —
 # `import reflux` alone builds nothing. A test, or a process that wants a second one, asks for a fresh
@@ -220,7 +249,7 @@ What the pieces are:
 - **Nothing returns.** An uplink handler says `ctx.emit(...)`; a page handler says `ctx.page(*content)`
   and the app composes the frame (shell once, then the `routes` slot) — including the two markers, so
   the address and the title are written once, on the route where they were declared. Only an HTTP route
-  returns, because only HTTP is a request waiting for an answer.".strip('"')
+  returns, because only HTTP is a request waiting for an answer.
 - **`device.data`** is yours. The framework hands you a device per connection and never reads that
   bag: put the user on it after a login, and it dies with the socket.
 
@@ -270,16 +299,24 @@ mounts `/_reflux/upload` behind an `UPLOAD` sentinel, parses the multipart body,
 `hooks.upload` the endpoint path via `/_reflux/boot`. No seam means no route, and the renderer keeps
 the field disabled. `App(max_upload=…)` caps the body size (default 32 MiB).
 
-Pages can opt into a cached first frame: `App(mode="hybrid", cache_dir=…)` materializes the structure
-frame (`create` shell + `set routes`) of every `@pure` route and serves it content-addressed —
-`GET /_reflux/frame/<path>[?query]` (short cache, 302) redirects to `GET /cache/<sha256>.json`
-(`immutable`) — and the page runtime fetches it before opening the socket; `hello` carries
-`snapshot: <hash>` so the socket sends only the dynamic seeds. `App(mode="static")` has no socket:
-uplinks POST to `/_reflux/uplink/<path>[?query]` (one `Outflow` in, one action list out), every route
-must be `pure`, landings must be named `@app.on` destinations, auth is refused, `/ws` answers 404.
-`@app.page(..., pure=True)` (or `pure={"query": True, "mod": 100}`) is the declaration; the cache
-directory defaults to `.reflux-cache/`; `App(audit_interval=…, audit_disable_after=…)` configures the
-audit. Design: `docs/ideas/static-materializer.md`.
+## Deployment modes
+
+One app, selected at startup with `App(mode=...)`:
+
+| mode | first frame | uplink | requirements |
+| --- | --- | --- | --- |
+| `dynamic` | WebSocket (`create` shell + `set routes`) | WebSocket | none — today's default |
+| `hybrid` | cached structure frame over HTTP, then WebSocket | WebSocket | route declares `pure` |
+| `static` | cached structure frame over HTTP | POST `/_reflux/uplink/<path>[?query]` | every route `pure`, named `@app.on` landings, no auth; `/ws` answers 404 |
+
+`@app.page(..., pure=True)` (or `pure={"query": True, "mod": 100}`) declares the structure frame
+cacheable. `App(mode="hybrid", cache_dir=…)` materializes the structure frame (`create` shell +
+`set routes`) of every `@pure` route and serves it content-addressed — `GET /_reflux/frame/<path>[?query]`
+(short cache, 302) redirects to the blob URL — and the page runtime fetches it before opening the
+socket; `hello` carries `snapshot: <hash>` so the socket sends only the dynamic seeds. `App(mode="static")`
+has no socket: uplinks POST one `Outflow` in and one action list out. The cache directory defaults to
+`.reflux-cache/`; `App(audit_interval=…, audit_disable_after=…)` configures the audit. Design:
+`docs/ideas/static-materializer.md`.
 
 ## CDN-native architecture
 
@@ -363,6 +400,7 @@ with the DOM and with the host's own events; it never appears on this wire:
 | `create` | `slot: ""`, `data` (a node) | replace the layout root |
 | `set` | `slot`, `data` | replace the node in a data slot |
 | `append` | `slot`, `data`, `position?` | add a row to a list slot |
+| `move` | `slot`, `id`, `position` | reorder one row by identity |
 | `remove` | `slot`, `id` | drop a row by identity |
 | `patch` | `slot`, `path` (JSON Pointer), `op`, `value`, `id?` | change one value inside the addressed plane |
 | `tmpl` | `name`, `params`, `data` (a node, or its JSON text) | register a template: a tree with `$name` holes and the names it takes |
@@ -568,7 +606,7 @@ A module that is not on disk is skipped; the rest of the page still draws.
 ## Verify
 
 ```
-python3 -m unittest discover -s tests -t .     # 590 tests, no browser
+python3 -m unittest discover -s tests -t .     # 642 tests, no browser
 python3 tools/gate_ingest.py                   # the two boundaries, over a real socket
 python3 tools/gate_t0.py                       # the page's request set and asset hashes
 python3 tools/gate_t2.py                       # every action, asserted in a real browser
@@ -584,6 +622,7 @@ python3 tools/gate_chat.py                     # the chat page, over a socket an
 python3 tools/gate_demo.py                     # the walkthrough page (charts, viewers, editor)
 python3 tools/gate_settings.py                 # the options page: tokens, colour fields, persistence
 python3 tools/gate_upload.py                   # the upload field: file chooser, XHR, seam, loom pack, refusal, no-seam
+python3 tools/gate_snapshot.py                 # hybrid + static snapshot cache end to end in Chromium
 python3 tools/measure.py                       # bytes, DOM changes, first paint, CPU
 ```
 

@@ -53,6 +53,7 @@ include = [
     "/hatch_build.py",
     "/pyproject.toml",
     "/README.md",
+    "/README.zh-CN.md",
 ]
 
 [tool.ruff]
