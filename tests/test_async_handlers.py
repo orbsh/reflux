@@ -131,6 +131,18 @@ class TestAwaitableHandlers(unittest.TestCase):
         run_sync(app._draw(device))
         self.assertIn("page:/here", texts([frame for sent in device.frames for frame in sent]))
 
+    def test_a_routed_async_page_is_awaited(self) -> None:
+        app = create_app()
+
+        @app.page("/goods/{gid}", title="商品")
+        async def goods(ctx, match):
+            await asyncio.sleep(0)
+            return h.text(f"goods:{match.params['gid']}")
+
+        device = FakeDevice(path="/goods/7", app=app)
+        run_sync(app._draw(device))
+        self.assertIn("goods:7", texts([frame for sent in device.frames for frame in sent]))
+
     def test_an_async_shell_is_awaited(self) -> None:
         async def shell(ctx):
             await asyncio.sleep(0)

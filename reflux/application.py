@@ -1362,7 +1362,7 @@ class App:
                 drawn = None
                 if match is not None:
                     ctx = self.context(device, match=match)
-                    drawn = await maybe(match.resolve, ctx)
+                    drawn = await self._resolve_match(match, ctx)
         drew = drawn is not None
         if drawn is None:  # nothing drew for this address: the app's own 404, not a blank page
             drawn = not_found(device.path)
@@ -1393,6 +1393,21 @@ class App:
             seeds.extend(buffered)
         frame.extend(into_routes(operations))
         return frame, drew, seeds
+
+    async def _resolve_match(self, match: Match, ctx: Context) -> Any:
+        """Resolve one matched route on the loop, awaiting an async handler and layout.
+
+        `Match.resolve` stays the synchronous shorthand for plain callers; composition must not call
+        it through `maybe`: that runs the sync method on a worker thread, where an `async def` page
+        handler is merely constructed as a coroutine and never awaited. Going through `maybe` per
+        step keeps sync handlers off the loop while async pages can await `app.http` and peers.
+        """
+        ctx.match = match
+        drawn = await maybe(match.route.handler, ctx, match)
+        page = page_of(ctx, drawn, repr(match.route.path))
+        if page is None or match.route.layout is None:
+            return page
+        return await maybe(match.route.layout, ctx, match, page)
 
     async def _draw(self, device: Device) -> None:
         """One frame for the device's current location: a create, or the ops the page gave for it.

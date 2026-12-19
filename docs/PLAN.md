@@ -226,3 +226,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] 根因在 `reflux/server.py` 的 `Server.serve_forever`：直接 `threading.Event.wait()` 在 POSIX 上停在不可中断的 C 锁获取，SIGINT 到达但 KeyboardInterrupt 无法从等待中展开，主线程卡住；reSKILL 只是调用 `app.serve_forever()`。改为 `while not self._stopped.wait(0.25): pass`：每 0.25s 回到解释器投递 KeyboardInterrupt，`shutdown()` 仍即时唤醒；不放空转（正常 shutdown 时 wait 立刻返回）。
 - [x] 回归测试 `tests/test_lifecycle.py::TestStartStop::test_serve_forever_exits_promptly_on_sigint`（子进程 `serve_forever`，收到 SIGINT 3s 内退出码 0）；实测 reskill 发 SIGINT 约 1s 内退出，reflux 全量 652 例通过
+
+## 修复路由级异步页面（2026-12-19，已落地）
+
+- [x] `App._compose` 解析路由时不再对 `Match.resolve` 走 `maybe`（那会把同步 `resolve` 丢到线程，里面的 `async def` 页面处理器只构造协程、从未被 await），改为 `App._resolve_match` 逐步 `maybe(handler)` / `page_of` / `maybe(layout)`，同步处理器仍在工作线程、异步页面在 loop 上 await `app.http`；`tests/test_async_handlers.py` 加路由异步页面回归测试（`/goods/{gid}`）。`Match.resolve` 保留为同步调用口
