@@ -39,7 +39,7 @@ from typing import Any
 from urllib.parse import quote
 
 from . import ingest, wire
-from .protocol import RESERVED_PREFIX, ROUTES_SLOT
+from .protocol import CACHE_PATH, RESERVED_PREFIX, ROUTES_SLOT
 
 __all__ = [
     "BlobStore",
@@ -171,12 +171,20 @@ class MemoryBlobStore(BlobStore):
 
 
 class RouteIndex:
-    """The mutable route key -> structure-hash table: lookup, put, batch, entries, clear."""
+    """The mutable route key -> structure-hash table: lookup, put, batch, entries, delete."""
 
     def lookup(self, route: str, values: tuple[str, ...], query: Any = None) -> str | None:
         raise NotImplementedError
 
     def put(self, route: str, values: tuple[str, ...], query: Any, digest: str) -> None:
+        raise NotImplementedError
+
+    def delete(self, route: str, values: tuple[str, ...], query: Any = None) -> str | None:
+        """Drop one key; return the hash that was there (or None when nothing was)."""
+        raise NotImplementedError
+
+    def delete_route(self, route: str) -> int:
+        """Drop every key of one route pattern; return how many entries were removed."""
         raise NotImplementedError
 
     def batch(self, entries: Sequence[tuple[str, tuple[str, ...], Any, str]]) -> None:
@@ -270,6 +278,25 @@ class MemoryRouteIndex(RouteIndex):
                 parent.pop(step, None)
         if not table:
             self._tables.pop(route, None)
+
+    def delete(self, route: str, values: tuple[str, ...], query: Any = None) -> str | None:
+        node = self._leaf(route, values, query)
+        if node is None:
+            return None
+        digest = node.get(_LEAF)
+        steps = self._steps(values, query)
+        self._drop((route, steps))
+        self._order.pop((route, steps), None)
+        return digest if isinstance(digest, str) else None
+
+    def delete_route(self, route: str) -> int:
+        table = self._tables.pop(route, None)
+        if not isinstance(table, dict):
+            return 0
+        stale = [key for key in self._order if key[0] == route]
+        for key in stale:
+            self._order.pop(key, None)
+        return len(stale)
 
     def entries(self) -> list[tuple[str, tuple[str, ...], Any, str]]:
         rows: list[tuple[str, tuple[str, ...], Any, str]] = []
@@ -450,6 +477,8 @@ class SnapshotCache:
         audit_budget: int = 4,
         disable_after: int = 3,
         warn_interval: float = 60.0,
+        cdn_base: str = "",
+        cdn_prefix: str = "",
     ) -> None:
         self.app = app
         if blobs is None:
@@ -463,6 +492,10 @@ class SnapshotCache:
         self.audit_budget = max(1, int(audit_budget))
         self.disable_after = max(1, int(disable_after))
         self.warn_interval = float(warn_interval)
+        self.cdn_base = ""
+        self.cdn_prefix = ""
+        if cdn_base:
+            self.set_cdn(cdn_base, cdn_prefix)
         self.mismatches = 0
         self.disabled: set[str] = set()
         self._inflight: dict[tuple, asyncio.Future] = {}
@@ -480,6 +513,72 @@ class SnapshotCache:
         """Check every declared route's policy at startup — a bad `pure=` fails loud, once."""
         for route in self.app.routes.routes():
             pure_policy(route)
+
+    def set_cdn(self, base: str, prefix: str = "") -> None:
+        """Point blob reads at a CDN: `<base>/<prefix><hash>.json` (both are deployment config).
+
+        An empty base keeps the origin's `/cache/<hash>.json` path. The prefix is the URL path
+        segment the deployment mounted the bucket at; slashes on either side are normalised.
+        """
+        self.cdn_base = base.rstrip("/")
+        self.cdn_prefix = prefix.strip("/")
+
+    def blob_url(self, digest: str) -> str:
+        """Where a client should read this blob: the CDN when configured, else the origin cache."""
+        if self.cdn_base:
+            path = f"{self.cdn_base}/"
+            if self.cdn_prefix:
+                path += f"{self.cdn_prefix}/"
+            return f"{path}{digest}.json"
+        return f"{CACHE_PATH}{digest}.json"
+
+    def _forget_key(self, key: tuple) -> None:
+        self._locations.pop(key, None)
+        self._hits.pop(key, None)
+        self._audited.pop(key, None)
+
+    def delete(self, path: str, query: dict[str, list[str]] | None = None) -> bool:
+        """Drop the cached structure entry for one concrete address (`True` when one was there).
+
+        Blobs are content-addressed and immutable, so they are left in place: a 302 already cached
+        by a CDN may still point at the old hash for its short TTL, and the new content will get a
+        new hash on the next materialization. Use `delete_route(pattern)` for every key of a route.
+        """
+        query = query or {}
+        match = self.app.routes.match(path)
+        if match is None:
+            return False
+        keyed = self._key(match, query)
+        if keyed is None:
+            return False
+        values, qk, _mod = keyed
+        key = (match.route.path, values, qk)
+        removed = self.index.delete(match.route.path, values, qk)
+        self._forget_key(key)
+        return removed is not None
+
+    def delete_route(self, route: str) -> int:
+        """Drop every key of one route pattern and clear its audit state (re-enables it)."""
+        count = self.index.delete_route(route)
+        for mapping in (self._locations, self._hits, self._audited):
+            for key in [item for item in mapping if item[0] == route]:
+                mapping.pop(key, None)
+        self._mismatch_counts.pop(route, None)
+        self._warned_at.pop(route, None)
+        self.disabled.discard(route)
+        return count
+
+    def clear(self) -> int:
+        """Drop every index entry (blobs stay); return how many entries were removed."""
+        entries = self.index.entries()
+        self.index.clear()
+        self._locations.clear()
+        self._hits.clear()
+        self._audited.clear()
+        self._mismatch_counts.clear()
+        self._warned_at.clear()
+        self.disabled.clear()
+        return len(entries)
 
     def _key(
         self, match: Any, query: dict[str, list[str]]
@@ -565,7 +664,7 @@ class SnapshotCache:
                         f"snapshot birth check: route {match.route.path!r} path {path!r} "
                         f"is not invariant ({digest[:16]} -> {other[:16]})"
                     )
-        self.blobs.put_if_absent(digest, raw)
+        await asyncio.to_thread(self.blobs.put_if_absent, digest, raw)
         self.index.put(match.route.path, values, qk, digest)
         return digest
 
@@ -641,7 +740,7 @@ class SnapshotCache:
             if fresh == digest:
                 return
             old_frame = None
-            old_raw = self.blobs.get(digest)
+            old_raw = await asyncio.to_thread(self.blobs.get, digest)
             if old_raw is not None:
                 with contextlib.suppress(ValueError):
                     old_frame = json.loads(old_raw)

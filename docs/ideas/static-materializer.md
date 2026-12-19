@@ -30,7 +30,7 @@ hybrid 的衔接靠版本对齐：缓存的文档首帧先渲染，客户端随�
 
 ## 三、@pure 的判据与条件
 
-唯一判据：对同一个公开缓存键，结构帧的字节相同（跨请求、跨用户、跨实例）。读取来源不限：数据库、外部服务、app 自己的缓存都可以读。`/goods/{gid}` 按 id 查库没问题——只要对 gid=1 渲染结果不随请求变化。数据后来变了不在承诺内：那是不变量被破坏，审计会报出来；要更新靠重启或显式失效，本期不做依赖追踪与 purge。
+唯一判据：对同一个公开缓存键，结构帧的字节相同（跨请求、跨用户、跨实例）。读取来源不限：数据库、外部服务、app 自己的缓存都可以读。`/goods/{gid}` 按 id 查库没问题——只要对 gid=1 渲染结果不随请求变化。数据后来变了不在承诺内：那是不变量被破坏，审计会报出来；要更新靠显式失效（`app.snapshots.delete(path, query?)` / `delete_route(pattern)` / `clear()`）或重启，仍不做依赖追踪与自动 purge。
 
 公开缓存键 = 路由模式 + 路径参数（按模式顺序，嵌套字典逐级查）+ 声明纳入的 query。query 默认不进键（UTM、缓存破坏参数会把条目炸掉）；页面读 query 时要声明纳入（`pure={"query": True}`），规范化后的 query（重复键保序，`device.query` 是 list，`application.py:273`）成为键的一部分。`{name:path}` 尾参是单值（含斜杠），不按 `/` 拆；参数值取逐段解码后的文本（`routes.py:69-76`）。404 与异常不写条目。
 
@@ -146,10 +146,10 @@ bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 
 ```
 BlobStore（不可变、内容寻址）：put_if_absent(hash, bytes)、get(hash)、exists(hash)、warm?(hashes)
-RouteIndex（可变映射）：lookup(route, values, query)、put(route, values, query, hash)、batch(entries)、entries()
+RouteIndex（可变映射）：lookup(route, values, query)、put(route, values, query, hash)、batch(entries)、entries()、delete(route, values, query)、delete_route(route)
 ```
 
-实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。落地的是 `LocalBlobStore`（默认目录 `.reflux-cache/`，`App(cache_dir=...)` 可指定）与 `MemoryRouteIndex`（每路由按参数值逐级嵌套字典，LRU 封顶 4096）；`entries()` 给审计用（`warm` 未做，CDN 侧落写）。
+实现：本地目录 + 内存表快照（默认）；共享存储（S3/R2）用于多实例；内存实现用于测试。预热 CDN 落在写：CDN 直接对源桶取对象时 put 即预热；拉取型 CDN（回源到实例）用 `warm(hashes)` 触发 prefetch，失败只记日志。内容寻址让写入、重试、预热都幂等，不需要 purge。落地的是 `LocalBlobStore`（默认目录 `.reflux-cache/`，`App(cache_dir=...)` 可指定）与 `MemoryRouteIndex`（每路由按参数值逐级嵌套字典，LRU 封顶 4096）；`entries()` 给审计用（`warm` 未做，CDN 侧落写）。S3 与 CDN 以扩展形态落地在 `extensions/s3_cache`（`extensions.load(app, roots=["extensions"], enabled=["s3_cache"], settings={"extension": {"s3_cache": {...}}})`；需 `pip install reflux[s3]`）：`blobs` 换成 `S3BlobStore`，对象键 `<prefix><digest>.json`（put 带 `Content-Type: application/json` 与 immutable `Cache-Control`，`exists/get` 走 S3 并在进程内记住已知哈希）；`bucket`/`cdn_base` 必填，`prefix`（S3 键前缀）/`cdn_prefix`（CDN URL 路径前缀）/`region`/`endpoint_url`/`path_style` 可选；`SnapshotCache.set_cdn(cdn_base, cdn_prefix)` 后 `blob_url(digest)` 返回 `<cdn_base>/<cdn_prefix><hash>.json`，帧入口 302 直接指向 CDN，浏览器从 CDN 读块（CORS 归部署方配置），应用服务器不在 blob 读路径上。显式失效：`app.snapshots.delete(path, query?)` 删一条路由键（query 只在路由声明 `pure={"query": True}` 时参与键）、`delete_route(pattern)` 删整个路由模式的所有参数键并清审计状态（被 `disable_after` 停用的路由重新启用）、`clear()` 清空索引；只动可变索引，不可变块保留（CDN 仍可能缓存旧 302 最多 30s，新内容产生新哈希，不需要 purge）。多实例共享桶与 CDN，索引是每实例内存，失效只作用于本实例（要逐实例调用或换共享 `RouteIndex`）。
 
 生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.json` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
 
@@ -188,4 +188,4 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 
 第二刀（静态，已落地 2026-12-18）：`App(mode="static")` 与 `_validate_static()` 约束校验（拒认证、拒 `auth=True` 落点与声明 `auth` 的路由、要求路由声明 `pure=True`；静态模式下 WS 通道 `/ws` 回 404）；`/_reflux/uplink/<path>[?query]` 的 POST 端点（一次性 `StaticDevice` 带请求 headers/path/query，响应合并动作列表，保留前缀/未注册落点/超时/响应后写均有拒绝）；`reflux.js` 的 `staticTransport`（fetch 结构帧 + POST 上行，不装 SPA 导航监听）；物化时检查闭包落点；审计（出生检查、`audit_once`、`mod` 命中采样、`audit_disable_after` 停用、`begin/end` 生命周期）。测试与门覆盖见 `docs/PLAN.md`。
 
-推迟/不做：SSTable 与多层索引合并（表条目到内存/性能够不上再说）；边缘函数执行 `@app.on`；持久依赖图与增量冒泡；每用户私有缓存；显式 purge/失效 API；SSR/hydration。
+推迟/不做：SSTable 与多层索引合并（表条目到内存/性能够不上再说）；边缘函数执行 `@app.on`；持久依赖图与增量冒泡；每用户私有缓存；自动依赖追踪式失效与 CDN purge（显式失效接口已有，见第七节）；SSR/hydration。

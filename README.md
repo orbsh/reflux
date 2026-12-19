@@ -281,6 +281,75 @@ must be `pure`, landings must be named `@app.on` destinations, auth is refused, 
 directory defaults to `.reflux-cache/`; `App(audit_interval=…, audit_disable_after=…)` configures the
 audit. Design: `docs/ideas/static-materializer.md`.
 
+## CDN-native architecture
+
+The cached-frame mechanism is shaped so a CDN can sit in front of the app server for immutable
+content while the origin keeps only the mutable routing and live channels. There is no build step
+and no purge call: every structure frame is stored under its sha256, so a page change is a new URL.
+
+### Three planes
+
+| plane | who serves it | what lives there | cache |
+| --- | --- | --- | --- |
+| origin (reflex app) | `/`, `/_reflux/boot`, `/_reflux/frame/<path>`, `/ws`, `/_reflux/uplink` | HTML shell, boot config, route to hash lookup (302), live channels, uplinks | `no-cache`; only the 302 is short-cached (`public, max-age=30`) |
+| blob store (S3-compatible) | written by the origin, read by the CDN | `<prefix><sha256>.json` structure frames, `Content-Type: application/json`, `Cache-Control: public, max-age=31536000, immutable` | immutable, forever |
+| CDN edge | in front of the blob store | `<cdn_base>/<cdn_prefix><sha256>.json` | immutable + edge TTL |
+
+```
+browser ──GET /goods/1──────────────► origin: HTML shell (no-cache)
+browser ──GET /_reflux/frame/goods/1► origin: 302 Location: <cdn_base>/<cdn_prefix><hash>.json (max-age=30)
+browser ──GET <cdn_base>/<cdn_prefix><hash>.json► CDN ──miss──► S3 object
+browser ──WS /ws or POST /_reflux/uplink/...► origin: only slot writes / uplinks travel here
+origin  ──PUT s3://<bucket>/<prefix><hash>.json──► S3 (on first materialization)
+```
+
+The page runtime follows the 302 and reads the frame from the CDN (CORS on the CDN must allow the
+page origin). The origin's `/_reflux/frame/...` answer is the only mutable piece in the cached
+path; the blobs themselves are never rewritten. Hybrid keeps the WebSocket for seeds and uplinks;
+static replaces it with one POST per uplink and serves no `/ws`.
+
+### Configuring S3 + CDN prefixes
+
+Blob storage is an extension: `extensions/s3_cache` replaces the local `BlobStore` with an
+S3-compatible bucket and points `blob_url()` at the CDN. Install `reflux[s3]` (boto3) and load the
+extension before serving; `prefix` is the S3 key prefix and `cdn_prefix` is the URL path prefix
+under `cdn_base`:
+
+```python
+from reflux import App, extensions
+
+app = App(mode="hybrid")
+extensions.load(
+    app,
+    roots=["extensions"],              # the directory holding s3_cache/
+    enabled=["s3_cache"],
+    settings={"extension": {"s3_cache": {
+        "bucket": "my-reflux-cache",
+        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.json
+        "cdn_base": "https://cdn.example.com",
+        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.json
+        "region": "eu-west-1",          # optional; endpoint_url/path_style for S3-compatible stores
+    }}},
+)
+```
+
+`bucket` and `cdn_base` are required; `prefix` and `cdn_prefix` default to empty (bucket root,
+CDN root). Credentials come from boto3's normal chain (environment, instance role, config file),
+not from the extension config. Without the extension, blobs stay in `.reflux-cache/` (or
+`cache_dir=...`) and `/_reflux/frame/...` redirects to the origin's `/cache/<hash>.json`.
+
+### Invalidation without purging
+
+`app.snapshots.delete("/goods/1")` drops the route-key entry (with a query when the route declares
+`pure={"query": True}`); `app.snapshots.delete_route("/goods/{gid}")` drops every parameter key for a
+route pattern and clears its audit state; `app.snapshots.clear()` drops every entry. Only the mutable
+index is touched — blobs stay in place. The next request materializes the page again, and changed
+content hashes to a new URL; CDNs never need a purge, and an already-cached 302 points at the old
+immutable blob for at most its 30-second TTL. The route index is in memory per instance; a
+multi-instance deployment shares the bucket/CDN (every instance hashes the same pure page to the
+same key, and writes are idempotent) and should invalidate each instance's index or supply a
+shared `RouteIndex`. See `docs/ideas/static-materializer.md` for the full design.
+
 ## The wire
 
 Eight actions. A frame **is** the list of them — a bare JSON array, with nothing wrapped around it. An
@@ -532,6 +601,7 @@ www/               the page: index.html, reflux.js runtime, css (the renderer lo
                    installed into www/static/vendor/fluxen/ by tools/vendor.py, not committed)
 schema/ profile/   the wire's snapshot and this framework's selection over it
 sdks/rust/         the second SDK, generated from the same two files
+extensions/        deployment extensions (s3_cache: S3 blob store + CDN read path)
 tools/             generators, gates, the CDP fixture, the measurement script, vendor.py
 examples/          the reference app, twice: examples/zh (Chinese) and examples/en (English)
                    page (demo/), the model seam (chat_model.py)

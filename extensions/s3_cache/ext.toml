@@ -1,0 +1,11 @@
+name = "s3_cache"
+namespace = "s3_cache"
+api = 1
+entry = "extension.py"
+
+# Point the snapshot blob store at an S3 bucket and the browser at the CDN in front of it.
+# Required: bucket, cdn_base. Override in the host config under `[extension.s3_cache]`.
+[setting]
+prefix = ""
+cdn_prefix = ""
+path_style = false

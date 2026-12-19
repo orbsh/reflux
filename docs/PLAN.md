@@ -193,3 +193,11 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `www/static/reflux.js`：`staticTransport`（fetch 结构帧，`emit` 串行 POST，响应非空动作列表 push）；`bootOptions` 按 `snapshot.mode` 选适配器；静态模式 `start(ui)` 不装 SPA 导航监听
 - [x] 测试与门：`tests/test_snapshots.py` 42 例（static HTTP/上行拒绝/启动校验/闭包落点/关闭设备；审计静默/漂移告警保留旧块/累计停用/`mod` 后台采样）；全量 632 例；`tools/gate_snapshot.py` 10/10 真 Chromium（hybrid 4 条 + static 无 socket 渲染、POST 更新槽、零 console error）；全量门复跑全绿
 - [x] 文档：`docs/DESIGN.md` 快照小节扩成 hybrid+static+审计；`docs/ideas/static-materializer.md` 状态、上行/HTTP/存储/审计/落地分刀同步终态；`README.md`、`llms.txt`、`llms.zh-CN.md` 加缓存帧小节与常量/文件清单
+
+## 缓存失效、S3 扩展与 CDN 原生架构（2026-12-18，已落地）
+
+- [x] `reflux/snapshots.py`：`RouteIndex.delete`/`delete_route`（`MemoryRouteIndex` 实现）；`SnapshotCache.delete(path, query?)`/`delete_route(pattern)`/`clear()` —— 只删可变索引条目（不可变 blob 保留：旧 302 可能还在 30s TTL 内，新内容产生新哈希），`delete_route` 清审计计数/警告并重新启用被停用的路由；`cdn_base`/`cdn_prefix` + `set_cdn()` + `blob_url()`（`<cdn_base>/<cdn_prefix><hash>.json`，未配置回退 `/cache/<hash>.json`）；`_build` 的 `put_if_absent` 与审计的 `get` 用 `asyncio.to_thread`
+- [x] `reflux/application.py`：无额外别名（直接用 `app.snapshots`）；`reflux/server.py` 帧入口 302 的 `Location` 用 `snapshots.blob_url(digest)`；`www/static/reflux.js` 两个 transport 的 URL 哈希正则放宽为任意 `<64hex>.json` 路径（支持 CDN 前缀）
+- [x] `extensions/s3_cache/`（`ext.toml` + `extension.py`）：扩展形态的 S3 blob 存储 + CDN 读路径；`S3BlobStore`（对象键 `<prefix><digest>.json`，put 带 `Content-Type: application/json` 与 immutable `Cache-Control`，`exists`/`get` 走 S3 并在进程内记住已知哈希，404 当 miss，非法 digest 拒收）；`S3CacheConfig`（`bucket`/`cdn_base` 必填，`prefix`/`cdn_prefix`/`region`/`endpoint_url`/`path_style` 可选，extra forbid）；`register(api)` 替换 `app.snapshots.blobs` 并 `set_cdn`，动态模式报错，缺 boto3 提示 `pip install reflux[s3]`；`pyproject.toml` 加 `s3` extra 与 sdist 收录 `/extensions`
+- [x] 测试：`tests/test_snapshots.py` 46 例（含删单键/query 键/删整个路由重新启用/clear）；`tests/test_s3_cache.py` 6 例（fake boto3：S3 前缀键与头、CDN Location、源站 `/cache` 回退读 S3、失效后新哈希、404 与坏 digest、配置与 boto3 缺失、dynamic 拒载）；全量 642 例；`gen_sdk.py --check` 同步；`gate_snapshot.py` 10/10
+- [x] 文档：`README.md` 加「CDN-native architecture」（三平面表、请求流程、S3/CDN 前缀配置样例、无 purge 失效语义、多实例说明）与 Layout 的 `extensions/`；`docs/DESIGN.md`、`docs/ideas/static-materializer.md`（存储/失效/扩展/CDN 前缀、去掉"不做显式失效"）、`llms.txt`/`llms.zh-CN.md` 同步

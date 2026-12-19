@@ -295,7 +295,7 @@ function snapshotTransport(config) {
       .then(async (response) => {
         if (!response.ok) return null;
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const fromUrl = (response.url.match(/\/cache\/([0-9a-f]{64})\.json$/) || [])[1] || null;
+        const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.json(?:$|[?#])/) || [])[1] || null;
         return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
       })
       .catch(() => null);
@@ -379,7 +379,7 @@ function staticTransport(config) {
       .then(async (response) => {
         if (!response.ok) return null;
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const fromUrl = (response.url.match(/\/cache\/([0-9a-f]{64})\.json$/) || [])[1] || null;
+        const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.json(?:$|[?#])/) || [])[1] || null;
         return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
       })
       .catch(() => null);

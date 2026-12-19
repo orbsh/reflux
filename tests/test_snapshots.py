@@ -732,5 +732,76 @@ class TestAudit(unittest.TestCase):
         self.assertTrue(any("snapshot.audit.mismatch" in line for line in app.dests.log))
 
 
+class TestInvalidation(unittest.TestCase):
+    def build(self, pure: object = True) -> tuple[App, dict]:
+        app = fresh_app()
+        state = {"label": "A"}
+
+        @app.page("/p/{id}", pure=pure)
+        def page(ctx, match):
+            return h.frame(h.text(state["label"]))
+
+        return app, state
+
+    def test_delete_drops_the_entry_and_keeps_the_old_blob(self) -> None:
+        app, state = self.build()
+        old = run_sync(app.snapshots.resolve("/p/1"))
+        state["label"] = "B"
+        self.assertTrue(app.snapshots.delete("/p/1"))
+        self.assertIsNone(app.snapshots.index.lookup("/p/{id}", ("1",)))
+        self.assertTrue(app.snapshots.blobs.exists(old))
+        self.assertFalse(app.snapshots.delete("/p/1"))
+        new = run_sync(app.snapshots.resolve("/p/1"))
+        self.assertNotEqual(old, new)
+        self.assertIn("B", app.snapshots.blobs.get(new).decode())
+        self.assertFalse(app.snapshots.delete("/missing"))
+
+    def test_delete_matches_the_query_only_when_declared(self) -> None:
+        app = fresh_app()
+
+        @app.page("/list", pure={"query": True})
+        def listing(ctx, match):
+            return h.frame(h.text(ctx.query.get("sort", ["asc"])[0]))
+
+        asc = run_sync(app.snapshots.resolve("/list", {"sort": ["asc"]}))
+        desc = run_sync(app.snapshots.resolve("/list", {"sort": ["desc"]}))
+        self.assertNotEqual(asc, desc)
+        self.assertTrue(app.snapshots.delete("/list", {"sort": ["asc"]}))
+        self.assertIsNone(
+            app.snapshots.index.lookup("/list", (), query_key({"sort": ["asc"]}))
+        )
+        self.assertEqual(
+            app.snapshots.index.lookup("/list", (), query_key({"sort": ["desc"]})),
+            desc,
+        )
+        self.assertEqual(run_sync(app.snapshots.resolve("/list", {"sort": ["desc"]})), desc)
+
+    def test_delete_route_drops_every_param_key_and_reenables(self) -> None:
+        app, state = self.build()
+        app.snapshots.disable_after = 1
+        app.snapshots.warn_interval = 0.0
+        one = run_sync(app.snapshots.resolve("/p/1"))
+        two = run_sync(app.snapshots.resolve("/p/2"))
+        state["label"] = "B"
+        run_sync(app.snapshots.audit_once(budget=8))
+        self.assertIn("/p/{id}", app.snapshots.disabled)
+        self.assertIsNone(run_sync(app.snapshots.resolve("/p/3")))
+        self.assertEqual(app.snapshots.delete_route("/p/{id}"), 2)
+        self.assertNotIn("/p/{id}", app.snapshots.disabled)
+        fresh = run_sync(app.snapshots.resolve("/p/1"))
+        self.assertNotEqual(fresh, one)
+        self.assertNotEqual(one, two)
+        self.assertIn("B", app.snapshots.blobs.get(fresh).decode())
+        self.assertEqual(app.snapshots.delete_route("/nope"), 0)
+
+    def test_clear_drops_all_entries(self) -> None:
+        app, _ = self.build()
+        run_sync(app.snapshots.resolve("/p/1"))
+        run_sync(app.snapshots.resolve("/p/2"))
+        self.assertEqual(app.snapshots.clear(), 2)
+        self.assertEqual(len(app.snapshots.index), 0)
+        self.assertEqual(app.snapshots.clear(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -259,7 +259,7 @@ def build_application(
             return web.Response(
                 status=302,
                 headers={
-                    "Location": f"{CACHE_PATH}{digest}.json",
+                    "Location": snapshots.blob_url(digest),
                     "Cache-Control": LOOKUP_CACHE,
                     "X-Reflux-Hash": digest,
                 },
