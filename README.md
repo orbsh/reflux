@@ -323,8 +323,9 @@ only its seeds over the socket. `App(mode="static")` has no socket: uplinks POST
 and one action list out. Cached blobs are binary `acc` frames (`.acc`, `application/octet-stream`)
 by default; `App(cache_codec="json")` opts into readable JSON (`.json`, `application/json`). The
 cache directory defaults to `.reflux-cache/`;
-`App(audit_interval=…, audit_disable_after=…)` configures the audit. Design:
-`docs/ideas/static-materializer.md`.
+`App(audit_interval=…, audit_disable_after=…)` configures the audit (background, per-key adaptive
+interval: success doubles the factor, failure halves it; interval = base × factor; a cached hit
+still returns immediately while the comparison runs). Design: `docs/ideas/static-materializer.md`.
 
 ## CDN-native architecture
 

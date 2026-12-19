@@ -14,6 +14,7 @@ import http.client
 import json
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -914,6 +915,66 @@ class TestAudit(unittest.TestCase):
         run_sync(scenario())
         self.assertEqual(app.snapshots.mismatches, 1)
         self.assertTrue(any("snapshot.audit.mismatch" in line for line in app.dests.log))
+
+    def test_success_doubles_the_factor_and_failure_halves_it(self) -> None:
+        app, state = self.build(True, audit_interval=10.0)
+        run_sync(app.snapshots.resolve("/p/1"))
+        key = ("/p/{id}", ("1",), None)
+        self.assertAlmostEqual(app.snapshots.audit_factor(key), 1.0)
+        self.assertAlmostEqual(app.snapshots.audit_interval_for(key), 10.0)
+        run_sync(app.snapshots.audit_once())
+        self.assertAlmostEqual(app.snapshots.audit_factor(key), 2.0)
+        self.assertAlmostEqual(app.snapshots.audit_interval_for(key), 20.0)
+        state["label"] = "B"
+        run_sync(app.snapshots.audit_once())
+        self.assertAlmostEqual(app.snapshots.audit_factor(key), 1.0)
+        self.assertAlmostEqual(app.snapshots.audit_interval_for(key), 10.0)
+        run_sync(app.snapshots.audit_once())
+        self.assertAlmostEqual(app.snapshots.audit_factor(key), 0.5)
+        self.assertAlmostEqual(app.snapshots.audit_interval_for(key), 5.0)
+
+    def test_audit_due_waits_for_the_factor_scaled_interval(self) -> None:
+        app, _ = self.build(True, audit_interval=10.0)
+        run_sync(app.snapshots.resolve("/p/1"))
+        key = ("/p/{id}", ("1",), None)
+        app.snapshots._audit_factors[key] = 2.0
+        app.snapshots._audited[key] = time.monotonic() - 15.0
+        self.assertEqual(run_sync(app.snapshots.audit_due()), [])
+        app.snapshots._audit_factors[key] = 1.0  # interval 10s, last audit 15s ago -> due
+        checked = run_sync(app.snapshots.audit_due())
+        self.assertEqual(checked, [key])
+
+    def test_audit_runs_in_background_without_blocking_cached_request(self) -> None:
+        app = fresh_app()
+        state: dict[str, object] = {"label": "A", "slow": False, "entered": None, "release": None}
+
+        @app.page("/p/{id}", pure=True)
+        async def page(ctx, match):
+            if state["slow"]:
+                state["entered"].set()  # type: ignore[union-attr]
+                await state["release"].wait()  # type: ignore[union-attr]
+            return h.frame(h.text(str(state["label"])))
+
+        async def scenario() -> None:
+            state["entered"] = asyncio.Event()
+            state["release"] = asyncio.Event()
+            digest = await app.snapshots.resolve("/p/1")
+            state["label"] = "B"
+            state["slow"] = True
+            audit = asyncio.create_task(app.snapshots.audit_once())
+            await asyncio.wait_for(state["entered"].wait(), 1.0)  # type: ignore[union-attr]
+            started = asyncio.get_running_loop().time()
+            same = await asyncio.wait_for(app.snapshots.resolve("/p/1"), 0.5)
+            elapsed = asyncio.get_running_loop().time() - started
+            self.assertEqual(same, digest)
+            self.assertLess(elapsed, 0.2)
+            self.assertFalse(audit.done())
+            state["release"].set()  # type: ignore[union-attr]
+            await audit
+            self.assertEqual(app.snapshots.mismatches, 1)
+            self.assertTrue(app.snapshots.blobs.exists(digest))
+
+        run_sync(scenario())
 
 
 class TestInvalidation(unittest.TestCase):

@@ -288,7 +288,8 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 纯静态页连实时绘制都跳过，动态页只补种子帧。`App(mode="static")` 没有 socket：上行 POST 一次
 `Outflow` 进去，一条动作列表出来。缓存块默认是二进制 `acc` 帧（`.acc`、`application/octet-stream`），
 `App(cache_codec="json")` 可切回可读 JSON（`.json`、`application/json`）。缓存目录默认
-`.reflux-cache/`；`App(audit_interval=…, audit_disable_after=…)` 配置审计。设计见
+`.reflux-cache/`；`App(audit_interval=…, audit_disable_after=…)` 配置后台审计（按缓存键自适应
+间隔：成功因子 ×2、失败 ÷2；间隔 = 基础间隔 × 因子；命中请求仍立即返回缓存，比对在后台跑）。设计见
 `docs/ideas/static-materializer.md`。
 
 ## CDN 原生架构

@@ -44,6 +44,9 @@ from urllib.parse import quote
 from . import acc as acc_codec, ingest, wire
 from .protocol import CACHE_PATH, RESERVED_PREFIX, ROUTES_SLOT
 
+AUDIT_FACTOR_MIN = 1.0 / 1024.0
+AUDIT_FACTOR_MAX = 1024.0
+
 __all__ = [
     "BlobStore",
     "LocalBlobStore",
@@ -576,6 +579,8 @@ class SnapshotCache:
         self._locations: dict[tuple, tuple[str, dict[str, list[str]]]] = {}
         self._hits: dict[tuple, int] = {}
         self._audited: dict[tuple, float] = {}
+        self._audit_factors: dict[tuple, float] = {}
+        self._audit_wakeup: asyncio.Event | None = None
         self._page_info: OrderedDict[str, tuple[str, bool]] = OrderedDict()
         self._mismatch_counts: dict[str, int] = {}
         self._warned_at: dict[str, float] = {}
@@ -621,6 +626,7 @@ class SnapshotCache:
         self._locations.pop(key, None)
         self._hits.pop(key, None)
         self._audited.pop(key, None)
+        self._audit_factors.pop(key, None)
 
     def delete(self, path: str, query: dict[str, list[str]] | None = None) -> bool:
         """Drop the cached structure entry for one concrete address (`True` when one was there).
@@ -645,7 +651,7 @@ class SnapshotCache:
     def delete_route(self, route: str) -> int:
         """Drop every key of one route pattern and clear its audit state (re-enables it)."""
         count = self.index.delete_route(route)
-        for mapping in (self._locations, self._hits, self._audited):
+        for mapping in (self._locations, self._hits, self._audited, self._audit_factors):
             for key in [item for item in mapping if item[0] == route]:
                 mapping.pop(key, None)
         self._mismatch_counts.pop(route, None)
@@ -660,6 +666,7 @@ class SnapshotCache:
         self._locations.clear()
         self._hits.clear()
         self._audited.clear()
+        self._audit_factors.clear()
         self._mismatch_counts.clear()
         self._warned_at.clear()
         self.disabled.clear()
@@ -812,6 +819,8 @@ class SnapshotCache:
                     )
         await asyncio.to_thread(self.blobs.put_if_absent, digest, raw)
         self.index.put(match.route.path, values, qk, digest)
+        self._audited[(match.route.path, values, qk)] = time.monotonic()
+        self._wake_audit()
         return digest
 
     async def _structure(self, path: str, query: dict[str, list[str]]) -> list[dict] | None:
@@ -841,6 +850,19 @@ class SnapshotCache:
                 )
 
     # --- audit -------------------------------------------------------------------------
+
+    def _wake_audit(self) -> None:
+        """Wake the periodic loop when a new key needs scheduling (no-op before begin)."""
+        if self._audit_wakeup is not None:
+            self._audit_wakeup.set()
+
+    def audit_factor(self, key: tuple) -> float:
+        """The current adaptive factor for one cache key (starts at 1.0)."""
+        return self._audit_factors.get(key, 1.0)
+
+    def audit_interval_for(self, key: tuple) -> float:
+        """The next verification interval for one key: base interval × its time factor."""
+        return self.audit_interval * self.audit_factor(key)
 
     def _schedule_audit(
         self,
@@ -873,29 +895,45 @@ class SnapshotCache:
         query: dict[str, list[str]],
         key: tuple,
         digest: str,
-    ) -> None:
+    ) -> bool:
+        """Re-draw one cached entry and compare bytes.
+
+        Runs as its own task (periodic due loop or `mod` sample); callers never wait for it on the
+        request path. A stable draw doubles the key's time factor (next verification later), a
+        mismatch / empty draw / exception halves it (next verification sooner). Returns success.
+        """
+        ok = False
         self._auditing.add(key)
         try:
             self._audited[key] = time.monotonic()
             frame = await self._structure(path, query)
             if frame is None:
                 self._record_mismatch(route_path, path, key, digest, None, None)
-                return
-            raw = frame_bytes(frame, codec=self.codec)
-            fresh = hashlib.sha256(raw).hexdigest()
-            if fresh == digest:
-                return
-            old_frame = None
-            old_raw = await asyncio.to_thread(self.blobs.get, digest)
-            if old_raw is not None:
-                with contextlib.suppress(ValueError):
-                    old_frame = decode_frame_bytes(old_raw, self.codec)
-            diff = _first_difference(old_frame, frame) if old_frame is not None else None
-            self._record_mismatch(route_path, path, key, digest, fresh, diff)
+            else:
+                raw = frame_bytes(frame, codec=self.codec)
+                fresh = hashlib.sha256(raw).hexdigest()
+                if fresh == digest:
+                    ok = True
+                else:
+                    old_frame = None
+                    old_raw = await asyncio.to_thread(self.blobs.get, digest)
+                    if old_raw is not None:
+                        with contextlib.suppress(ValueError):
+                            old_frame = decode_frame_bytes(old_raw, self.codec)
+                    diff = _first_difference(old_frame, frame) if old_frame is not None else None
+                    self._record_mismatch(route_path, path, key, digest, fresh, diff)
         except Exception as exc:  # noqa: BLE001 — a bad audit is a log line, never a crash
             self._log(f"snapshot audit {path!r} failed: {exc!r}")
         finally:
+            factor = self._audit_factors.get(key, 1.0)
+            if ok:
+                factor = min(factor * 2.0, AUDIT_FACTOR_MAX)
+            else:
+                factor = max(factor / 2.0, AUDIT_FACTOR_MIN)
+            self._audit_factors[key] = factor
+            self._audited[key] = time.monotonic()
             self._auditing.discard(key)
+        return ok
 
     def _record_mismatch(
         self,
@@ -950,8 +988,70 @@ class SnapshotCache:
                 parts.append(quote(value, safe=""))
         return "/" + "/".join(parts)
 
+    def _audit_location(self, route_path: str, values: tuple[str, ...], qk: Any) -> tuple[str, dict[str, list[str]]]:
+        key = (route_path, values, qk)
+        location = self._locations.get(key)
+        if location is not None:
+            return location
+        path = self._path_for(route_path, values)
+        query = {name: list(found) for name, found in qk} if qk is not None else {}
+        return path, query
+
+    def _due_entries(self, now: float) -> list[tuple[float, str, tuple[str, ...], Any, str]]:
+        """Index entries whose adaptive interval has elapsed, earliest first."""
+        due: list[tuple[float, str, tuple[str, ...], Any, str]] = []
+        if self.audit_interval <= 0:
+            return due
+        for route_path, values, qk, digest in self.index.entries():
+            if route_path in self.disabled:
+                continue
+            key = (route_path, values, qk)
+            last = self._audited.get(key)
+            if last is None:
+                last = now
+                self._audited[key] = now
+            due_at = last + self.audit_interval * self._audit_factors.get(key, 1.0)
+            if due_at <= now:
+                due.append((due_at, route_path, values, qk, digest))
+        due.sort(key=lambda row: row[0])
+        return due
+
+    def _next_audit_delay(self, now: float) -> float:
+        """Seconds until the next due entry (or one base interval when the cache is empty)."""
+        if self.audit_interval <= 0:
+            return 1.0
+        delays: list[float] = []
+        for route_path, values, qk, _digest in self.index.entries():
+            if route_path in self.disabled:
+                continue
+            key = (route_path, values, qk)
+            last = self._audited.get(key)
+            if last is None:
+                last = now
+                self._audited[key] = now
+            delays.append(last + self.audit_interval * self._audit_factors.get(key, 1.0) - now)
+        if not delays:
+            return max(0.001, self.audit_interval * (0.5 + random.random() * 0.5))
+        return max(0.001, min(delays))
+
+    async def audit_due(self, budget: int | None = None) -> list[tuple[str, tuple[str, ...], Any]]:
+        """Check entries whose factor-scaled interval has elapsed (the background loop's path)."""
+        limit = self.audit_budget if budget is None else max(1, int(budget))
+        now = time.monotonic()
+        checked: list[tuple[str, tuple[str, ...], Any]] = []
+        for _due_at, route_path, values, qk, digest in self._due_entries(now)[:limit]:
+            key = (route_path, values, qk)
+            path, query = self._audit_location(route_path, values, qk)
+            await self._audit_key(route_path, path, query, key, digest)
+            checked.append(key)
+        return checked
+
     async def audit_once(self, budget: int | None = None) -> list[tuple[str, tuple[str, ...], Any]]:
-        """Re-draw the least recently audited entries; return the keys checked."""
+        """Re-draw the least recently audited entries; return the keys checked.
+
+        Manual/forced audit: ignores the adaptive due time. The periodic server loop uses
+        `audit_due`, which waits for each key's `audit_interval_for(key)` (base × time factor).
+        """
         limit = self.audit_budget if budget is None else max(1, int(budget))
         entries = [
             row for row in self.index.entries() if row[0] not in self.disabled
@@ -960,14 +1060,7 @@ class SnapshotCache:
         checked: list[tuple[str, tuple[str, ...], Any]] = []
         for route_path, values, qk, digest in entries[:limit]:
             key = (route_path, values, qk)
-            location = self._locations.get(key)
-            if location is not None:
-                path, query = location
-            else:
-                path = self._path_for(route_path, values)
-                query = (
-                    {name: list(found) for name, found in qk} if qk is not None else {}
-                )
+            path, query = self._audit_location(route_path, values, qk)
             await self._audit_key(route_path, path, query, key, digest)
             checked.append(key)
         return checked
@@ -976,11 +1069,13 @@ class SnapshotCache:
         """Start the periodic audit on the serving loop (no-op without an interval)."""
         if self._auditor is not None or self.audit_interval <= 0:
             return
+        self._audit_wakeup = asyncio.Event()
         self._auditor = asyncio.create_task(self._audit_loop())
 
     async def end(self) -> None:
         """Stop the auditor and any in-flight audit tasks."""
         task, self._auditor = self._auditor, None
+        self._audit_wakeup = None
         if task is not None:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -991,15 +1086,31 @@ class SnapshotCache:
         self._audit_pending.clear()
 
     async def _audit_loop(self) -> None:
+        """Verify due entries in the background; never on the request path.
+
+        Each entry's wait is base interval × its time factor: a stable check doubles the factor
+        (interval grows), a mismatch/failure halves it (interval shrinks). Newly materialized keys
+        wake the loop so they get scheduled without waiting for the previous entry's backoff.
+        """
         while True:
-            delay = max(0.001, self.audit_interval * (0.5 + random.random() * 0.5))
-            await asyncio.sleep(delay)
             try:
-                await self.audit_once()
+                checked = await self.audit_due()
+                if checked:
+                    continue
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 self._log(f"snapshot audit loop failed: {exc!r}")
+            wake = self._audit_wakeup
+            if wake is None:
+                wake = asyncio.Event()
+                self._audit_wakeup = wake
+            wake.clear()
+            delay = self._next_audit_delay(time.monotonic())
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=delay)
+            except asyncio.TimeoutError:
+                pass
 
     def _log(self, message: str) -> None:
         self.app.dests.log.append(message)
