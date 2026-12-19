@@ -107,26 +107,33 @@ fn value_to_py(py: Python<'_>, v: &Value) -> PyResult<Py<PyAny>> {
 /// Encode one action list (a Python list of dicts) as the `acc` binary frame.
 #[pyfunction]
 fn encode_frame<'py>(py: Python<'py>, actions: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyBytes>> {
+    // The Python walk needs the GIL; the typed validation and the encoding do not.
     let value = py_to_value(actions)?;
-    let ops: Vec<content::Content<accrete::Accrete>> =
-        serde_json::from_value(value).map_err(|e| err(format!("acc action list: {e}")))?;
-    let bytes = acc::encode_frame(&ops).map_err(err)?;
+    let bytes = py.detach(|| {
+        let ops: Vec<content::Content<accrete::Accrete>> =
+            serde_json::from_value(value).map_err(|e| err(format!("acc action list: {e}")))?;
+        acc::encode_frame(&ops).map_err(err)
+    })?;
     Ok(PyBytes::new(py, &bytes))
 }
 
 /// Decode one `acc` binary frame (an action list) back to Python dicts.
 #[pyfunction]
 fn decode_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
-    let ops: Vec<content::Content<accrete::Accrete>> = acc::decode_frame(raw).map_err(err)?;
-    let value = serde_json::to_value(&ops).map_err(err)?;
+    let value = py.detach(|| {
+        let ops: Vec<content::Content<accrete::Accrete>> = acc::decode_frame(raw).map_err(err)?;
+        serde_json::to_value(&ops).map_err(err)
+    })?;
     value_to_py(py, &value)
 }
 
 /// Decode the renderer's acc uplink frame (`Outflow { dest, id?, data }`) to a Python dict.
 #[pyfunction]
 fn decode_outflow_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
-    let out: content::Outflow = acc::decode_frame(raw).map_err(err)?;
-    let value = serde_json::to_value(&out).map_err(err)?;
+    let value = py.detach(|| {
+        let out: content::Outflow = acc::decode_frame(raw).map_err(err)?;
+        serde_json::to_value(&out).map_err(err)
+    })?;
     value_to_py(py, &value)
 }
 
@@ -151,6 +158,7 @@ fn decode_uplink_bytes(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
     }
     value_to_py(py, &value)
 }
+
 
 #[pymodule]
 #[pyo3(name = "_acc")]
