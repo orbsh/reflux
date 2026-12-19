@@ -153,7 +153,7 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 
 生命周期：启动时不要清空 `/cache` 目录（CDN 还引用旧块，回源删掉会 404）；只重建 `RouteIndex`。块长留、按 TTL 淘汰；唯一可变的是索引。路由索引的查询响应可以缓存在 CDN，但要短 TTL 或带版本指针，因为它是唯一会变的。多实例要么 `/cache` 放共享存储，要么 CDN 回源按哈希可寻址，不能落到没有该块的实例。CDN 缓存头已按前缀分级：`/cache/<hash>.acc` 是 `public, max-age=31536000, immutable`；帧入口的 302 是 `public, max-age=30` 并带 `X-Reflux-Hash`；`server.py` 的 `prepare` 只在响应未自定 `Cache-Control` 时补 `no-cache`。
 
-下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.acc`（`CACHE_PATH`；`cache_codec="json"` 时为 `.json`）；`/_reflux/boot` 的 `snapshot` 项给出 `entry` 与 `mode`（static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
+下行入口要分清两种 GET：浏览器深链的文档 GET（无扩展名路径回 `index.html`，`server.py:250-255`）和取结构帧的帧 GET。同一个 URL 不能既回 HTML 又回 JSON：定一个帧入口（独立前缀，或 `Accept: application/json` 协商 + `Vary: Accept`），文档写清。落地：帧入口独立成 `/_reflux/frame/<path>[?query]`（`FRAME_PATH`），302 到 `/cache/<hash>.acc`（`CACHE_PATH`；`cache_codec="json"` 时为 `.json`）；页内导航入口 `/_reflux/page/<path>[?query]`（`PAGE_PATH`）直接回 200 页面半段（去掉根 `create(shell)`），带完整结构哈希 `X-Reflux-Hash` 和页面半段哈希 `X-Reflux-Page-Hash`；`/_reflux/boot` 的 `snapshot` 项给出 `entry`、`mode`（hybrid 另给 `page`，static 另给 `uplink`）。预热：非参数路由可枚举，启动后可按需预热到 CDN；参数路由靠访问变热。
 
 ## 八、审计：发现不变量破坏
 
@@ -175,7 +175,7 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 - 物化零件现成：`FakeDevice`（`tests/fakes.py:36`）+ `app._draw`（`application.py:1292`）+ `device.frames`；注意 `_draw` 是 async，`request_draw` 在无 writer 时返回协程（`application.py:1276-1290`）。落地：`_draw` 拆出 `_compose`，快照用匿名 `_SnapshotDevice` 走同一组合路径。
 - 出站闸门现成：`Device.send` 的 `ingest.check_frame`（`application.py:343-366`）；落地：`_SnapshotDevice.send` 同样过这道门，结构帧再单独校验一次。
 - 服务端要新写：帧入口（文档 GET 与帧 GET 分开，`server.py:250-255`）、`/cache` 前缀缓存头（今天全局 `no-cache`，`server.py:202-206`）、静态模式 POST 路由（今天静态路径只收 GET/HEAD，`server.py:231-233`；`_route` 的 `Request` 已有 method/body/headers/peer/user，`server.py:265-285`）。落地：前两项已做（`FRAME_PATH`/`CACHE_PATH`、`prepare` 只补缺省头），静态 POST 未做。
-- 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）。落地：hybrid 适配器在 `www/static/reflux.js` 的 `snapshotTransport`；钩子传输模式下 fluxen 不调用 `hooks.open`，hello 由适配器在 WS open 时经 `ui.send` 发出（见第二节）。
+- 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）。落地：hybrid 适配器在 `www/static/reflux.js` 的 `snapshotTransport`；同源点击（含相对 href，按 `document.baseURI` 解析）在 `start(ui)` 拦截后走 `snapshotTransport.navigate`：先 fetch `/_reflux/page/...` 把页面半段 push 到现有壳上（不重建 shell、不整页刷新），再把页面半段哈希随 `reflux:nav` 送给服务端——服务端对静态纯页面直接跳过实时绘制，动态页只补种子帧；取不到缓存回落实时绘制。钩子传输模式下 fluxen 不调用 `hooks.open`，hello 由适配器在 WS open 时经 `ui.send` 发出（见第二节）。
 - 认证：`@app.on(name, auth=True)` 的门在注册表里（`application.py:1114-1136`）；静态模式禁认证页。
 - 闭包落点对不上静态：名字含具体路径、表在设备上（`application.py:1344-1415`，实测 sink dest 为 `/goods/1.<lambda>`）；静态只允许命名落点，混合由 live 重画登记。
 - 壳：`default_shell` 是纯的（一个 `frame` 带 `routes` 源，`application.py:772`）；自定义壳的**树形**必须对所有用户一致（不能按 `ctx.user` 换分支），用户相关内容只能做成槽/种子写——壳绘制期缓冲的槽写由 `_compose` 分离到结构帧之后的 seed 帧，不进缓存。

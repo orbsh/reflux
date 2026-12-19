@@ -237,6 +237,13 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试 `tests/test_openalex_extension.py`：离线 SQLite 夹具验证分页/详情/摘要/大帧上限、缓存命中不重读数据库（改库后同 digest）、`delete_route` 失效后新哈希、refresh 假 fetch 的 cursor/mailto/字段；实测刷新真实 API 后 `/works/page/1` 帧入口 302 `/cache/<hash>.acc`（10,881 B acc 解出 13,040 字符），详情 3,054 B，bulk 50 行 4,322 B；README 中英补充示例章节，`.gitignore` 忽略 `.cache/`
 - [x] `default_shell` 的 `routes` root 改为 `grid-template-rows: minmax(0, 1fr)` + `height: 100%` + `min-height: 0`（外层同样 `minmax(0, 1fr)`）：默认壳里页面的 `scrolly` 子容器原先被 grid item 的 auto 最小高度撑破 100vh、内部不滚动；真 Chromium 复测 `/works/page/1` 列表 `overflow-y: auto`、clientHeight 1294 / scrollHeight 2112
 
+## 混合模式页内导航走缓存页面（2026-12-19，已落地）
+
+- [x] `reflux/protocol.py`：`PAGE_PATH = "/_reflux/page"`；`reflux/snapshots.py`：`page_ops`（去掉根 `create(shell)`）、`static_page_ops`（只含静态 `set routes`、无槽绑定/落点时可在导航时跳过实时页面绘制）、`SnapshotCache.page(path, query)` 返回（页面半段字节、完整结构哈希、是否静态）；`reflux/server.py`：`GET /_reflux/page/<path>[?query]` 返回页面半段并带 `X-Reflux-Hash` + `X-Reflux-Page-Hash`；`reflux/application.py`：boot 的 `snapshot` 加 `page`，`_on_nav` 接收页面哈希——哈希匹配且页面静态时只记录位置、清页面落点、宣布 `location`，不跑页面 handler 也不发帧；动态页仍 `_compose` 补种子/落点但 `_draw` 按页面半段哈希跳过结构帧；不匹配/非 pure 回退实时绘制
+- [x] `www/static/reflux.js`：同源点击（含相对 href，按 `document.baseURI` 解析）都进 `reflux:nav`；hybrid 的 `snapshotTransport.navigate` 先 fetch `/_reflux/page/...`、把页面半段 push 到现有壳（不重建 shell、不整页刷新），再把页面半段哈希带给 socket；取不到缓存回退实时绘制；旧 `.is-fade-in-and-out` 文档同步为任意容器可用的公开效果类（槽绑定 frame 自动加，后台更新槽时重播）
+- [x] 测试与门：`tests/test_snapshots.py` 加 page 入口（页面半段/哈希/404/POST）与混合导航三例（静态缓存页不重跑 handler、动态页只发种子、过期哈希发 routes 结构）；`tools/gate_snapshot.py` 扩到 13 条真 Chromium（相对链接缓存页内导航不整页刷新、壳保留、静态页第二次进入不重跑 handler、页面入口被 fetch）；全量 664 例、`gen_sdk.py --check` 同步；company-skills xmh 真浏览器实测商品列表→详情→返回全程 `window.__alive` 保持 1、壳不重建、资源只新增 `/_reflux/page/...`、零 console error
+- [x] 文档：`docs/DESIGN.md`（page 入口、版本对齐与客户端导航、闪烁信号类、验证计数）、`README.md`/`README.zh-CN.md`、`llms.txt`/`llms.zh-CN.md`、`docs/ideas/static-materializer.md`、company-skills README 同步；fluxen ADR 0027 补 `.is-fade-in-and-out` 公开效果类用法
+
 ## frame 挂载闪烁设置（2026-12-19，已落地）
 
 - [x] fluxen `1c187ff`（随后 `24dda47` 只改 ADR 文案；vendored `versions.json` rev `24dda47`）：`.is-fade-in-and-out` 改读语义令牌 `--frame-fade-duration: 600ms` / `--frame-fade-easing: ease`（motion 块四个叶子，语义基础 31 / 派生 17），`animation-timing-function` 替换无效的 `transition-timing-function`，reduced motion 下 `animation: none`；reflux 渲染器包已本地构建安装（`versions.json` rev `24dda47`，core.css sha256 与 fluxen assets 一致）

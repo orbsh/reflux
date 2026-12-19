@@ -18,6 +18,7 @@ callers — the gates, `tools/serve.py`, `tools/cdp.py` — already speak.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import mimetypes
 import re
@@ -33,7 +34,7 @@ import aiohttp
 from aiohttp import web
 
 from . import ingest
-from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH, RESERVED_PREFIX, UPLINK_PATH
+from .protocol import BOOT_PATH, CACHE_PATH, FRAME_PATH, PAGE_PATH, RESERVED_PREFIX, UPLINK_PATH
 from .settle import maybe
 from .snapshots import StaticDevice
 
@@ -267,6 +268,26 @@ def build_application(
                     "X-Reflux-Hash": digest,
                 },
             )
+
+        if raw_path == PAGE_PATH or raw_path.startswith(PAGE_PATH + "/"):
+            if snapshots is None:
+                return web.Response(status=404, text="no snapshot cache")
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="a snapshot page is a GET")
+            remainder = raw_path[len(PAGE_PATH) :]
+            path = remainder if remainder else "/"
+            query = parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
+            page = await snapshots.page(path, query)
+            if page is None:
+                return web.Response(status=404, text="nothing cached for this address")
+            body, digest, _static = page
+            response = web.Response(
+                status=200, body=body, content_type=snapshots.blob_content_type
+            )
+            response.headers["Cache-Control"] = LOOKUP_CACHE
+            response.headers["X-Reflux-Hash"] = digest
+            response.headers["X-Reflux-Page-Hash"] = hashlib.sha256(body).hexdigest()
+            return response
 
         if raw_path == UPLINK_PATH or raw_path.startswith(UPLINK_PATH + "/"):
             if snapshots is None or app is None or getattr(app, "mode", None) != "static":

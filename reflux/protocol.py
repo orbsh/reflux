@@ -26,6 +26,7 @@ __all__ = [
     "LOGIN",
     "LOGOUT",
     "MAX_OPS_PER_FRAME",
+    "PAGE_PATH",
     "RESERVED_PREFIX",
     "ROUTES_SLOT",
     "SIGNUP",
@@ -95,6 +96,11 @@ BOOT_PATH = "/_reflux/boot"
 # content-addressed blob, and `/cache/<hash>.acc` (or `.json` with `cache_codec="json"`) is served
 # from the blob store.
 FRAME_PATH = "/_reflux/frame"
+# The page entry (hybrid navigation): the same structure entry, but stripped of the root
+# `create(shell)` op so a client that already has the shell can write only `routes`. The response
+# carries the full structure hash in `X-Reflux-Hash`, which the client sends with its `reflux:nav`
+# so the server skips the live structure frame when the cache still matches.
+PAGE_PATH = "/_reflux/page"
 CACHE_PATH = "/cache/"
 # Static mode's uplink: one request in (`Outflow`), one action list out. The path suffix and query
 # are the page address, so a one-shot device stands where the client is.

@@ -282,10 +282,12 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 `@app.page(..., pure=True)`（或 `pure={"query": True, "mod": 100}`）声明结构帧可缓存。
 `App(mode="hybrid", cache_dir=…)` 为每个 `@pure` 路由物化结构帧（`create` 外壳 + `set routes`）并按
 内容寻址伺服——`GET /_reflux/frame/<path>[?query]`（短缓存 302）重定向到 blob URL——页面 runtime
-在开 socket 前取它；`hello` 带 `snapshot: <hash>`，所以 socket 只发送动态种子帧。`App(mode="static")`
-没有 socket：上行 POST 一次 `Outflow` 进去，一条动作列表出来。缓存块默认是二进制 `acc` 帧
-（`.acc`、`application/octet-stream`），`App(cache_codec="json")` 可切回可读 JSON（`.json`、
-`application/json`）。缓存目录默认 `.reflux-cache/`；
+在开 socket 前取它；`hello` 带 `snapshot: <hash>`，所以 socket 只发送动态种子帧。混合模式页内导航
+取 `GET /_reflux/page/<path>[?query]`（同一结构去掉根 `create(shell)`，只剩 `routes` 操作），挂到现有
+壳上、不整页刷新，并把页面半段哈希带给 socket；纯静态页连实时绘制都跳过，动态页只补种子帧。
+`App(mode="static")` 没有 socket：上行 POST 一次 `Outflow` 进去，一条动作列表出来。缓存块默认是
+二进制 `acc` 帧（`.acc`、`application/octet-stream`），`App(cache_codec="json")` 可切回可读 JSON
+（`.json`、`application/json`）。缓存目录默认 `.reflux-cache/`；
 `App(audit_interval=…, audit_disable_after=…)` 配置审计。设计见
 `docs/ideas/static-materializer.md`。
 

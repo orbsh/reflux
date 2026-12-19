@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 from reflux import App, acc as acc_codec, signals
-from reflux.protocol import CACHE_PATH, FRAME_PATH, ROUTES_SLOT, UPLINK_PATH
+from reflux.protocol import CACHE_PATH, FRAME_PATH, PAGE_PATH, ROUTES_SLOT, UPLINK_PATH
 from reflux.sdk import h
 from reflux.snapshots import (
     LocalBlobStore,
@@ -388,7 +388,10 @@ class TestTheHttpEntries(unittest.TestCase):
         dynamic = App()
         self.assertEqual(dynamic.boot(), {"upload": None})
         app, _ = self.make_app()
-        self.assertEqual(app.boot()["snapshot"], {"entry": FRAME_PATH, "mode": "hybrid"})
+        self.assertEqual(
+            app.boot()["snapshot"],
+            {"entry": FRAME_PATH, "mode": "hybrid", "page": PAGE_PATH},
+        )
         static = App(mode="static", cache_dir=tempfile.mkdtemp())
         self.assertEqual(
             static.boot()["snapshot"],
@@ -418,6 +421,40 @@ class TestTheHttpEntries(unittest.TestCase):
             self.assertEqual(status, 302)
             self.assertEqual(again["location"], f"{CACHE_PATH}{digest}.acc")
             self.assertEqual(calls["n"], 2)
+        finally:
+            served.close()
+
+    def test_page_entry_returns_the_routes_half_and_the_full_hash(self) -> None:
+        app, calls = self.make_app()
+        served = self.Served(app)
+        try:
+            status, headers, body = served.request(PAGE_PATH + "/goods/1")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["content-type"], "application/octet-stream")
+            self.assertIn("max-age=30", headers["cache-control"])
+            digest = headers["x-reflux-hash"]
+            self.assertEqual(headers["x-reflux-page-hash"], hashlib.sha256(body).hexdigest())
+            frame_status, frame_headers, _ = served.request(FRAME_PATH + "/goods/1")
+            self.assertEqual(frame_status, 302)
+            self.assertEqual(frame_headers["x-reflux-hash"], digest)
+            ops = acc_codec.decode_frame(body)
+            self.assertEqual([(op["action"], op["slot"]) for op in ops], [("set", ROUTES_SLOT)])
+            self.assertNotIn("create", [op["action"] for op in ops])
+            self.assertEqual(calls["n"], 2)
+            page, page_digest, static = run_sync(app.snapshots.page("/goods/1"))
+            self.assertEqual(page_digest, digest)
+            self.assertFalse(static)  # the price slot binds remote data
+        finally:
+            served.close()
+
+    def test_page_entry_404s_for_non_pure_and_unknown(self) -> None:
+        app, calls = self.make_app(pure=False)
+        served = self.Served(app)
+        try:
+            self.assertEqual(served.request(PAGE_PATH + "/goods/1")[0], 404)
+            self.assertEqual(served.request(PAGE_PATH + "/nope")[0], 404)
+            self.assertEqual(served.request(PAGE_PATH + "/goods/1", "POST")[0], 405)
+            self.assertEqual(calls["n"], 0)
         finally:
             served.close()
 
@@ -527,6 +564,99 @@ class TestHelloVersionAlignment(unittest.TestCase):
         self.assertEqual(
             [(op["action"], op["slot"]) for op in device.frames[0]],
             [("create", ""), ("set", ROUTES_SLOT)],
+        )
+
+
+class TestHybridNavigation(unittest.TestCase):
+    def build(self) -> tuple[App, dict[str, int]]:
+        app = fresh_app()
+        calls = {"list": 0, "about": 0}
+
+        @app.page("/list", pure=True)
+        def listing(ctx, match):
+            calls["list"] += 1
+            return h.frame(h.text("目录"))
+
+        @app.page("/about", pure=True)
+        def about(ctx, match):
+            calls["about"] += 1
+            return h.frame(h.text("关于"))
+
+        @app.page("/goods/{gid}", pure=True)
+        def goods(ctx, match):
+            price = signals.Signal(79).bind(ctx.slot / "goods" / "price").view(
+                lambda value: h.text(f"¥{value}")
+            )
+            return h.frame(
+                h.text("机械键盘", variant="heading-1"),
+                h.frame(source=price.slot, id="goods-price"),
+            )
+
+        return app, calls
+
+    def hello(self, app: App, path: str, digest: str) -> FakeDevice:
+        device = FakeDevice(path=path, app=app)
+        run_sync(
+            app.dests.dispatch(
+                device,
+                {"dest": "reflux:hello", "data": {"path": path, "snapshot": digest}},
+            )
+        )
+        return device
+
+    def test_static_cached_navigation_does_not_draw_the_page_again(self) -> None:
+        app, calls = self.build()
+        listing = run_sync(app.snapshots.resolve("/list"))
+        about_body, _, _ = run_sync(app.snapshots.page("/about"))
+        about = hashlib.sha256(about_body).hexdigest()
+        device = self.hello(app, "/list", listing)
+        self.assertEqual(len(device.frames), 0)
+        self.assertTrue(device.shell_drawn)
+        before = len(device.frames)
+        drawn_before = calls["about"]
+        run_sync(
+            app.dests.dispatch(
+                device,
+                {"dest": "reflux:nav", "data": {"path": "/about", "snapshot": about}},
+            )
+        )
+        self.assertEqual(device.path, "/about")
+        self.assertEqual(len(device.frames), before)  # cached page is on the client; no live turn
+        self.assertEqual(calls["about"], drawn_before)  # the cache hit never ran the handler
+
+    def test_dynamic_cached_navigation_sends_the_seed_but_not_the_structure(self) -> None:
+        app, calls = self.build()
+        listing = run_sync(app.snapshots.resolve("/list"))
+        goods_body, _, _ = run_sync(app.snapshots.page("/goods/1"))
+        goods = hashlib.sha256(goods_body).hexdigest()
+        device = self.hello(app, "/list", listing)
+        before = len(device.frames)
+        run_sync(
+            app.dests.dispatch(
+                device,
+                {"dest": "reflux:nav", "data": {"path": "/goods/1", "snapshot": goods}},
+            )
+        )
+        self.assertEqual(device.path, "/goods/1")
+        self.assertEqual(len(device.frames), before + 1)
+        ops = device.frames[-1]
+        self.assertEqual([(op["action"], op["slot"]) for op in ops], [("set", "goods.price")])
+
+    def test_stale_navigation_sends_the_routes_structure(self) -> None:
+        app, _ = self.build()
+        listing = run_sync(app.snapshots.resolve("/list"))
+        device = self.hello(app, "/list", listing)
+        before = len(device.frames)
+        run_sync(
+            app.dests.dispatch(
+                device,
+                {"dest": "reflux:nav", "data": {"path": "/about", "snapshot": "f" * 64}},
+            )
+        )
+        self.assertEqual(len(device.frames), before + 1)
+        self.assertEqual(
+            [(op["action"], op["slot"]) for op in device.frames[-1]],
+            [("set", ROUTES_SLOT)],
         )
 
 

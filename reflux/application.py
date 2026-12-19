@@ -82,6 +82,7 @@ from .protocol import (
     FRAME_PATH,
     LOGIN,
     LOGOUT,
+    PAGE_PATH,
     RESERVED_PREFIX,
     ROUTES_SLOT,
     SIGNUP,
@@ -1087,10 +1088,38 @@ class App:
 
         The browser already moved its address bar before this arrived, so the framework only
         re-draws and tells the app: `location` is the host's event, not a wire address.
+
+        In hybrid mode a navigation carries the snapshot hash of the cached page the client already
+        mounted from the page entry. A fully static page (no slots, no closures) needs no live turn:
+        the cached routes frame is the whole page, so the server only records the new location. A
+        dynamic page still draws for its seeds and landings, but the structure frame is skipped
+        when its hash matches the promise.
         """
         device = ctx.device
         device.path, device.query = location_of(frame)
+        payload = frame.get("data") if isinstance(frame, dict) else None
+        promised = payload.get("snapshot") if isinstance(payload, dict) else None
+        promised = promised if isinstance(promised, str) and promised else None
         device.snapshot = None
+        if promised is not None and self.snapshots is not None and self.mode == "hybrid":
+            page = await self.snapshots.page(device.path, device.query)
+            if page is not None:
+                body, _, static = page
+                if hashlib.sha256(body).hexdigest() == promised and static:
+                    layout = {
+                        name: entry
+                        for name, entry in device.landings.items()
+                        if name.startswith("layout.")
+                    }
+                    device.landings.clear()
+                    device.landings.update(layout)
+                    await self.dests.announce(
+                        "location",
+                        device,
+                        {"dest": "location", "data": {"path": device.path, "query": device.query}},
+                    )
+                    return
+        device.snapshot = promised
         pending = self.request_draw(device)
         if pending is not None:
             await pending
@@ -1239,6 +1268,8 @@ class App:
         config: dict[str, Any] = {"upload": {"url": upload} if upload is not None else None}
         if self.snapshots is not None:
             snapshot: dict[str, Any] = {"entry": FRAME_PATH, "mode": self.mode}
+            if self.mode == "hybrid":
+                snapshot["page"] = PAGE_PATH
             if self.mode == "static":
                 snapshot["uplink"] = UPLINK_PATH
             config["snapshot"] = snapshot

@@ -52,6 +52,7 @@ __all__ = [
     "StaticDevice",
     "frame_bytes",
     "frame_hash",
+    "page_ops",
     "pure_policy",
     "query_key",
 ]
@@ -118,6 +119,53 @@ def decode_frame_bytes(raw: bytes, codec: str = "acc") -> Any:
 
 def frame_hash(frame: Sequence[dict], codec: str = "acc") -> str:
     return hashlib.sha256(frame_bytes(frame, codec=codec)).hexdigest()
+
+
+def page_ops(frame: Sequence[dict]) -> list[dict]:
+    """The page half of a structure frame: everything except the root `create(shell)`.
+
+    The cached structure frame is the initial-draw frame (`create(shell)` plus the routes ops).
+    An in-app navigation already has the shell, so the page entry serves only the routes ops — a
+    `set(routes, …)` written over the existing shell, never a second shell create.
+    """
+    return [
+        op
+        for op in frame
+        if not (op.get("action") == "create" and op.get("slot", "") == "")
+    ]
+
+
+def _has_dynamic_wire(node: Any) -> bool:
+    """Whether a page tree binds a slot or a closure landing (so the live channel owns writes)."""
+    if isinstance(node, list):
+        return any(_has_dynamic_wire(item) for item in node)
+    if isinstance(node, dict):
+        if "sink" in node:
+            return True
+        for key in ("slot", "dest"):
+            value = node.get(key)
+            if isinstance(value, str) and value:
+                return True
+        return any(_has_dynamic_wire(value) for value in node.values())
+    return False
+
+
+def static_page_ops(ops: Sequence[dict]) -> bool:
+    """True when a cached page frame is only a static `set(routes, …)` tree.
+
+    Such a page needs no live page draw on navigation: the client already applied the cached
+    routes, there are no seeds to send, and there are no page closures to name. Anything else —
+    a bound slot, a sink, another op — stays on the live channel (`device.snapshot` only skips the
+    structure frame when it matches, the seeds still go out).
+    """
+    if not ops:
+        return False
+    for op in ops:
+        if op.get("action") != "set" or op.get("slot") != ROUTES_SLOT:
+            return False
+        if _has_dynamic_wire(op.get("data")):
+            return False
+    return True
 
 
 class SnapshotError(Exception):
@@ -667,6 +715,28 @@ class SnapshotCache:
         if not future.done():
             future.set_result(digest)
         return digest
+
+    async def page(
+        self, path: str, query: dict[str, list[str]] | None = None
+    ) -> tuple[bytes, str, bool] | None:
+        """The page-only frame for an in-app navigation: bytes, full structure hash, is-static.
+
+        Resolves (and materializes on a miss) through the same entry as the initial frame, then
+        strips the root shell create from the cached blob. The hash is the *full* structure hash,
+        so the client can send it with `reflux:nav` and the server can compare its live composition
+        against the exact cached version. None means the address has no cacheable structure.
+        """
+        digest = await self.resolve(path, query)
+        if digest is None:
+            return None
+        raw = await asyncio.to_thread(self.blobs.get, digest)
+        if raw is None:
+            return None
+        frame = decode_frame_bytes(raw, self.codec)
+        ops = page_ops(frame)
+        if not ops:
+            return None
+        return frame_bytes(ops, codec=self.codec), digest, static_page_ops(ops)
 
     async def _build(
         self,

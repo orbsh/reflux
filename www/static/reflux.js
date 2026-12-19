@@ -289,6 +289,7 @@ function snapshotTransport(config) {
   let retryTimer = null;
   const backlog = [];
   let frameLoad = null;
+  let navSeq = 0;
   const frameUrl = base + config.entry + toApp(location.pathname) + location.search;
 
   function loadFrame() {
@@ -302,6 +303,42 @@ function snapshotTransport(config) {
       })
       .catch(() => null);
     return frameLoad;
+  }
+
+  async function loadPage(path, search) {
+    if (!config.page) return null;
+    try {
+      const response = await fetch(base + config.page + path + search);
+      if (!response.ok) return null;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
+      return {
+        bytes,
+        hash: response.headers.get("X-Reflux-Hash") || fromUrl,
+        pageHash: response.headers.get("X-Reflux-Page-Hash") || null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // 混合模式的页内导航：先向页面入口取缓存结构里的页面半段（只有 set routes，没有 create shell），
+  // 挂到现有壳上；再把同一份完整结构哈希带给服务端 `reflux:nav`，让实时通道只补种子（静态页则
+  // 一次绘制都不必做）。取不到缓存就回退到实时绘制。
+  async function navigate(data) {
+    if (!ui) return;
+    const seq = ++navSeq;
+    const page = await loadPage(data.path || "/", location.search);
+    if (seq !== navSeq) return;
+    const payload = { ...data };
+    if (page) {
+      hash = page.hash || null;
+      if (page.pageHash) payload.snapshot = page.pageHash;
+      if (sink && page.bytes.length) sink(page.bytes);
+    } else {
+      hash = null;
+    }
+    ui.send("reflux:nav", payload);
   }
 
   function connect() {
@@ -354,6 +391,9 @@ function snapshotTransport(config) {
     attach(handle) {
       ui = handle;
       begin();
+    },
+    navigate(data) {
+      return navigate(data);
     },
     emit(bytes) {
       const data = new Uint8Array(bytes);
@@ -518,9 +558,14 @@ export function start(ui) {
   // 由 `snapshotTransport` 在 WS open 时发 hello。这里只管页面自己的事。
   // 静态模式没有 socket 可谈导航：链接交给浏览器整页加载，不装下面的两个监听。
   if (!snapshotStatic) {
+    const requestNavigation = () => {
+      const data = where();
+      if (hybridTransport) hybridTransport.navigate(data);
+      else ui.send("reflux:nav", data);
+    };
     addEventListener("popstate", () => {
       // 后退/前进：浏览器已经把地址栏换了，这里只负责把请求送上去
-      ui.send("reflux:nav", where());
+      requestNavigation();
     });
     // 同源应用链接走页面切换而不是整页刷新：普通点击被拦下，地址栏与页面标记同步后送上同一条
     // `reflux:nav`（与后退/前进同一条路）；带修饰键、target、download 或外链的回退给浏览器。
@@ -531,14 +576,21 @@ export function start(ui) {
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
       const href = anchor.getAttribute("href") || "";
-      if (!href.startsWith("/")) return;
+      if (!href || href.startsWith("#")) return;
+      let url;
+      try {
+        url = new URL(href, document.baseURI);
+      } catch {
+        return;
+      }
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
       event.preventDefault();
-      const url = new URL(href, location.href);
       const appPath = toApp(url.pathname);
-      const next = toBrowser(appPath) + url.search;
-      if (next !== location.pathname + location.search) history.pushState(null, "", next);
+      const next = toBrowser(appPath) + url.search + url.hash;
+      if (next !== location.pathname + location.search + location.hash) history.pushState(null, "", next);
       markCurrent(appPath);
-      ui.send("reflux:nav", where());
+      requestNavigation();
     });
   }
   const root = region();

@@ -36,7 +36,7 @@ from reflux.sdk import h
 
 def build_app(directory: Path) -> tuple[App, dict]:
     app = App(mode="hybrid", cache_dir=directory)
-    state = {"hits": 0}
+    state = {"hits": 0, "list": 0}
 
     @app.page("/goods/{gid}", title="商品", pure=True)
     def goods(ctx: Context, match):
@@ -53,6 +53,15 @@ def build_app(directory: Path) -> tuple[App, dict]:
                 submit=["button"],
                 id="goods-price-set",
             ),
+            h.link("列表", href="list", id="to-list"),
+        )
+
+    @app.page("/list", title="列表", pure=True)
+    def listing(ctx, match):
+        state["list"] += 1
+        return h.frame(
+            h.text("列表页", variant="heading-1"),
+            h.link("机械键盘", href="goods/1", id="to-goods"),
         )
 
     @app.on("goods.reprice")
@@ -146,6 +155,50 @@ def main() -> int:
                 "a click still travels the socket uplink",
                 bool(clicked and state["hits"] > 0),
                 f"hits={state['hits']}",
+            ))
+
+            # 混合模式页内导航：相对 href（base 解析）也走缓存页面，壳不动、不整页刷新；
+            # 静态纯页面第二次进入不应再跑页面 handler。
+            cdp.eval("window.__alive = 1; window.__shell = document.getElementById('shell')")
+            cdp.click_js("document.getElementById('to-list')")
+            listed = wait_for(
+                lambda: "/list" in (cdp.eval("location.pathname") or "")
+                and "列表页" in str(cdp.eval("document.body.innerText") or "")
+            )
+            text = str(cdp.eval("document.body.innerText") or "")
+            checks.append((
+                "in-app cached navigation swaps the page without a reload",
+                bool(
+                    listed
+                    and "列表页" in text
+                    and cdp.eval("window.__alive === 1")
+                    and cdp.eval("document.getElementById('shell') === window.__shell")
+                ),
+                f"path={cdp.eval('location.pathname')!r} text={text[:60]!r}",
+            ))
+            list_calls = state["list"]
+            cdp.click_js("document.getElementById('to-goods')")
+            waited = wait_for(
+                lambda: "/goods/1" in (cdp.eval("location.pathname") or "")
+                and "87 键" in str(cdp.eval("document.body.innerText") or "")
+            )
+            cdp.click_js("document.getElementById('to-list')")
+            again = wait_for(
+                lambda: "/list" in (cdp.eval("location.pathname") or "")
+                and "列表页" in str(cdp.eval("document.body.innerText") or "")
+            )
+            checks.append((
+                "the static cached page does not run its handler again",
+                bool(waited and again and state["list"] == list_calls and list_calls >= 2),
+                f"calls={state['list']} before={list_calls}",
+            ))
+            resources = cdp.eval(
+                "JSON.stringify(performance.getEntriesByType('resource').map((r) => r.name))"
+            ) or ""
+            checks.append((
+                "navigation fetched the page entry from the cache",
+                "/_reflux/page/list" in resources and "/_reflux/page/goods/1" in resources,
+                f"pageEntries={resources.count('_reflux/page/')}",
             ))
             errors = console_errors(cdp)
             checks.append(("no console errors", not errors, f"errors={errors[:2]}"))
