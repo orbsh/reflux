@@ -209,11 +209,15 @@ if __name__ == "__main__":
   `attrs.reset` 说之后字段变成什么，`attrs.sends` 说可以发几次）。句柄可嵌套：
   `ctx.slot / "chat" / "send"` 的名字是 `chat.send`，所以页面的槽和它的上行从同一个视图读出来。
 - **`@app.island()` + `h.island(fn, key=...)`** 是让重复的实时区域拥有自己 MVVM 的方式：每条消息
-  一个表单、一个可编辑行、一张带自己提交状态的卡片。岛接收 `(scope, props)`；
-  `scope.signal("field", value)` 在页面路径与实例 key 下创建每实例状态，所以两个 key 永不共享
-  信号。`scope.ctx` 是这次投递，`scope.dispose()` 在实例离开树时丢弃 cells 与 views。岛展开成普通
-  节点——没有线上类型、没有渲染器改动。嵌套岛的作用域挂在其父下。之后才发出视图的处理器调用
-  `ctx.island(fn, key=...)`；完整决定见 `docs/adr/0007-islands.md`。
+  里的一个表单、列表里的一个可编辑行、带自己提交状态的一张卡片。island 收到 `(scope, props)`；
+  `scope.signal("field", value)` 在页面路径与实例 key 下创建每实例状态，所以两个 key 绝不共享
+  信号。`scope.ctx` 是投递，`scope.dispose()` 在实例离开树时清掉 cells/views。island 展开成普通
+  节点——没有 wire 类型，渲染器无需改动。嵌套 island 作用域在父级之下。处理器稍后发视图用
+  `ctx.island(fn, key=...)`；完整决定见 `docs/adr/0007-islands.md`。加 `pure=True`
+  （`@app.island(pure=True)`）会让 island 成为片段缓存条目：纯页面在 hybrid/static 下
+  `h.island(...)` 只留槽占位，island 按自身内容寻址物化为 `set(slot, node)` 块，键为 island 名 +
+  规范化 props，经 `/_reflux/manifest/<path>` 列出并由 `/_reflux/fragment/<name>/<hash>` 拉取
+  （ADR 0012）。
 - **`@app.on(app.slot / "name" / "change")`** 是上行帧到达你代码的唯一方式——句柄就是应用自己的表，
   所以页面发往的 dest 和回答它的处理器是同一个名字（`@app.dests.register(name)` 是同一件事在
   注册表上的写法）。未注册的名字被拒绝并计数——绝不动态派发。
@@ -289,8 +293,10 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 `Outflow` 进去，一条动作列表出来。缓存块默认是二进制 `acc` 帧（`.acc`、`application/octet-stream`），
 `App(cache_codec="json")` 可切回可读 JSON（`.json`、`application/json`）。缓存目录默认
 `.reflux-cache/`；`App(audit_interval=…, audit_disable_after=…)` 配置后台审计（按缓存键自适应
-间隔：成功因子 ×2、失败 ÷2；间隔 = 基础间隔 × 因子；命中请求仍立即返回缓存，比对在后台跑）。设计见
-`docs/ideas/static-materializer.md`。
+间隔：成功因子 ×2、失败 ÷2；间隔 = 基础间隔 × 因子；命中请求仍立即返回缓存，比对在后台跑）。
+`@app.island(pure=True)` 复用同一套缓存做片段：页面只留槽占位，`/_reflux/manifest/<path>` 列出
+片段条目，`/_reflux/fragment/<name>/<hash>` 解析到内容寻址的单操作帧块；`app.snapshots.delete_fragment(name, key?)`
+可单独失效某个 island 片段。设计见 `docs/ideas/static-materializer.md` 与 `docs/adr/0012-fragment-level-cache.md`。
 
 ## CDN 原生架构
 

@@ -260,6 +260,16 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] company-skills 的 xmh 示例扩展：商品详情金额乘以一个 0 到 1 的随机值，放到 `Signal` 中，用于演示缓存结构之外的动态部分：`detail_price_text` 取列表价，`_random_amount` 解析数字并乘 `random.random()`，`Signal(...).bind(ctx.slot / "xmh" / "price").view(h.text(...))`；`build_detail(..., price_slot=...)` 把价格画成槽绑定 frame（fallback 仍是 payload 列表价），结构帧不变、金额经种子帧更新；`tests/test_xmh_shop.py` 断言结构帧含 `xmh.price` 槽且仍可命中同一缓存 blob
 
+## 片段级缓存（pure island，2026-12-19，已落地）
+
+- [x] `reflux/islands.py`：`@app.island(pure=True|{"mod": N})` 策略（`__reflux_island_pure__`，非法声明即报错）；`fragment_hash(name, props)`（canonical JSON sha256）、`fragment_slot(name, hash)`（`__fragments__.<name>.<hash>`）；`IslandScope` 支持显式 `name`，纯 island 作用域用片段身份；`fragment_draw` 收集当前绘制的片段引用；纯页面 hybrid/static 下 `h.island` 返回槽绑定占位 `frame`，hybrid 实时绘制额外调用组件一次仅取 seeds/views；`render_fragment` 为片段物化展开节点
+- [x] `reflux/snapshots.py`：片段独立 `SnapshotCache.fragments` 索引（route `fragment:<name>`，键 hash）、`_fragment_structure`/`_materialize_fragment`/`resolve_fragment`（单操作帧 `[set(slot, node)]`、内容寻址 blob、出生检查、同键单飞）、`_fragment_props`/`_fragment_manifests`、`manifest(path, query)`、`delete_fragment(name, key?)`、`clear()` 同时清片段、片段审计 `_audit_fragment_key` 纳入同一后台循环与自适应因子；`validate_routes` 校验纯 island；`_structure` 返回 `(frame, fragments)`，页面 `_build` 先物化片段再写页面索引
+- [x] `reflux/application.py` / `reflux/protocol.py`：`_compose` 用 `fragment_draw` 包裹整次绘制并记录 `device.island_fragments`，修复 `drawing(ctx)` 上下文不带 `match` 导致 `h.island` 看不到纯页面的问题；`boot.snapshot` 加 `manifest`/`fragment`；新增 `MANIFEST_PATH="/_reflux/manifest"`、`FRAGMENT_PATH="/_reflux/fragment"`
+- [x] `reflux/server.py`：`GET /_reflux/manifest/<path>[?query]` 返回 `{"fragments": [{slot, island, key, entry}]}`（`public, max-age=30`）；`GET /_reflux/fragment/<name>/<hash>` 302 到内容块（`X-Reflux-Hash`）；非 GET 405、坏 hash/未知片段 404
+- [x] `www/static/reflux.js`：hybrid 与 static 传输在页面帧落地后拉 manifest、并行 fetch 片段块并 `push` 到槽；hybrid 导航用 generation 丢弃迟到片段
+- [x] 测试与门：新增 `tests/test_fragments.py` 16 例（声明/策略、占位与片段分离、跨页复用、不同 props、页面哈希不随片段变化、删片段重新物化、dynamic/非纯页面内联、hybrid 种子、HTTP 入口、片段审计、static）；`tools/gate_snapshot.py` 13/13 真 Chromium（hybrid 片段随首帧/导航加载、static 片段加载）；全量 683 例通过、`gen_sdk.py --check` 同步
+- [x] 文档：`docs/adr/0012-fragment-level-cache.md` 改 Accepted 并记录落地实现、剩余开放问题；`docs/DESIGN.md` 加片段缓存/片段 HTTP/审计/失效/验证同步；`README.md`、`README.zh-CN.md`、`llms.txt`、`llms.zh-CN.md` 同步 pure island 片段说明
+
 ## 开放问题（待方案/实现）
 
-- [ ] fragment/section 级缓存入口：一个页面内多个各自独立更新、独立失效的纯片段如何拥有自己的缓存键、blob 与挂载入口；方案见 `docs/adr/0012-fragment-level-cache.md`（Proposed，复用 `@app.island(pure=True)` 与 `h.island(...)`，不新增 `@app.fragment`）
+（暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

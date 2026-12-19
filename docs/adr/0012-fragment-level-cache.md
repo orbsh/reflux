@@ -1,6 +1,6 @@
-# 0012 — 片段级缓存入口（fragment-level cache，Proposed）
+# 0012 — 片段级缓存入口（fragment-level cache）
 
-Status: **Proposed**（方案草稿，尚未实现；PLAN「开放问题」跟踪）
+Status: **Accepted**（2026-12-19，最小实现落地）：`reflux/islands.py`（`@app.island(pure=...)`、`fragment_draw`、片段身份/槽名、`render_fragment`）、`reflux/snapshots.py`（片段 `SnapshotCache.fragments` 索引、物化/出生检查/审计、`manifest`/`resolve_fragment`/`delete_fragment`）、`reflux/server.py`（`/_reflux/manifest/...`、`/_reflux/fragment/...`）、`www/static/reflux.js`（hybrid/static 的清单与片段加载）、`tests/test_fragments.py` 与 `tools/gate_snapshot.py` 是这一版的机制面。
 
 ## 背景
 
@@ -45,8 +45,9 @@ sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声
 
        [set("<fragment-slot>", <accrete node tree>)]
 
-   槽名由片段身份（island 名 + 规范化 props/参数）确定性地派生（例如
-   `reflux.fragment.<name>.<key-hash>`，保留给框架），不带宿主页面的位置。渲染器不需要认识
+   槽名由片段身份（island 名 + 规范化 props/参数）确定性地派生（实现为
+   `__fragments__.<name>.<sha256(canonical JSON of {"island", "props"})>`，保留给框架），不带
+   宿主页面的位置。渲染器不需要认识
    “片段”这个新类型：它就是普通的 `set slot` 帧，客户端收到字节后直接 `push` 进现有传输面
    （与页面半段走同一条路）。
 
@@ -117,17 +118,45 @@ sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声
 - 需要新增测试/门：片段物化与内容寻址、页面结构哈希不因片段内容变化、manifest 解析与并行
   挂载、片段失效、static 模式重定向/命名落点、客户端切换竞态与 CDN Location。
 
-## 开放问题（留待实现前确认）
+## 落地实现（2026-12-19）
 
-1. 纯 island 的片段键规范化（props 的哪些字段、排列/类型、是否允许 query/额外 params）；同一
-   页面内同名同 props 的多次 `h.island` 是否合并到一个槽。
-2. 片段内包含绑定槽或 `sink` 时的种子/落点归属：片段结构可缓存，但动态值要么由页面统一
-   播种，要么片段条目需要携带种子/落点声明（这会影响“片段纯结构”的边界）。
-3. `IslandScope` 为纯 island 提供片段身份化命名空间的具体形状（与现有页面路径/key 命名空间的
-   兼容方式）。
-4. manifest 是否也严格走“302 → 内容寻址元数据块”，还是接受短 TTL 的 JSON 直返。
-5. 片段加载顺序/并发上限/失败重试策略，以及片段内容在页内再次出现是否复用 DOM。
-6. 页面/片段嵌套层级是否只允许一层，还是允许片段引用片段（后者需要依赖图与循环检测）。
+- 声明与放置：`@app.island(pure=True|{"mod": N})` 把规范化策略放到组件的
+  `__reflux_island_pure__`；`h.island(component, key=..., props=...)` 不变。纯页面在
+  hybrid/static 模式下放槽占位 `frame(source=Slot(slot))`，并把引用收集到 `_compose` 的
+  `device.island_fragments`。
+- 片段身份与作用域：`fragment_hash(name, props)` 对 canonical JSON 取 sha256；
+  `IslandScope` 支持显式 `name`，纯 island 使用 `__fragments__.<name>.<hash>` 作为命名空间
+  （`scope.signal` 得到 `<fragment-slot>.<field>`），非纯 island 保持
+  `__islands__.<page>.<key>` 不变。
+- 物化与缓存：每个片段是独立 `MemoryRouteIndex` 命名空间（route `fragment:<name>`，键为
+  key hash），blob 为单操作帧 `[set(slot, node)]`，走同一个 `BlobStore` 与 codec，物化时做
+  出生检查；页面 `_build` 会先登记 props 并物化全部片段，再写页面索引；`manifest` 按完整结构
+  哈希保存清单，清单丢失时可重画页面补回。
+- 入口：`GET /_reflux/manifest/<path>[?query]` 返回
+  `{"fragments": [{"slot", "island", "key", "entry"}]}` 并带 `public, max-age=30`；
+  `GET /_reflux/fragment/<name>/<hash>` 是短缓存 302 到片段内容块（`X-Reflux-Hash`），
+  `/cache/<hash>.acc` 仍为 immutable。boot 的 `snapshot` 增加 `manifest` 与 `fragment` 路径。
+- 客户端：hybrid/static 两条传输在页面帧落地后并行拉清单与片段并 `push` 片段字节；
+  generation 丢弃导航后的迟到响应；失败保留占位，不阻塞页面。
+- 动态种子：hybrid 的实时绘制仍会调用纯 island 组件一次（不采用返回的树），以便登记视图并发
+  出初始槽写（seed）；页面结构哈希仍只有占位。纯 island 目前拒绝闭包落点（必须用命名 `dest`/
+  `Slot`），片段内嵌套的纯 island 目前按普通 island 内联展开。
+- 失效与审计：`SnapshotCache.delete_fragment(name, key?)`、`delete_route("fragment:<name>")`
+  与 `clear()`；片段索引进入同一套后台审计与自适应时间因子，连续不一致可停用该片段路由。
+- 验证：`tests/test_fragments.py` 16 例（声明/物化/页面哈希独立/跨页复用/失效/动态种子/HTTP/
+  审计/static）；`tools/gate_snapshot.py` 13 条真 Chromium 覆盖 hybrid 与 static 的片段加载。
+
+## 仍开放的问题
+
+1. 纯 island 的片段键规范化目前用 JSON props 的完整结构；是否允许把放置 key 或额外 params
+   纳入片段键、以及同一页面内同名同 props 的多次引用是否需要独立槽（当前共用一个槽）。
+2. 片段内包含绑定槽或 `sink` 时的种子/落点归属仍按“hybrid 重画播种、闭包落点拒绝”处理；
+   更完整的片段内动态值声明留待后续。
+3. `IslandScope` 片段身份化命名空间已落地；页面路径/key 与片段槽的隔离规则可继续收紧。
+4. manifest 当前是短 TTL JSON 直返；是否需要 302 到内容寻址元数据块仍待定。
+5. 片段加载顺序/并发上限/失败重试策略；静态页里的纯 island 页面是否应继续走实时 `_compose`
+   补种子（当前只要页面含片段占位就视为动态页）。
+6. 片段嵌套目前只做一层（纯 island 内的纯 island 内联展开）；多层片段依赖图与循环检测未做。
 
 ## 相关
 

@@ -237,7 +237,7 @@ What the pieces are:
   the enclosing loom, and the loom owns the address (`attrs.submit` says when, `attrs.reset` what
   its fields become afterwards, `attrs.sends` how many times it may send). A handle nests: `ctx.slot / "chat" / "send"` is the name `chat.send`, so a
   page's slots and its uplinks read off the same view.
-- **`@app.island()` + `h.island(fn, key=...)`** are how a repeated live region gets its own MVVM: one form per message, one editable row, one card with its own submit state. The island receives `(scope, props)`; `scope.signal("field", value)` creates per-instance state below the page path and the instance key, so two keys never share a signal. `scope.ctx` is the delivery, and `scope.dispose()` drops the cells and views when the instance leaves the tree. The island expands to ordinary nodes — no wire type, no renderer change. Nested islands scope below their parent. A handler that emits a view later calls `ctx.island(fn, key=...)`; `docs/adr/0007-islands.md` is the full decision.
+- **`@app.island()` + `h.island(fn, key=...)`** are how a repeated live region gets its own MVVM: one form per message, one editable row, one card with its own submit state. The island receives `(scope, props)`; `scope.signal("field", value)` creates per-instance state below the page path and the instance key, so two keys never share a signal. `scope.ctx` is the delivery, and `scope.dispose()` drops the cells and views when the instance leaves the tree. The island expands to ordinary nodes — no wire type, no renderer change. Nested islands scope below their parent. A handler that emits a view later calls `ctx.island(fn, key=...)`; `docs/adr/0007-islands.md` is the full decision. Adding `pure=True` (`@app.island(pure=True)`) makes the island a fragment cache entry: on a pure page in hybrid/static mode `h.island(...)` leaves a slot placeholder and the island is materialized as its own content-addressed `set(slot, node)` blob, keyed by island name + canonical props, listed in `/_reflux/manifest/<path>` and fetched via `/_reflux/fragment/<name>/<hash>` (ADR 0012).
 - **`@app.on(app.slot / "name" / "change")`** is the only way an uplink frame reaches your code — the handle
   is the app's own table, so the page that sends to the dest and the handler that answers it are one
   name (`@app.dests.register(name)` is the same declaration spelled at the registry). An
@@ -325,7 +325,11 @@ by default; `App(cache_codec="json")` opts into readable JSON (`.json`, `applica
 cache directory defaults to `.reflux-cache/`;
 `App(audit_interval=…, audit_disable_after=…)` configures the audit (background, per-key adaptive
 interval: success doubles the factor, failure halves it; interval = base × factor; a cached hit
-still returns immediately while the comparison runs). Design: `docs/ideas/static-materializer.md`.
+still returns immediately while the comparison runs). `@app.island(pure=True)` reuses the same cache for
+fragments: the page keeps a slot placeholder, `/_reflux/manifest/<path>` lists fragment entries and
+`/_reflux/fragment/<name>/<hash>` resolves to a content-addressed single-op blob; invalidate one
+island with `app.snapshots.delete_fragment(name, key?)`. Design: `docs/ideas/static-materializer.md`
+and `docs/adr/0012-fragment-level-cache.md`.
 
 ## CDN-native architecture
 

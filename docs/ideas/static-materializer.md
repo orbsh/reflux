@@ -189,3 +189,5 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 第二刀（静态，已落地 2026-12-18）：`App(mode="static")` 与 `_validate_static()` 约束校验（拒认证、拒 `auth=True` 落点与声明 `auth` 的路由、要求路由声明 `pure=True`；静态模式下 WS 通道 `/ws` 回 404）；`/_reflux/uplink/<path>[?query]` 的 POST 端点（一次性 `StaticDevice` 带请求 headers/path/query，响应合并动作列表，保留前缀/未注册落点/超时/响应后写均有拒绝）；`reflux.js` 的 `staticTransport`（fetch 结构帧 + POST 上行，不装 SPA 导航监听）；物化时检查闭包落点；审计（出生检查、`audit_once`、`mod` 命中采样、`audit_disable_after` 停用、`begin/end` 生命周期）。测试与门覆盖见 `docs/PLAN.md`。
 
 推迟/不做：SSTable 与多层索引合并（表条目到内存/性能够不上再说）；边缘函数执行 `@app.on`；持久依赖图与增量冒泡；每用户私有缓存；自动依赖追踪式失效与 CDN purge（显式失效接口已有，见第七节）；SSR/hydration。
+
+片段级缓存（2026-12-19，ADR 0012，已落地）：`@app.island(pure=True)` 把纯 island 变成独立内容寻址片段——页面结构只放槽占位 `__fragments__.<name>.<hash>`，片段物化为单操作帧 `[set(slot, node)]`，身份 = island 名 + canonical props；`/_reflux/manifest/<path>` 下发片段清单，`/_reflux/fragment/<name>/<hash>` 302 到片段块；页面哈希不随片段内容变化，`delete_fragment` 独立失效，片段进入同一套出生检查/后台审计/自适应因子（细节见 `docs/adr/0012-fragment-level-cache.md` 与 `docs/DESIGN.md`）。
