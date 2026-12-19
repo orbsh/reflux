@@ -250,3 +250,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `1c187ff`（随后 `24dda47` 只改 ADR 文案；vendored `versions.json` rev `24dda47`）：`.is-fade-in-and-out` 改读语义令牌 `--frame-fade-duration: 600ms` / `--frame-fade-easing: ease`（motion 块四个叶子，语义基础 31 / 派生 17），`animation-timing-function` 替换无效的 `transition-timing-function`，reduced motion 下 `animation: none`；reflux 渲染器包已本地构建安装（`versions.json` rev `24dda47`，core.css sha256 与 fluxen assets 一致）
 - [x] reflux 设置面：`www/static/reflux.js` `TOKENS`、`examples/{zh,en}/demo_settings.py` 的 `TOKENS`/`MOTION`/`LABELS`/`CORE` 加 `frame-fade-duration`（duration）与 `frame-fade-easing`（easing），动效组标题与说明同步；`tests/test_settings.py` 加校验用例；`tools/gate_settings.py` 真 Chromium 14/14（controls=32 expected=32，原有检查全绿）；`docs/DESIGN.md`/`HANDOFF.md` 计数同步
 - [x] reSKILL 设置扩展 `src/reskill/extensions/settings/page.py` 同步 31 叶 / 动效组 4 项与中文标签，`tests/test_settings_page.py` 加字段形态用例（28 例通过）
+
+## 快照缓存审计调度（待落地）
+
+- [ ] 比对缓存在后台运行，不阻塞当前请求；当前请求仍返回缓存内容（审计结果只用于告警/停用后续请求，当前响应不等待比对、不替换为重新绘制）
+- [ ] 验证成功后时间因子乘 2（拉长下一次验证间隔），验证失败后时间因子除 2（缩短下一次验证间隔）；验证间隔时间与时间因子正相关（间隔 = 基础间隔 × 时间因子）
