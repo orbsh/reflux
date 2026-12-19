@@ -36,7 +36,7 @@ from examples.zh import demo_settings
 PAGE = "/settings"
 
 # What the page draws, in order: the sketch switch, then one row per token in group order (theme, typography,
-# decoration). Colours are fields with a panel; the rest are number/text inputs or the folded line-style picker.
+# decoration, motion). Colours are fields with a panel; the rest are number/text inputs or the folded line-style picker.
 ORDERED = [name for _key, _title, names in demo_settings.GROUPS for name in names]
 COLOURS = [name for name in ORDERED if demo_settings.TOKENS[name] == "color"]
 LENGTHS = [name for name in ORDERED if demo_settings.TOKENS[name] == "length"]

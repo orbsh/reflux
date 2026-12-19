@@ -21,7 +21,7 @@
   `app.start(...)` / `app.stop()`（嵌入与测试：自己拥有 server，可重复停）；`app.http` 是服务期的共享
   `ClientSession`，`@app.startup` / `@app.shutdown` 建与关。手写的 WebSocket 编解码（`accept_key`／`is_upgrade`／
   `upgrade`／`Channel`）随旧传输删除，`channel.py` 只剩 `WsChannel` 这个包装。
-- 设置页已落地（ADR 0001）：`/settings` 导出 core.css 的 `@layer semantic` 基础段——二十九个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
+- 设置页已落地（ADR 0001）：`/settings` 导出 core.css 的 `@layer semantic` 基础段——三十一个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
   走页面选项槽 `__CONFIG__`——组的出口 `Sink(dest="__CONFIG__", scope="both", path="/")` 让改本地立刻生效、同时上行；
   `www/static/reflux.js` 的 `TOKENS` 表把渲染器镜像的 `data-*` 落到 `:root` 的 `--*`（名字加 `--` 即变量名，闭集 + 按种类校验，
   颜色成员存 `L C H`、由这里合成 `oklch()`；空值或非法值就撤掉那条属性）。十五个颜色都是同一个颜色字段（`color`：一块方片加可复制的 `oklch()` 字面量，悬浮出 L/C/H 三根滑块），其余是数字框、折起来的线型 `picker` 与字体栈文本框（ADR 0001 §9）；派生段逐条列在 `DERIVED` 里、不设（ADR 0001 §8）。服务端 `on_config` 做白名单与值域、节流原子落盘

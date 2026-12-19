@@ -58,6 +58,8 @@ const TOKENS = {
   "blur": "length",
   "motion-duration": "duration",
   "motion-easing": "easing",
+  "frame-fade-duration": "duration",
+  "frame-fade-easing": "easing",
 };
 
 const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);

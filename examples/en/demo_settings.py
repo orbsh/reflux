@@ -22,11 +22,12 @@ is picked by kind, and the browser table checks by kind too — so the three pla
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
 
 **The table is the base section of `@layer semantic`**: core keeps the leaves a host may replace whole there,
-split into four blocks, **twenty-nine** in all — theme (thirteen colour roles: `primary` / `on-primary`,
+split into four blocks, **thirty-one** in all — theme (thirteen colour roles: `primary` / `on-primary`,
 `secondary` / `on-secondary`, `accent` / `on-accent`, `disabled` / `on-disabled`, `warn` / `on-warn`,
 `error` / `on-error`, `border-color`), typography (`fg` / `bg`, `font-size` / `font-family`, `line-height`,
 `indent`, `pad`), decoration (`round` / `input-round`, `border-width` / `border-style`, `focus-width`,
-`shadow-opacity`, `blur`), and motion (`motion-duration` / `motion-easing`). Derived values (`surface` /
+`shadow-opacity`, `blur`), motion (`motion-duration` / `motion-easing`, plus `frame-fade-duration` /
+`frame-fade-easing` for the frame mount flash). Derived values (`surface` /
 `muted-fg` / `wash` / `ring` / `ink` / `gloss` / `shadow-color` / `shadow-ink` / `pad-sm` / `pad-md` /
 size steps / `motion-fast` / `motion-slow`) are listed in `DERIVED`.
 
@@ -99,6 +100,8 @@ TOKENS: dict[str, str] = {
     "blur": "length",
     "motion-duration": "duration",
     "motion-easing": "easing",
+    "frame-fade-duration": "duration",
+    "frame-fade-easing": "easing",
 }
 
 DERIVED: dict[str, str] = {
@@ -127,12 +130,12 @@ THEME = [
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
-MOTION = ["motion-duration", "motion-easing"]
+MOTION = ["motion-duration", "motion-easing", "frame-fade-duration", "frame-fade-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     ("theme", "Theme · colour roles (thirteen)", THEME),
     ("typography", "Typography · type and whitespace", TYPOGRAPHY),
     ("decoration", "Decoration · border, shadow, blur", DECORATION),
-    ("motion", "Motion · duration and easing", MOTION),
+    ("motion", "Motion · duration, easing, frame mount fade", MOTION),
 ]
 
 LABELS: dict[str, str] = {
@@ -165,6 +168,8 @@ LABELS: dict[str, str] = {
     "blur": "Blur",
     "motion-duration": "Motion duration (ms)",
     "motion-easing": "Motion easing",
+    "frame-fade-duration": "Frame mount fade duration (ms)",
+    "frame-fade-easing": "Frame mount fade easing",
 }
 
 CORE: dict[str, str] = {
@@ -197,6 +202,8 @@ CORE: dict[str, str] = {
     "blur": "10",
     "motion-duration": "180",
     "motion-easing": "ease",
+    "frame-fade-duration": "600",
+    "frame-fade-easing": "ease",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
@@ -576,9 +583,9 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's semantic layer: four blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur), motion (duration and easing); colours are each a swatch with a copyable "
+            "core.css's semantic layer: four blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur), motion (duration and easing, plus frame mount fade duration and easing); colours are each a swatch with a copyable "
             "`oklch()` literal — a hover opens the L / C / H sliders; the rest are number fields (size, line height, "
-            "indent, whitespace, radii, border width, focus width, shadow opacity, blur, motion duration), a line style, an easing, or a font stack. What travels is an oklch triple "
+            "indent, whitespace, radii, border width, focus width, shadow opacity, blur, motion duration, frame mount fade duration), a line style, an easing, or a font stack. What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "
             "to the server to be remembered (ADR 0001).",
             variant="muted",

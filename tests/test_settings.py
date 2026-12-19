@@ -147,6 +147,14 @@ class TestMerge(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertEqual(settings.merge(self.base(), {"motion-easing": bad})[1], ["motion-easing"])
 
+    def test_the_frame_fade_tokens_are_duration_and_easing_members(self):
+        self.assertEqual(settings.merge(self.base(), {"frame-fade-duration": "0"})[0]["frame-fade-duration"], "0")
+        self.assertEqual(settings.merge(self.base(), {"frame-fade-duration": "600ms"})[0]["frame-fade-duration"], "600")
+        self.assertEqual(settings.merge(self.base(), {"frame-fade-easing": "LINEAR"})[0]["frame-fade-easing"], "linear")
+        for bad in ("-1", "5001", "slow"):
+            self.assertEqual(settings.merge(self.base(), {"frame-fade-duration": bad})[1], ["frame-fade-duration"])
+        self.assertEqual(settings.merge(self.base(), {"frame-fade-easing": "wobble"})[1], ["frame-fade-easing"])
+
     def test_sketch_takes_a_bool_or_its_two_spellings(self):
         self.assertTrue(settings.merge(self.base(), {"sketch": True})[0]["sketch"])
         self.assertTrue(settings.merge(self.base(), {"sketch": "true"})[0]["sketch"])

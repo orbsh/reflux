@@ -15,12 +15,12 @@
 么种类"，页面按它生成控件、校验按种类选，浏览器侧那张表也按种类查。三处于是只有一份事实——名字
 （去掉 `--` 就是 `:root` 上的变量名）与种类；加一个令牌是往表里加一行，不是改三处。
 
-**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子分成四块，一共**二十九个**——
+**表就是 `@layer semantic` 的语义基础段**：core 把宿主能整体替换的叶子分成四块，一共**三十一个**——
 主题（十三个颜色角色：`primary`／`on-primary`、`secondary`／`on-secondary`、`accent`／`on-accent`、
 `disabled`／`on-disabled`、`warn`／`on-warn`、`error`／`on-error`、`border-color`）、
 排版（文字与留白：`fg`／`bg`、`font-size`／`font-family`、`line-height`、`indent`、`pad`）、
 装饰（`round`／`input-round`、`border-width`／`border-style`、`focus-width`、`shadow-opacity`、`blur`）、
-动效（`motion-duration`／`motion-easing`）。
+动效（`motion-duration`／`motion-easing` 与 frame 挂载闪烁的 `frame-fade-duration`／`frame-fade-easing`）。
 派生段（`surface`／`muted-fg`／`wash`／`ring`／`ink`／`gloss`／`shadow-color`／`shadow-ink`、
 `pad-sm`／`pad-md`、字号阶、`motion-fast`／`motion-slow`）列在 `DERIVED`。
 
@@ -93,6 +93,8 @@ TOKENS: dict[str, str] = {
     "blur": "length",
     "motion-duration": "duration",
     "motion-easing": "easing",
+    "frame-fade-duration": "duration",
+    "frame-fade-easing": "easing",
 }
 
 DERIVED: dict[str, str] = {
@@ -121,12 +123,12 @@ THEME = [
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
-MOTION = ["motion-duration", "motion-easing"]
+MOTION = ["motion-duration", "motion-easing", "frame-fade-duration", "frame-fade-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
     ("theme", "主题 · 配色（十三个角色）", THEME),
     ("typography", "排版 · 文字与留白", TYPOGRAPHY),
     ("decoration", "装饰 · 边框、阴影与模糊", DECORATION),
-    ("motion", "动效 · 时长与缓动", MOTION),
+    ("motion", "动效 · 时长、缓动与 frame 挂载闪烁", MOTION),
 ]
 
 LABELS: dict[str, str] = {
@@ -159,6 +161,8 @@ LABELS: dict[str, str] = {
     "blur": "模糊",
     "motion-duration": "动效时长（毫秒）",
     "motion-easing": "缓动曲线",
+    "frame-fade-duration": "frame 挂载闪烁时长（毫秒）",
+    "frame-fade-easing": "frame 挂载闪烁缓动",
 }
 
 CORE: dict[str, str] = {
@@ -191,6 +195,8 @@ CORE: dict[str, str] = {
     "blur": "10",
     "motion-duration": "180",
     "motion-easing": "ease",
+    "frame-fade-duration": "600",
+    "frame-fade-easing": "ease",
 }
 
 KEYWORDS = ("solid", "dashed", "dotted", "double", "none")
@@ -559,8 +565,8 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("设置", variant="heading-1"),
         h.text(
-            "core.css 的 semantic 层：主题／排版／装饰／动效四块设置（主题十三个颜色角色，排版文字与留白，装饰边框、阴影与模糊，动效时长与缓动）；颜色每个都是一块方片加可复制的 `oklch()` 字面量——"
-            "悬浮展开 L／C／H 三根滑块；其余填数字（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊、动效时长）、线型、缓动曲线或字体栈。"
+            "core.css 的 semantic 层：主题／排版／装饰／动效四块设置（主题十三个颜色角色，排版文字与留白，装饰边框、阴影与模糊，动效时长与缓动、frame 挂载闪烁时长与缓动）；颜色每个都是一块方片加可复制的 `oklch()` 字面量——"
+            "悬浮展开 L／C／H 三根滑块；其余填数字（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊、动效时长、frame 挂载闪烁时长）、线型、缓动曲线或字体栈。"
             "存的是 oklch 三元组 `L C H`（亮度 0–1、彩度 0–0.4、色相 0–360）。值一变本机立刻生效，同时上行到服务端记住（ADR 0001）。",
             variant="muted",
         ),
