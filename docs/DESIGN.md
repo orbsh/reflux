@@ -448,7 +448,7 @@ def shell(ctx):
     )
 ```
 
-- 连接时的首帧是**一帧两条**：`create(shell)` 加 `set("routes", 页面)` —— 外框和首页一起到，客户端不会先看到空壳。
+- 连接时的首帧是**一帧两条**：`create(shell)` 加 `set("routes", 页面)` —— 外框和首页一起到，客户端不会先看到空壳。外框绘制期缓冲的槽写（例如页面选项、侧栏列表）不在这一帧里：`_compose` 把它们作为 seed 列表单独返回，`_draw` 在结构帧之后作为独立帧发出，所以结构帧对同一路由是纯的（可缓存）。
 - 之后的每一次页面切换只写 `routes` 槽（`set`），外框不再出现在帧里。**这是唯一被改写的操作**：页面自己的 `create` 落成 `set("routes", …)`，其余操作（顺手播种的槽）原样跟在后面。
 - 槽名 `routes` 是框架保留的（`protocol.ROUTES_SLOT`），但读取器由**提供外框的那一方**写——外框是应用的视图（没给时是框架的默认视图），框架只往这个名字里写。所以「槽名归供应基础视图的一方」没有破例：声明在这里，写入在那里。
 - 外框没给，框架给默认的那一个（`reflux/app.py` 的 `default_shell`）：一个撑满视口的 `frame` 加一个读 `routes` 的 `frame`。于是「外框」不是一个可选模式，而是页面到达客户端的唯一落点——`routes` 这个槽名在每个应用里都出现。`demo_app` 声明了自己的外框（导航 + `routes` 读取器），因为它有三页；不声明外框的应用得到默认那一个，形状一样，只是没有导航。
@@ -519,7 +519,7 @@ fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不�
 
 ### 快照缓存（hybrid 与 static 模式，`docs/ideas/static-materializer.md`，2026-12-18）
 
-部署模式在 `App(mode=...)`：默认 `dynamic`（纯 socket）；`hybrid` 增加每路由的结构帧缓存，下行首帧从 HTTP 取，随后 WS 接上；`static` 只用 HTTP 帧入口与 POST 上行（没有 WS 通道）。缓存单元是**结构帧**（`create(shell)` 加 `set("routes", page)`），槽值写（信号种子、命令式写）不进缓存；缓存键 = 路由模式 + 参数值（逐级嵌套）+ 声明纳入的 query。
+部署模式在 `App(mode=...)`：默认 `dynamic`（纯 socket）；`hybrid` 增加每路由的结构帧缓存，下行首帧从 HTTP 取，随后 WS 接上；`static` 只用 HTTP 帧入口与 POST 上行（没有 WS 通道）。缓存单元是**结构帧**（`create(shell)` 加 `set("routes", page)`；壳绘制期缓冲的槽写被分离为结构帧之后的 seed 帧，不进缓存），槽值写（信号种子、命令式写）不进缓存；缓存键 = 路由模式 + 参数值（逐级嵌套）+ 声明纳入的 query。
 
 - **声明**：路由 meta，`@app.page(..., pure=True)` 或 `pure={"query": True, "mod": 100}`（`reflux/snapshots.py` 的 `pure_policy`；未知键或非法 mod 在 `make_server` 校验时启动即报错）。判据是同一公开键下结构帧字节相同（跨请求/跨用户/跨实例）；允许读库，隐私靠匿名物化与键无用户维度，用户相关值只走槽。
 - **物化**：`SnapshotCache.resolve(path, query)` 用匿名 `_SnapshotDevice` 走 `App._compose`（`app._draw` 与缓存共用同一条组合路径），只收 `drew=True` 的帧；结构帧过 `ingest.check_frame`，按 socket 字节口径（`json.dumps(..., ensure_ascii=False)`）算 sha256；出生检查再画一次比字节，不一致记 `mismatches` 与 `snapshot birth check` 日志（首帧仍存）。404（未匹配或没画东西）、异常不写条目；同键并发单飞。static 模式物化时额外检查结构帧里的非保留 `sink.dest` 必须是已注册的命名落点，否则拒绝缓存该路由（闭包落点无法在启动时枚举）。

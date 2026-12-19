@@ -1329,12 +1329,16 @@ class App:
         device.wake()
         return None
 
-    async def _compose(self, device: Device) -> tuple[list[dict], bool] | None:
-        """The frame one draw would send, and whether a page drew for it.
+    async def _compose(self, device: Device) -> tuple[list[dict], bool, list[dict]] | None:
+        """The structure frame one draw would send, whether a page drew, and its seed writes.
 
         Shared by `_draw` and the snapshot cache: the same composition path (landings named, shell
         once, `into_routes`) so a cached structure frame is the bytes a live draw produces. None
         means the app declares nothing to draw yet.
+
+        Shell-buffered slot writes (a shell seeding the channel list or page options) are returned
+        separately as `seeds`, never inside the structure frame: per-connection values must not make
+        a `pure` structure frame differ between users or enter the shared cache.
         """
         if self._single is None and len(self.routes) == 0:
             return None
@@ -1367,21 +1371,22 @@ class App:
             drawn = parse(drawn)  # named now, so it can be held to the wire's types again
         operations = drawn if isinstance(drawn, list) else [wire.create(drawn)]
         frame: list[dict] = []
+        seeds: list[dict] = []
         if not device.shell_drawn:
             device.shell_drawn = True
             # A shell may place signals (the channel list). Its first writes belong after the shell
-            # node that carries their slots, in the same frame — not before it.
+            # node that carries their slots — as a seed frame after the structure, never inside it.
             previous_buffer = ctx._buffer
             ctx._buffer = []
             try:
                 with drawing(ctx):
                     shell = await maybe(self.shell, ctx)
             finally:
-                buffered, ctx._buffer = ctx._buffer, previous_buffer
+                buffered, ctx._buffer = ctx._buffer or [], previous_buffer
             frame.append(wire.create(shell))
-            frame.extend(buffered or [])
+            seeds.extend(buffered)
         frame.extend(into_routes(operations))
-        return frame, drew
+        return frame, drew, seeds
 
     async def _draw(self, device: Device) -> None:
         """One frame for the device's current location: a create, or the ops the page gave for it.
@@ -1398,12 +1403,16 @@ class App:
         composed = await self._compose(device)
         if composed is None:
             return
-        frame, _ = composed
+        frame, _, seeds = composed
         if promised is not None:
             raw = json.dumps(frame, ensure_ascii=False).encode("utf-8")
             if hashlib.sha256(raw).hexdigest() == promised:
+                if seeds:
+                    device.emit(*seeds)
                 return
         device.emit(*frame)
+        if seeds:
+            device.emit(*seeds)
 
     def _name_landings(self, device: Device, tree: Any, path: str, *, replace: bool = True) -> tuple[Any, bool]:
         """Replace closure sinks with names, registering each on the device being drawn.

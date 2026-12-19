@@ -673,7 +673,7 @@ class SnapshotCache:
         composed = await self.app._compose(device)
         if composed is None:
             return None
-        frame, drew = composed
+        frame, drew, _seeds = composed
         if not drew:
             return None  # nothing matched (the 404 fallback) — not cacheable
         try:

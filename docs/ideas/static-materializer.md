@@ -4,7 +4,7 @@
 
 ## 一、原理：为什么 reflux 能静态化
 
-下行是动作列表，不是 HTML。reflux 的帧是无信封的 accrete 动作数组。一次绘制（`app._draw`，`reflux/application.py:1292`）把页面组合成帧：每个连接首帧是 `create(shell)` 加 `set routes`（`application.py:1326-1341`），之后的页转只有 `set routes`。信号绑定的首写是另一帧，在绘制收尾时发出（`signals.py:142-173` 的 `_defer`，`signals.py:427-445` 的 `drawing`）。所以一页到达客户端的是若干帧，结构帧与值写帧天然可分开。
+下行是动作列表，不是 HTML。reflux 的帧是无信封的 accrete 动作数组。一次绘制（`app._draw`，`reflux/application.py:1292`）把页面组合成帧：每个连接首帧是 `create(shell)` 加 `set routes`（`application.py:1326-1341`），之后的页转只有 `set routes`。信号绑定的首写是另一帧，在绘制收尾时发出（`signals.py:142-173` 的 `_defer`，`signals.py:427-445` 的 `drawing`）；壳在绘制期缓冲的槽写也由 `_compose` 单独作为 seed 列表返回，跟在结构帧之后发出，绝不并入结构帧。所以一页到达客户端的是若干帧，结构帧与值写帧天然可分开。
 
 视图切分是整套方案的地基：结构帧是壳、页树、节点的 `source=` 槽绑定和 `sink=` 落点名，只由路由、参数和代码决定，低频、对同一键确定；槽值是信号种子、命令式 `Slot.set` 等写，由连接、身份、时间、事件决定，高频、动态。缓存只收结构帧。节点带 `source=` 时，槽未写之前渲染器退回节点自带的 `default`，所以结构帧能单独渲染（首屏有骨架），槽值随后由 live 通道或 POST 响应补上。渲染器本来就是「帧 → 树」的纯函数，静态首帧只是先到的帧，不需要 SSR/hydration，页面写法也不变。
 
@@ -34,7 +34,7 @@ hybrid 的衔接靠版本对齐：缓存的文档首帧先渲染，客户端随�
 
 公开缓存键 = 路由模式 + 路径参数（按模式顺序，嵌套字典逐级查）+ 声明纳入的 query。query 默认不进键（UTM、缓存破坏参数会把条目炸掉）；页面读 query 时要声明纳入（`pure={"query": True}`），规范化后的 query（重复键保序，`device.query` 是 list，`application.py:273`）成为键的一部分。`{name:path}` 尾参是单值（含斜杠），不按 `/` 拆；参数值取逐段解码后的文本（`routes.py:69-76`）。404 与异常不写条目。
 
-隐私是结构保证，不是禁读清单。物化永远用匿名设备（`ctx.user` 为空、`ctx.data` 新建、`session` 为空），共享缓存键没有用户维度；所以共享缓存里不可能有用户数据，页面写了 `if ctx.user:` 也只是物化出匿名分支。用户相关值（用户名、权限、会话、购物车）只能作为槽值写，由 live 通道（hybrid 的 WS 或 static 的 POST 响应）提供，不进结构帧；static 模式禁用认证页。shell/layout 同判据：带登录态内容的壳把那部分做成槽，结构帧里的壳保持匿名。
+隐私是结构保证，不是禁读清单。物化永远用匿名设备（`ctx.user` 为空、`ctx.data` 新建、`session` 为空），共享缓存键没有用户维度；所以共享缓存里不可能有用户数据，页面写了 `if ctx.user:` 也只是物化出匿名分支。用户相关值（用户名、权限、会话、购物车）只能作为槽值写，由 live 通道（hybrid 的 WS 或 static 的 POST 响应）提供，不进结构帧；static 模式禁用认证页。shell/layout 同判据：结构帧里的壳必须对所有用户是同一棵树，带登录态的内容做成槽；壳绘制期写入的槽种子会被框架分离成结构帧之后的 seed 帧，不进缓存。
 
 作者保证（@pure 条件表）：
 
@@ -124,7 +124,7 @@ bob 种子帧（121 字节，sha256=ccc87bb7038b7e01…，不进缓存）
 
 1. 取匿名 `FakeDevice(id=…, path=…, app=app)`（`tests/fakes.py:36`），按地址拆出 path/query。
 2. `await app._draw(device)`（`application.py:1292`）——它是 async，要跑在 aiohttp 的 loop 上；设备没有 writer 时 `request_draw` 直接返回协程（`application.py:1276-1290`）。帧落在 `device.frames`。
-3. 帧切分：含 `set routes` 的那一帧是结构帧（首绘是 `create(shell)` + 壳的槽写 + `set routes` 同帧，`application.py:1328-1341`；后续页转只有 `set routes`）；它之前的帧是种子写（信号 `bind` 的 `_defer`，`signals.py:142-173`、`:427-445`；页面里的 `ctx.slot.set`/`ctx.emit`），不进缓存。壳在绘制里缓冲的槽写落在壳的 `create` 同帧（`application.py:1332-1340`），所以壳也按同一判据：这些写必须对键不变或匿名。
+3. 帧切分：含 `set routes` 的那一帧是结构帧（首绘是 `create(shell)` + `set routes`，`application.py:1328-1341`；后续页转只有 `set routes`）；它之前的帧是页面种子写（信号 `bind` 的 `_defer`，`signals.py:142-173`、`:427-445`；页面里的 `ctx.slot.set`/`ctx.emit`），它之后的帧是壳在绘制期缓冲的槽种子（`_compose` 把 `ctx._buffer` 里的壳槽写作为 `seeds` 单独返回，由 `_draw` 在结构帧后发出，不进缓存）。所以壳的槽写（通道列表、页面选项）对结构帧不产生要求，但**壳的树形本身**必须对所有用户一致（不能按 `ctx.user` 换分支）。
 4. 结构帧过出站闸门（`ingest.check_frame`，`Device.send`，`application.py:343-366`），序列化成与 socket 相同的字节（`json.dumps(frame, ensure_ascii=False)`，`application.py:1772`），算 sha256。
 5. `BlobStore.put_if_absent(hash, bytes)`（幂等；本地 temp+rename；写成源桶即预热 CDN）。同一键并发 miss 共用单飞。
 6. `RouteIndex.put(key, hash)`，可攒批写回。
@@ -178,8 +178,8 @@ RouteIndex（可变映射）：lookup(route, values, query)、put(route, values,
 - 客户端要新写：`window.fluxenTransport` 的三个适配器（钩子现成，`../fluxen/crates/ui_leptos/src/hook.rs`；选择逻辑 `../fluxen/crates/ui_leptos/src/lib.rs:555-563`）。落地：hybrid 适配器在 `www/static/reflux.js` 的 `snapshotTransport`；钩子传输模式下 fluxen 不调用 `hooks.open`，hello 由适配器在 WS open 时经 `ui.send` 发出（见第二节）。
 - 认证：`@app.on(name, auth=True)` 的门在注册表里（`application.py:1114-1136`）；静态模式禁认证页。
 - 闭包落点对不上静态：名字含具体路径、表在设备上（`application.py:1344-1415`，实测 sink dest 为 `/goods/1.<lambda>`）；静态只允许命名落点，混合由 live 重画登记。
-- 壳：`default_shell` 是纯的（一个 `frame` 带 `routes` 源，`application.py:772`）；自定义壳含用户数据必须走槽，同 @pure 条件。
-- 信号种子帧在结构帧之前（`signals.py:142-173`、`:427-445`）；缓存只取含 `set routes` 的结构帧。
+- 壳：`default_shell` 是纯的（一个 `frame` 带 `routes` 源，`application.py:772`）；自定义壳的**树形**必须对所有用户一致（不能按 `ctx.user` 换分支），用户相关内容只能做成槽/种子写——壳绘制期缓冲的槽写由 `_compose` 分离到结构帧之后的 seed 帧，不进缓存。
+- 信号种子帧在结构帧之前，壳的缓冲槽写在结构帧之后（都是 seed 帧，不进缓存）；缓存只取含 `set routes` 的结构帧。
 - 不确定：审计对模块级信号的清理是否必须做独立 dispose；帧入口的 URL 形态与具体 CDN 的 `Vary` 行为。hello 版本对齐后的顺序已由 `tools/gate_snapshot.py` 验证（缓存结构先 push，种子经 WS 到，socket 上没有结构帧）。
 
 ## 十、落地分刀

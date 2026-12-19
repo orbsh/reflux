@@ -208,3 +208,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `README.md` 顶部加语言切换（`English | 中文`）与「Highlights — what is unusual here」六条卖点：三种部署模式、CDN 原生、后端 MVVM、动态界面、AI 原生面、零客户端构建/双 SDK；新增 `## Deployment modes` 表；wire 表补 `move`；修正首个应用示例 import 与两处引号残留；Verified 计数与 gate_snapshot 同步
 - [x] 新建 `README.zh-CN.md` 完整中文对照（同结构、同卖点前置、同代码示例与配置样例）；`pyproject.toml` 的 sdist 收录 `README.zh-CN.md`
 - [x] CDN 原生章节加「商城页：只有价格会变，其它都不变」案例（中英）：`pure` 结构帧对匿名/金卡/银卡同一哈希走 CDN，价格是槽写/种子帧经 live 通道到达，调价只发 `set goods.price` 帧、blob/哈希/索引不动；对比传统模式需按等级缓存变体/重建 purge 或片段+hydration+客户端状态同步
+
+## 壳的 seed 写下沉（2026-12-19，已落地）
+
+- [x] `reflux/application.py`：`_compose` 把壳绘制期缓冲的槽写（`ctx._buffer`）作为 `seeds` 列表单独返回，结构帧只保留 `create(shell)` + `set("routes", page)`；`_draw` 在结构帧之后以独立 seed 帧发出，并在 hello 哈希命中（跳过结构帧）时仍发送壳 seeds；`reflux/snapshots.py` 解包 `_compose` 新三元组，缓存只取结构帧
+- [x] `tests/test_app.py` 按新帧序更新（页面 seeds → 结构帧 `create + set routes` → 壳 seeds `set __CONFIG__`；`drawn()` 取含 `set routes` 的结构帧）；全量测试 649 例通过，`tools/gate_snapshot.py` 10/10 真 Chromium
+- [x] 文档：`docs/DESIGN.md`（shell 首帧与快照缓存小节）、`docs/ideas/static-materializer.md`（帧切分与壳判据：壳的树形对所有用户一致；壳槽写由框架分离进 seed 帧）同步；动态模式最终状态/UI 不变，只是壳 seeds 的帧边界与顺序变了（结构帧之后的独立帧，不再夹在 `create` 与 `set routes` 同一帧里）

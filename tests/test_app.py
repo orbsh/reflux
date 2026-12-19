@@ -27,12 +27,15 @@ def page_for(ctx, match):
 
 
 def drawn(device: FakeDevice) -> list[dict]:
-    """The operations of the last frame the app sent."""
-    return device.frames[-1]
+    """The structure frame the app sent for the page: the frame carrying `set routes`."""
+    for frame in reversed(device.frames):
+        if any(op.get("action") == "set" and op.get("slot") == ROUTES_SLOT for op in frame):
+            return frame
+    raise AssertionError("no frame carried the page")
 
 
 def page_op(device: FakeDevice) -> dict:
-    """The page in the last frame: the `set` on `routes` (the frame around it is not resent)."""
+    """The page op in the structure frame: the `set` on `routes`."""
     return next(op for op in drawn(device) if op["action"] == "set" and op["slot"] == ROUTES_SLOT)
 
 
@@ -175,32 +178,31 @@ class TestTheDemoApp(unittest.TestCase):
         )
 
     def test_the_demo_page_sends_its_slot_seed_before_the_page(self) -> None:
-        """What a page declares arrives as its own frames (`ctx.emit`); the shell's own seeds ride
-        with the shell create, before the page's `set routes`."""
+        """What a page declares arrives as its own frames; the shell's seeds follow the structure."""
         app = demo.app
         device = FakeDevice()
         run_sync(app.dests.dispatch(device, {"dest": "reflux:hello", "data": {"path": "/"}}))
         frames = device.frames
-        self.assertEqual(device.frames[-1][0]["action"], "create")
-        seeds = [frame for frame in frames[:-1]]
-        # Four sends precede the shell: the two rows the keyed list appends, then the two values the
-        # page declares at its top (echo, secret). The page options ride the shell create frame.
+        # Page seeds (the keyed rows then the two declared values) precede the structure frame.
         self.assertEqual(
-            [op["action"] for frame in seeds for op in frame],
-            ["append", "append", "set", "set"],
+            [[op["action"] for op in frame] for frame in frames[:4]],
+            [["append"], ["append"], ["set"], ["set"]],
         )
         self.assertEqual(
-            [op["slot"] for frame in seeds for op in frame],
+            [op["slot"] for frame in frames[:4] for op in frame],
             ["rows", "rows", "echo", "secret"],
         )
+        # The structure frame is shell create + the page in `routes`; shell seeds come after it.
         self.assertEqual(
-            [op["action"] for op in frames[-1]],
-            ["create", "set", "set"],
+            [op["action"] for op in frames[4]],
+            ["create", "set"],
         )
         self.assertEqual(
-            [op["slot"] for op in frames[-1]],
-            ["", "__CONFIG__", "routes"],
+            [op["slot"] for op in frames[4]],
+            ["", "routes"],
         )
+        self.assertEqual(frames[5][0]["action"], "set")
+        self.assertEqual(frames[5][0]["slot"], "__CONFIG__")
 
     def test_a_second_visit_does_not_seed_the_rows_again(self) -> None:
         """A slot outlives a page turn, so the seed is once per device — not once per turn."""
@@ -278,8 +280,10 @@ class TestTheDemoApp(unittest.TestCase):
         app = demo.app
         device = FakeDevice()
         run_sync(app.dests.dispatch(device, {"dest": "reflux:nav", "data": {"path": "/about"}}))
-        # The page seeds no slots; the shell's create carries its page options and the page's routes.
-        self.assertEqual([op["action"] for op in drawn(device)], ["create", "set", "set"])
+        # The page seeds no slots: the structure frame is the shell create and the page in `routes`,
+        # while the shell's page-options seed rides a separate frame after it.
+        self.assertEqual([op["action"] for op in drawn(device)], ["create", "set"])
+        self.assertEqual([op["slot"] for op in drawn(device)], ["", "routes"])
 
     def test_a_navigation_submit_answers_with_the_new_page_and_path(self) -> None:
         app = demo.app
