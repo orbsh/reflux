@@ -8,7 +8,7 @@ Unlike `s3_cache`, this is a *data + pages* example:
   default); the server never calls the public API in a page draw.
 - `/works`, `/works/page/{page}`, `/works/{work_id}` and `/works/bulk/{count}` are `pure=True`:
   hybrid mode materializes their structure frames into the usual immutable acc blobs under
-  `App(cache_dir=...)` (served from `/cache/<sha256>.acc`), paged so normal browsing stays light
+  `App(cache_dir=...)` (served from `/cache/<digest>.acc`), paged so normal browsing stays light
   while `/works/bulk/{count}` can stress-test very large frames.
 
 After running `refresh.py`, invalidate the frame routes on a running app with

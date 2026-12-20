@@ -271,6 +271,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试与门：新增 `tests/test_fragments.py` 16 例（声明/策略、占位与片段分离、跨页复用、不同 props、页面哈希不随片段变化、删片段重新物化、dynamic/非纯页面内联、hybrid 种子、HTTP 入口、片段审计、static）；`tools/gate_snapshot.py` 13/13 真 Chromium（hybrid 片段随首帧/导航加载、static 片段加载）；全量 683 例通过、`gen_sdk.py --check` 同步
 - [x] 文档：`docs/adr/0012-fragment-level-cache.md` 改 Accepted 并记录落地实现、剩余开放问题；`docs/DESIGN.md` 加片段缓存/片段 HTTP/审计/失效/验证同步；`README.md`、`README.zh-CN.md`、`llms.txt`、`llms.zh-CN.md` 同步 pure island 片段说明
 
+## 缓存摘要改为 128 位 base64url（2026-12-20，已落地）
+
+- [x] `reflux/protocol.py`：新增 `content_digest(data)`（sha256 截断到 16 字节，urlsafe base64 去 padding，22 字符）与边界解析 `parse_digest(segment)`；`DIGEST_CHARS = 22`。`frame_hash`、页面半段、片段 blob/身份、审计与 `application._draw` 的 hello 承诺比对统一走这一个生产者，不再各自 `hashlib.sha256(...).hexdigest()`
+- [x] 校验按「构造保证的性质不验证」收拢：删掉 `server.py` 的 `SNAPSHOT_HASH` 正则、`LocalBlobStore._path` 与 `S3BlobStore._check` 的形状检查；只在 HTTP 边界用 `parse_digest` 解析一次请求路径里的 token（22 字符 base64url），内部生成值不重复校验；`www/static/reflux.js` 的三处 URL 提取改为 `[A-Za-z0-9_-]{22}`
+- [x] 测试与文档：`tests/test_snapshots.py`、`test_fragments.py`、`test_s3_cache.py`、`test_auth.py` 改用 `content_digest` 与 22 字符字面量，并加边界解析断言；`docs/DESIGN.md`、`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt`、ADR 0012 与 openalex docstring 的缓存哈希说明同步（`versions.json` 的资产 sha256 不变）
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

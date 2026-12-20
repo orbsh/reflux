@@ -4,7 +4,7 @@ Two kinds of state stay separate on purpose:
 
 - this mutable data cache (raw API records + the small columns a list page needs), refreshed by
   `refresh.py` or a deployment's own downloader;
-- reflux's immutable structure-frame cache (`.reflux-cache/<sha256>.acc`), materialized from this
+- reflux's immutable structure-frame cache (`.reflux-cache/<digest>.acc`), materialized from this
   database by pure routes.
 
 Page handlers read only this local SQLite file, never the network, so a pure route's structure is

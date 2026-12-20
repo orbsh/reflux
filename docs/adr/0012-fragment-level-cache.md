@@ -6,7 +6,7 @@ Status: **Accepted**（2026-12-19，最小实现落地）：`reflux/islands.py`�
 
 当前快照缓存以**路由键**为单位：一个 `@pure` 路由物化一个完整结构帧（`create(shell)` +
 `set routes`），再派生出页面半段（去掉 `create(shell)`，只留 `routes` 操作）。这两份字节都按
-sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声明过的 query）指向当前哈希；
+内容摘要（128 位，22 字符 base64url）内容寻址；路由索引把地址键（route pattern + 参数值 + 声明过的 query）指向当前哈希；
 `/_reflux/frame/<path>` 与 `/_reflux/page/<path>` 是短缓存的 302 入口，目标是 `/cache/<hash>.acc`
 或 CDN 前缀。
 
@@ -36,7 +36,7 @@ sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声
 2. **片段键与内容寻址。**
    片段的缓存键 = `(island 注册名, 规范化后的 props/片段参数)`，不含宿主页面路径；同一
    island 同名同参数被多个页面/多个位置嵌入时共享同一个片段 blob 和哈希。片段物化走匿名
-   组合路径、出生检查、按自身字节 sha256 存 blob；索引放在独立命名空间（如
+   组合路径、出生检查、按自身字节摘要存 blob；索引放在独立命名空间（如
    `island:<name>`），复用同一套 `BlobStore`、`RouteIndex` 与 codec；删除入口为
    `delete_route("island:<name>")` 或片段级删除。
 
@@ -46,7 +46,7 @@ sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声
        [set("<fragment-slot>", <accrete node tree>)]
 
    槽名由片段身份（island 名 + 规范化 props/参数）确定性地派生（实现为
-   `__fragments__.<name>.<sha256(canonical JSON of {"island", "props"})>`，保留给框架），不带
+   `__fragments__.<name>.<digest(canonical JSON of {"island", "props"})>`，保留给框架），不带
    宿主页面的位置。渲染器不需要认识
    “片段”这个新类型：它就是普通的 `set slot` 帧，客户端收到字节后直接 `push` 进现有传输面
    （与页面半段走同一条路）。
@@ -124,7 +124,7 @@ sha256 内容寻址；路由索引把地址键（route pattern + 参数值 + 声
   `__reflux_island_pure__`；`h.island(component, key=..., props=...)` 不变。纯页面在
   hybrid/static 模式下放槽占位 `frame(source=Slot(slot))`，并把引用收集到 `_compose` 的
   `device.island_fragments`。
-- 片段身份与作用域：`fragment_hash(name, props)` 对 canonical JSON 取 sha256；
+- 片段身份与作用域：`fragment_hash(name, props)` 对 canonical JSON 取内容摘要；
   `IslandScope` 支持显式 `name`，纯 island 使用 `__fragments__.<name>.<hash>` 作为命名空间
   （`scope.signal` 得到 `<fragment-slot>.<field>`），非纯 island 保持
   `__islands__.<page>.<key>` 不变。

@@ -16,8 +16,8 @@
   缓存结构帧 + WebSocket、或缓存结构帧 + POST 上行（无 socket、无认证）。`@app.page(..., pure=True)`
   声明哪些路由可缓存；hybrid 在 socket 建立前先用 CDN 送来的结构帧完成首屏，static 把同一页面
   变成无需 socket 的 HTML/JSON 服务。
-- **构造上就是 CDN 原生。** 缓存单位是内容寻址的**结构帧**（`sha256.acc`，默认二进制 `acc`，
-  `App(cache_codec="json")` 可切可读 JSON）——永久不可变，按
+- **构造上就是 CDN 原生。** 缓存单位是内容寻址的**结构帧**（`<hash>.acc`，hash 是 128 位内容摘要：
+  sha256 截断到 16 字节，base64url，22 字符；默认二进制 `acc`，`App(cache_codec="json")` 可切可读 JSON）——永久不可变，按
   `prefix` 写到 S3，按 `cdn_base`/`cdn_prefix` 从 CDN 读取，通过一个 30 秒短缓存的 302 查表到达。
   没有构建步骤，也不需要 purge：失效接口（`app.snapshots.delete` / `delete_route` / `clear`）只
   删索引条目，新内容得到新 URL。以 `extensions/s3_cache` 扩展形态提供（`reflux[s3]`）。
@@ -301,7 +301,7 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 ## CDN 原生架构
 
 缓存帧机制的结构允许 CDN 挡在应用服务器前面伺服不可变内容，而源站只保留可变路由与实时通道。
-没有构建步骤，也没有 purge 调用：每个结构帧都按 sha256 存储，所以页面变化就是一个新 URL。
+没有构建步骤，也没有 purge 调用：每个结构帧都按内容摘要（sha256 截断到 16 字节，base64url，22 字符）存储，所以页面变化就是一个新 URL。
 这个分工决定了帧入口和页面入口都返回短缓存的 `302`，而不是直接 `200` 发正文：客户端手里只有
 路由地址，不知道内容哈希（入口可能还是冷缓存，或内容已经变了），所以可变地址只做源站上的一个
 小别名，把路由解析成当前哈希后重定向到不可变 blob URL。若从地址入口直接返回 `acc`，正文就挂在
@@ -342,7 +342,7 @@ def set_price(new_price: str) -> None:
 
 CDN 看到的东西：
 
-- 匿名、金卡、银卡会员的结构帧完全相同，所以 `/goods/1` 哈希成同一个 sha256，所有会员从 CDN
+- 匿名、金卡、银卡会员的结构帧完全相同，所以 `/goods/1` 哈希成同一个摘要，所有会员从 CDN
   读同一个不可变对象。
 - 三条种子帧（`¥99.00`、`¥79.00`、`¥89.00`）是槽写而不是结构，所以从不进缓存；hybrid 在
   `hello` 带结构哈希之后，经 socket 把每个会员自己的种子帧送过去。
@@ -362,8 +362,8 @@ hydration 去取价格、维护自己的状态并 patch DOM，最后还要补一
 | 平面 | 谁伺服 | 放什么 | 缓存 |
 | --- | --- | --- | --- |
 | 源站（reflux 应用） | `/`、`/_reflux/boot`、`/_reflux/frame/<path>`、`/ws`、`/_reflux/uplink` | HTML 外壳、启动配置、路由→哈希查表（302）、实时通道、上行 | `no-cache`；只有 302 短缓存（`public, max-age=30`） |
-| blob 存储（S3 兼容） | 源站写，CDN 读 | `<prefix><sha256>.acc` 结构帧，`Content-Type: application/octet-stream`，`Cache-Control: public, max-age=31536000, immutable` | 永久不可变 |
-| CDN 边缘 | 挡在 blob 存储前面 | `<cdn_base>/<cdn_prefix><sha256>.acc` | 不可变 + 边缘 TTL |
+| blob 存储（S3 兼容） | 源站写，CDN 读 | `<prefix><hash>.acc` 结构帧，`Content-Type: application/octet-stream`，`Cache-Control: public, max-age=31536000, immutable` | 永久不可变 |
+| CDN 边缘 | 挡在 blob 存储前面 | `<cdn_base>/<cdn_prefix><hash>.acc` | 不可变 + 边缘 TTL |
 
 ```
 browser ──GET /goods/1──────────────► 源站: HTML 外壳 (no-cache)
@@ -393,9 +393,9 @@ extensions.load(
     enabled=["s3_cache"],
     settings={"extension": {"s3_cache": {
         "bucket": "my-reflux-cache",
-        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.acc
+        "prefix": "deploy/cache/",      # S3 key: <prefix><hash>.acc
         "cdn_base": "https://cdn.example.com",
-        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.acc
+        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><hash>.acc
         "region": "eu-west-1",          # 可选；S3 兼容存储用 endpoint_url/path_style
     }}},
 )
@@ -433,7 +433,7 @@ python3 extensions/openalex/serve.py --port 8000                  # 带扩展的
 
 路由：`/works` 与 `/works/page/{page}`（分页列表，默认每页 24 条）、`/works/{work_id}`（单条记录 +
 还原摘要）、`/works/bulk/{count}`（纯文本行，用来测大 acc 帧）。全部 `pure=True`；链接用
-`<base href="/">` 下的相对路径，让每次翻页都走 `/_reflux/frame/...` → `/cache/<sha256>.acc`，而不是
+`<base href="/">` 下的相对路径，让每次翻页都走 `/_reflux/frame/...` → `/cache/<hash>.acc`，而不是
 WS 实时绘制。刷新数据后要失效帧索引（`app.snapshots.delete_route("/works/page/{page}")` 和详情路由），
 或重启/换一个新的帧缓存目录；`[extension.openalex]` 可覆盖 `cache_path`、`page_size`、`max_bulk`。
 

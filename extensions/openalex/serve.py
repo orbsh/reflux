@@ -6,7 +6,7 @@
 
 Then open `/works` (pages `/works/page/1`, `/works/{id}`, large stress frame
 `/works/bulk/5000`). Frames are cached as acc blobs under `.reflux-cache/` and served from
-`/cache/<sha256>.acc`; run `refresh.py` again and restart to materialize fresh frames.
+`/cache/<digest>.acc`; run `refresh.py` again and restart to materialize fresh frames.
 """
 
 from __future__ import annotations

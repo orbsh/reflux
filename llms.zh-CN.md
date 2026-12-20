@@ -346,7 +346,7 @@ ctx.island(composer, key=..., props=...)                # 稍后从处理器里�
 - `scope.signal(name, value, render=)` 在 island 的命名空间（`__islands__.<page>.<key>`）下创建信号，所以两个实例绝不共享状态。`scope.ctx` 是投递；`scope / "name"` 是普通槽。嵌套 island 的作用域在父级之下。
 - `scope.dispose()` 在实例离开树时丢掉它的 cell/view；`.store(key)` 的值是分开的，会存活。
 - 动态的 `ctx.island(...)` 把它的闭包落点命名进连接的落点表，不清掉页面的；`path="layout"` 让 shell 的落点留在自己的命名空间。
-- `@app.island(pure=True)`（或 `pure={"mod": N}`）让 island 成为片段缓存条目：纯页面在 hybrid/static 下 `h.island(...)` 放槽占位；片段按自身内容寻址物化为 `[set(slot, node)]` 帧，槽 `__fragments__.<name>.<sha256(name+props)>`，由 `/_reflux/manifest/<path>` 列出并经 `/_reflux/fragment/<name>/<hash>` 拉取。纯 island 的 `scope.signal` 使用片段命名空间，所以同名同 props 的片段跨页面共享 blob。纯 island 拒绝闭包落点（用命名 dest/Slot）；嵌套纯 island 目前内联展开。hybrid 实时绘制会调用组件一次取种子/登记视图，页面结构仍只有占位。
+- `@app.island(pure=True)`（或 `pure={"mod": N}`）让 island 成为片段缓存条目：纯页面在 hybrid/static 下 `h.island(...)` 放槽占位；片段按自身内容寻址物化为 `[set(slot, node)]` 帧，槽 `__fragments__.<name>.<digest(name+props)>`，由 `/_reflux/manifest/<path>` 列出并经 `/_reflux/fragment/<name>/<hash>` 拉取。纯 island 的 `scope.signal` 使用片段命名空间，所以同名同 props 的片段跨页面共享 blob。纯 island 拒绝闭包落点（用命名 dest/Slot）；嵌套纯 island 目前内联展开。hybrid 实时绘制会调用组件一次取种子/登记视图，页面结构仍只有占位。
 
 ## 8. 认证
 

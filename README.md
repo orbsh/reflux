@@ -19,7 +19,8 @@ interface does.
   `@app.page(..., pure=True)` declares what can be cached; hybrid boots from a CDN-served frame
   before any socket opens, and static turns the same page into a socket-free HTML/JSON service.
 - **CDN-native by construction.** The cached unit is a content-addressed **structure frame**
-  (`sha256.acc`, binary `acc` by default; `App(cache_codec="json")` for readable JSON) — immutable
+  (`<hash>.acc`, where the hash is a 128-bit content digest — sha256 truncated to 16 bytes, base64url,
+  22 characters; binary `acc` by default, `App(cache_codec="json")` for readable JSON) — immutable
   forever, written to S3 under `prefix`, read through a CDN at
   `cdn_base`/`cdn_prefix`, and reached through a 30-second 302 lookup. No build step and no purge:
   invalidation (`app.snapshots.delete` / `delete_route` / `clear`) drops an index entry, new content
@@ -335,7 +336,8 @@ and `docs/adr/0012-fragment-level-cache.md`.
 
 The cached-frame mechanism is shaped so a CDN can sit in front of the app server for immutable
 content while the origin keeps only the mutable routing and live channels. There is no build step
-and no purge call: every structure frame is stored under its sha256, so a page change is a new URL.
+and no purge call: every structure frame is stored under its content digest (sha256 truncated to 16
+bytes, base64url, 22 characters), so a page change is a new URL.
 That split is why the frame and page entries answer with a short-cached `302`, not a `200` body:
 a client only knows the route address, not the content hash (the entry may be cold or the content
 may have changed), so the mutable address stays a tiny origin alias that resolves route → current
@@ -379,7 +381,7 @@ def set_price(new_price: str) -> None:
 What the CDN sees:
 
 - The structure frame is identical for anonymous, gold and silver members, so `/goods/1` hashes to
-  one sha256 and every member reads the same immutable object from the CDN.
+  one digest and every member reads the same immutable object from the CDN.
 - The seed frames (`¥99.00`, `¥79.00`, `¥89.00`) are slot writes, not structure, so they never enter
   the cache; hybrid sends each member's seed over the socket after `hello` carries the hash.
 - When the price changes, one `set goods.price` frame updates the price node in each open page —
@@ -399,8 +401,8 @@ different things: the cache holds the first, the live channel carries the second
 | plane | who serves it | what lives there | cache |
 | --- | --- | --- | --- |
 | origin (reflex app) | `/`, `/_reflux/boot`, `/_reflux/frame/<path>`, `/ws`, `/_reflux/uplink` | HTML shell, boot config, route to hash lookup (302), live channels, uplinks | `no-cache`; only the 302 is short-cached (`public, max-age=30`) |
-| blob store (S3-compatible) | written by the origin, read by the CDN | `<prefix><sha256>.acc` structure frames, `Content-Type: application/octet-stream`, `Cache-Control: public, max-age=31536000, immutable` | immutable, forever |
-| CDN edge | in front of the blob store | `<cdn_base>/<cdn_prefix><sha256>.acc` | immutable + edge TTL |
+| blob store (S3-compatible) | written by the origin, read by the CDN | `<prefix><hash>.acc` structure frames, `Content-Type: application/octet-stream`, `Cache-Control: public, max-age=31536000, immutable` | immutable, forever |
+| CDN edge | in front of the blob store | `<cdn_base>/<cdn_prefix><hash>.acc` | immutable + edge TTL |
 
 ```
 browser ──GET /goods/1──────────────► origin: HTML shell (no-cache)
@@ -432,9 +434,9 @@ extensions.load(
     enabled=["s3_cache"],
     settings={"extension": {"s3_cache": {
         "bucket": "my-reflux-cache",
-        "prefix": "deploy/cache/",      # S3 key: <prefix><sha256>.acc
+        "prefix": "deploy/cache/",      # S3 key: <prefix><hash>.acc
         "cdn_base": "https://cdn.example.com",
-        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><sha256>.acc
+        "cdn_prefix": "/reflux/cache/", # URL: <cdn_base>/<cdn_prefix><hash>.acc
         "region": "eu-west-1",          # optional; endpoint_url/path_style for S3-compatible stores
     }}},
 )
@@ -478,7 +480,7 @@ python3 extensions/openalex/serve.py --port 8000                  # hybrid App w
 Routes: `/works` and `/works/page/{page}` (paged list, 24 per page by default), `/works/{work_id}`
 (one record + reconstructed abstract), and `/works/bulk/{count}` (text-only rows for measuring large
 acc frames). All are `pure=True`; links are relative under `<base href="/">` so each page load goes
-through `/_reflux/frame/...` → `/cache/<sha256>.acc` instead of a live WS draw. After a refresh,
+through `/_reflux/frame/...` → `/cache/<hash>.acc` instead of a live WS draw. After a refresh,
 invalidate the frame index (`app.snapshots.delete_route("/works/page/{page}")` and the detail
 route), or restart/reuse a fresh frame cache; `[extension.openalex]` overrides `cache_path`,
 `page_size` and `max_bulk`.
