@@ -327,7 +327,7 @@ function snapshotTransport(config) {
       .then(async (response) => {
         if (!response.ok) return null;
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
+        const fromUrl = (response.url.match(/\/([A-Za-z0-9_-]{22})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
         return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
       })
       .catch(() => null);
@@ -341,7 +341,7 @@ function snapshotTransport(config) {
       if (!response.ok) return null;
       const bytes = new Uint8Array(await response.arrayBuffer());
       const resolved = new URL(response.url, location.href);
-      const fromUrl = (resolved.pathname.match(/\/([0-9a-f]{64})\.(?:acc|json)$/) || [])[1] || null;
+      const fromUrl = (resolved.pathname.match(/\/([A-Za-z0-9_-]{22})\.(?:acc|json)$/) || [])[1] || null;
       return {
         bytes,
         // 页面入口 302 到页面半段哈希块；完整结构哈希随 Location 的 `structure` 参数带过来，
@@ -483,7 +483,7 @@ function staticTransport(config) {
       .then(async (response) => {
         if (!response.ok) return null;
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const fromUrl = (response.url.match(/\/([0-9a-f]{64})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
+        const fromUrl = (response.url.match(/\/([A-Za-z0-9_-]{22})\.(?:acc|json)(?:$|[?#])/) || [])[1] || null;
         return { bytes, hash: response.headers.get("X-Reflux-Hash") || fromUrl };
       })
       .catch(() => null);

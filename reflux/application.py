@@ -59,7 +59,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import json
 import secrets
 import threading
@@ -92,6 +91,7 @@ from .protocol import (
     TOKEN_SLOT,
     UPLINK_PATH,
     UPLOAD_PATH,
+    content_digest,
 )
 from .routes import Match, Routes, page_of
 from .sdk import builders as h
@@ -1497,7 +1497,7 @@ class App:
         if promised is not None:
             codec = self.snapshots.codec if self.snapshots is not None else "json"
             raw = frame_bytes(frame, codec=codec)
-            if hashlib.sha256(raw).hexdigest() == promised:
+            if content_digest(raw) == promised:
                 if seeds:
                     device.emit(*seeds)
                 return

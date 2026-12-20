@@ -231,13 +231,13 @@ class TestS3Extension(unittest.TestCase):
         self.assertIn(f"deploy/cache/{old}.acc", client.objects)
         self.assertIn(f"deploy/cache/{new}.acc", client.objects)
 
-    def test_blob_store_errors_are_misses_and_bad_digests_are_refused(self) -> None:
+    def test_blob_store_errors_are_misses(self) -> None:
         app = self.make_app()
         self.load(app)
         module = sys.modules["reflux_ext_s3_cache"]
         client = FakeS3Client()
         store = module.S3BlobStore(client, bucket="bucket", prefix="/p/")
-        missing = "a" * 64
+        missing = "a" * 22
         self.assertFalse(store.exists(missing))
         self.assertIsNone(store.get(missing))
         store.put_if_absent(missing, b"one")
@@ -246,8 +246,6 @@ class TestS3Extension(unittest.TestCase):
         self.assertEqual(client.puts[0]["Key"], f"p/{missing}.acc")
         self.assertEqual(client.puts[0]["ContentType"], "application/octet-stream")
         self.assertEqual(store.get(missing), b"one")
-        with self.assertRaises(ValueError):
-            store.put_if_absent("short", b"x")
 
     def test_config_requires_bucket_and_cdn_base(self) -> None:
         for missing in ("bucket", "cdn_base"):

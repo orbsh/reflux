@@ -9,7 +9,6 @@ answer over HTTP. The client transport adapter is exercised by the browser gate.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import http.client
 import json
 import tempfile
@@ -19,7 +18,7 @@ import unittest
 from pathlib import Path
 
 from reflux import App, acc as acc_codec, signals
-from reflux.protocol import CACHE_PATH, FRAME_PATH, PAGE_PATH, ROUTES_SLOT, UPLINK_PATH
+from reflux.protocol import CACHE_PATH, FRAME_PATH, PAGE_PATH, ROUTES_SLOT, UPLINK_PATH, content_digest, parse_digest
 from reflux.sdk import h
 from reflux.snapshots import (
     LocalBlobStore,
@@ -107,24 +106,26 @@ class TestStorageSeams(unittest.TestCase):
     def test_local_blob_store_is_content_addressed_and_idempotent(self) -> None:
         directory = Path(tempfile.mkdtemp(prefix="reflux-blobs-"))
         store = LocalBlobStore(directory)
-        digest = "a" * 64
+        digest = "a" * 22
         self.assertFalse(store.exists(digest))
         self.assertIsNone(store.get(digest))
         store.put_if_absent(digest, b"first")
         store.put_if_absent(digest, b"second")
         self.assertEqual(store.get(digest), b"first")
         self.assertEqual((directory / f"{digest}.acc").read_bytes(), b"first")
-        self.assertIsNone(store.get("not-a-digest"))
-        self.assertFalse(store.exists("../escape"))
-        with self.assertRaises(ValueError):
-            store.put_if_absent("short", b"x")
+
+    def test_the_http_boundary_parses_the_digest_token_once(self) -> None:
+        self.assertEqual(parse_digest("a" * 22), "a" * 22)
+        self.assertIsNone(parse_digest("a" * 64))
+        self.assertIsNone(parse_digest("short"))
+        self.assertIsNone(parse_digest("../escape"))
 
     def test_memory_blob_store(self) -> None:
         store = MemoryBlobStore()
-        store.put_if_absent("b" * 64, b"v")
-        store.put_if_absent("b" * 64, b"other")
-        self.assertEqual(store.get("b" * 64), b"v")
-        self.assertTrue(store.exists("b" * 64))
+        store.put_if_absent("b" * 22, b"v")
+        store.put_if_absent("b" * 22, b"other")
+        self.assertEqual(store.get("b" * 22), b"v")
+        self.assertTrue(store.exists("b" * 22))
 
     def test_the_index_nests_one_level_per_param_value(self) -> None:
         index = MemoryRouteIndex()
@@ -201,7 +202,8 @@ class TestMaterialization(unittest.TestCase):
         digest = run_sync(app.snapshots.resolve("/goods/1"))
         self.assertIsNotNone(digest)
         blob = app.snapshots.blobs.get(digest)
-        self.assertEqual(hashlib.sha256(blob).hexdigest(), digest)  # the blob is its own digest
+        self.assertIsNotNone(blob)
+        self.assertEqual(content_digest(blob), digest)  # the blob is its own digest
         frame = acc_codec.decode_frame(blob)
         self.assertEqual(
             [(op["action"], op["slot"]) for op in frame],
@@ -427,7 +429,7 @@ class TestTheHttpEntries(unittest.TestCase):
             self.assertEqual(headers["cache-control"], "public, max-age=31536000, immutable")
             self.assertEqual(headers["content-type"], "application/octet-stream")
             self.assertEqual(headers["x-reflux-hash"], digest)
-            self.assertEqual(hashlib.sha256(body).hexdigest(), digest)
+            self.assertEqual(content_digest(body), digest)
 
             # a hit does not draw again
             status, again, _ = served.request(FRAME_PATH + "/goods/1")
@@ -466,7 +468,7 @@ class TestTheHttpEntries(unittest.TestCase):
             self.assertNotIn("create", [op["action"] for op in ops])
             page, page_full, static = run_sync(app.snapshots.page("/goods/1"))
             self.assertEqual(page_full, digest)
-            self.assertEqual(hashlib.sha256(page).hexdigest(), page_digest)
+            self.assertEqual(content_digest(page), page_digest)
             self.assertFalse(static)  # the price slot binds remote data
             # a hit does not draw again; the page entry redirects from the memoized page digest
             status, again, _ = served.request(PAGE_PATH + "/goods/1")
@@ -513,9 +515,9 @@ class TestTheHttpEntries(unittest.TestCase):
         served = self.Served(app)
         try:
             self.assertEqual(served.request(FRAME_PATH + "/goods/1", "POST")[0], 405)
-            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".acc")[0], 404)
+            self.assertEqual(served.request(CACHE_PATH + "0" * 22 + ".acc")[0], 404)
             self.assertEqual(served.request(CACHE_PATH + "nope.acc")[0], 404)
-            self.assertEqual(served.request(CACHE_PATH + "0" * 64 + ".acc", "POST")[0], 405)
+            self.assertEqual(served.request(CACHE_PATH + "0" * 22 + ".acc", "POST")[0], 405)
         finally:
             served.close()
 
@@ -558,7 +560,7 @@ class TestHelloVersionAlignment(unittest.TestCase):
 
     def test_a_stale_or_missing_snapshot_sends_the_structure(self) -> None:
         app, digest = self.build()
-        for data in ({"path": "/goods/1", "snapshot": "f" * 64}, {"path": "/goods/1"}):
+        for data in ({"path": "/goods/1", "snapshot": "f" * 22}, {"path": "/goods/1"}):
             device = self.hello(app, data)
             self.assertEqual(len(device.frames), 2)
             self.assertEqual(
@@ -566,7 +568,7 @@ class TestHelloVersionAlignment(unittest.TestCase):
                 [("create", ""), ("set", ROUTES_SLOT)],
             )
             self.assertEqual(
-                hashlib.sha256(frame_bytes(device.frames[-1])).hexdigest(), digest
+                content_digest(frame_bytes(device.frames[-1])), digest
             )
 
     def test_a_later_draw_sends_the_structure_again(self) -> None:
@@ -588,7 +590,7 @@ class TestHelloVersionAlignment(unittest.TestCase):
         def goods(ctx, match):
             return h.frame(h.text("x"))
 
-        device = self.hello(app, {"path": "/goods/1", "snapshot": "f" * 64})
+        device = self.hello(app, {"path": "/goods/1", "snapshot": "f" * 22})
         self.assertEqual(len(device.frames), 1)  # the structure still goes out (create + set routes)
         self.assertEqual(
             [(op["action"], op["slot"]) for op in device.frames[0]],
@@ -637,7 +639,7 @@ class TestHybridNavigation(unittest.TestCase):
         app, calls = self.build()
         listing = run_sync(app.snapshots.resolve("/list"))
         about_body, _, _ = run_sync(app.snapshots.page("/about"))
-        about = hashlib.sha256(about_body).hexdigest()
+        about = content_digest(about_body)
         device = self.hello(app, "/list", listing)
         self.assertEqual(len(device.frames), 0)
         self.assertTrue(device.shell_drawn)
@@ -657,7 +659,7 @@ class TestHybridNavigation(unittest.TestCase):
         app, calls = self.build()
         listing = run_sync(app.snapshots.resolve("/list"))
         goods_body, _, _ = run_sync(app.snapshots.page("/goods/1"))
-        goods = hashlib.sha256(goods_body).hexdigest()
+        goods = content_digest(goods_body)
         device = self.hello(app, "/list", listing)
         before = len(device.frames)
         run_sync(
@@ -679,7 +681,7 @@ class TestHybridNavigation(unittest.TestCase):
         run_sync(
             app.dests.dispatch(
                 device,
-                {"dest": "reflux:nav", "data": {"path": "/about", "snapshot": "f" * 64}},
+                {"dest": "reflux:nav", "data": {"path": "/about", "snapshot": "f" * 22}},
             )
         )
         self.assertEqual(len(device.frames), before + 1)

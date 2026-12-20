@@ -20,7 +20,6 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
-import re
 import threading
 import traceback
 from collections.abc import Mapping
@@ -42,6 +41,7 @@ from .protocol import (
     PAGE_PATH,
     RESERVED_PREFIX,
     UPLINK_PATH,
+    parse_digest,
 )
 from .settle import maybe
 from .snapshots import StaticDevice
@@ -145,7 +145,6 @@ NO_CACHE = "no-cache"
 # so its TTL is short (and it carries the hash in a header for the client's hello).
 IMMUTABLE = "public, max-age=31536000, immutable"
 LOOKUP_CACHE = "public, max-age=30"
-SNAPSHOT_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 def _content_type(path: Path) -> str:
@@ -244,8 +243,8 @@ def build_application(
                 return web.Response(status=405, text="snapshot blobs are GETs")
             name = raw_path[len(CACHE_PATH) :]
             extension = snapshots.blob_extension
-            digest = name[: -len(extension)] if name.endswith(extension) else None
-            if digest is None or not SNAPSHOT_HASH.fullmatch(digest):
+            digest = parse_digest(name[: -len(extension)]) if name.endswith(extension) else None
+            if digest is None:
                 return web.Response(status=404, text="not found")
             blob = snapshots.blobs.get(digest)
             if blob is None:
@@ -323,7 +322,8 @@ def build_application(
                 return web.Response(status=405, text="a fragment is a GET")
             remainder = raw_path[len(FRAGMENT_PATH) :].lstrip("/")
             island_part, separator, key = remainder.rpartition("/")
-            if not separator or not island_part or not key or not SNAPSHOT_HASH.fullmatch(key):
+            key = parse_digest(key) if separator and island_part else None
+            if key is None:
                 return web.Response(status=404, text="not found")
             digest = await snapshots.resolve_fragment(unquote(island_part), key)
             if digest is None:

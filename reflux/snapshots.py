@@ -7,7 +7,7 @@ its parameters, so this layer caches that frame — content-addressed, served as
 `acc` frames by default (`App(cache_codec="json")` for the readable form) — and leaves every slot
 write to the live channel (hybrid's WebSocket, or static's one-shot POST). The page-half view
 (used by hybrid in-app navigation) is derived from the cached structure, stored content-addressed
-under its own sha256 as well, and served through a short-cached 302 just like the full frame.
+under its own digest as well, and served through a short-cached 302 just like the full frame.
 
     from reflux import App
     app = App(mode="hybrid")           # dynamic by default; "static" serves frames + POST only
@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import json
 import os
 import random
@@ -42,7 +41,7 @@ from typing import Any
 from urllib.parse import quote
 
 from . import acc as acc_codec, ingest, wire
-from .protocol import CACHE_PATH, FRAGMENT_PATH, RESERVED_PREFIX, ROUTES_SLOT
+from .protocol import CACHE_PATH, FRAGMENT_PATH, RESERVED_PREFIX, ROUTES_SLOT, content_digest
 
 AUDIT_FACTOR_MIN = 1.0 / 1024.0
 AUDIT_FACTOR_MAX = 1024.0
@@ -139,7 +138,7 @@ def decode_frame_bytes(raw: bytes, codec: str = "acc") -> Any:
 
 
 def frame_hash(frame: Sequence[dict], codec: str = "acc") -> str:
-    return hashlib.sha256(frame_bytes(frame, codec=codec)).hexdigest()
+    return content_digest(frame_bytes(frame, codec=codec))
 
 
 def page_ops(frame: Sequence[dict]) -> list[dict]:
@@ -194,7 +193,7 @@ class SnapshotError(Exception):
 
 
 class BlobStore:
-    """Immutable, content-addressed bytes. A key is a hex digest; a write is idempotent."""
+    """Immutable, content-addressed bytes. A key is a digest from `content_digest`; a write is idempotent."""
 
     def put_if_absent(self, digest: str, data: bytes) -> None:
         raise NotImplementedError
@@ -207,7 +206,11 @@ class BlobStore:
 
 
 class LocalBlobStore(BlobStore):
-    """One directory of `<digest><extension>` files; writes land by rename so a reader never sees half."""
+    """One directory of `<digest><extension>` files; writes land by rename so a reader never sees half.
+
+    A key is a digest produced by `content_digest`: 22 base64url characters, a safe file name. The
+    store does not re-check the shape — the HTTP boundary parses untrusted path segments once.
+    """
 
     def __init__(self, directory: str | Path, *, extension: str = ".acc") -> None:
         self.directory = Path(directory)
@@ -215,8 +218,6 @@ class LocalBlobStore(BlobStore):
         self.extension = extension if extension.startswith(".") else f".{extension}"
 
     def _path(self, digest: str) -> Path:
-        if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-            raise ValueError(f"not a snapshot digest: {digest!r}")
         return self.directory / f"{digest}{self.extension}"
 
     def put_if_absent(self, digest: str, data: bytes) -> None:
@@ -766,7 +767,7 @@ class SnapshotCache:
         """The page-half blob for a full structure digest: (page digest, is-static).
 
         The page half is derived from the cached full structure (root `create(shell)` stripped)
-        and stored as its own content-addressed blob under its sha256, so the page entry can 302
+        and stored as its own content-addressed blob under its own digest, so the page entry can 302
         to it just like the frame entry redirects to the full blob. The digest -> page-digest map
         is a bounded in-memory memo; after a restart the first page request re-derives and ensures
         the blob exists.
@@ -783,7 +784,7 @@ class SnapshotCache:
         if not ops:
             return None
         page_raw = frame_bytes(ops, codec=self.codec)
-        page_digest = hashlib.sha256(page_raw).hexdigest()
+        page_digest = content_digest(page_raw)
         await asyncio.to_thread(self.blobs.put_if_absent, page_digest, page_raw)
         info = (page_digest, static_page_ops(ops))
         self._page_info[digest] = info
@@ -798,7 +799,7 @@ class SnapshotCache:
         """The page-half entry for an in-app navigation: (page hash, full structure hash, static).
 
         Resolves (and materializes on a miss) through the same entry as the initial frame, derives
-        the page-only blob and stores it content-addressed under its own sha256. None means the
+        the page-only blob and stores it content-addressed under its own digest. None means the
         address has no cacheable structure.
         """
         digest = await self.resolve(path, query)
@@ -835,7 +836,7 @@ class SnapshotCache:
         if frame is None:
             return None
         raw = frame_bytes(frame, codec=self.codec)
-        digest = hashlib.sha256(raw).hexdigest()
+        digest = content_digest(raw)
         if self.birth_check:
             again, _again_fragments = await self._structure(path, query)
             if again is None:
@@ -848,7 +849,7 @@ class SnapshotCache:
                 raw_again = frame_bytes(again, codec=self.codec)
                 if raw_again != raw:
                     self.mismatches += 1
-                    other = hashlib.sha256(raw_again).hexdigest()
+                    other = content_digest(raw_again)
                     self._log(
                         f"snapshot birth check: route {match.route.path!r} path {path!r} "
                         f"is not invariant ({digest[:16]} -> {other[:16]})"
@@ -965,12 +966,12 @@ class SnapshotCache:
         if frame is None:
             return None
         raw = frame_bytes(frame, codec=self.codec)
-        digest = hashlib.sha256(raw).hexdigest()
+        digest = content_digest(raw)
         if self.birth_check:
             again = await self._fragment_structure(component, name, key_hash, props)
             if again is None or frame_bytes(again, codec=self.codec) != raw:
                 self.mismatches += 1
-                other = hashlib.sha256(frame_bytes(again or [], codec=self.codec)).hexdigest()
+                other = content_digest(frame_bytes(again or [], codec=self.codec))
                 self._log(
                     f"snapshot birth check: fragment {name!r} ({key_hash[:16]}) "
                     f"is not invariant ({digest[:16]} -> {other[:16]})"
@@ -1119,7 +1120,7 @@ class SnapshotCache:
                 self._record_mismatch(route_path, path, key, digest, None, None)
             else:
                 raw = frame_bytes(frame, codec=self.codec)
-                fresh = hashlib.sha256(raw).hexdigest()
+                fresh = content_digest(raw)
                 if fresh == digest:
                     ok = True
                 else:
@@ -1228,7 +1229,7 @@ class SnapshotCache:
                 self._record_mismatch(route, path, key, digest, None, None)
             else:
                 raw = frame_bytes(frame, codec=self.codec)
-                fresh = hashlib.sha256(raw).hexdigest()
+                fresh = content_digest(raw)
                 if fresh == digest:
                     ok = True
                 else:

@@ -213,7 +213,7 @@ class TestTheToken(unittest.TestCase):
         run_sync(app.handle(first))
         self.assertEqual(len(app.tokens), 0, "logout drops the row")
 
-        stale = "0" * 64
+        stale = "0" * 22
         second = Scripted({"dest": "reflux:hello", "data": {"path": "/", "token": stale}})
         run_sync(app.handle(second))
         self.assertEqual(who, [None], "an unknown token is simply a visitor")

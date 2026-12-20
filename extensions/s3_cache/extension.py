@@ -4,10 +4,10 @@ The framework only knows two interfaces (`BlobStore` and a blob URL); this exten
 local directory store with S3 and points the frame-entry redirect at a CDN.
 
 Writes go to S3 under `prefix`:
-    PUT <bucket>/<prefix><sha256>.acc   (Content-Type: application/octet-stream, immutable Cache-Control)
+    PUT <bucket>/<prefix><digest>.acc   (Content-Type: application/octet-stream, immutable Cache-Control)
 
 Reads go to the CDN under `cdn_base` + `cdn_prefix`:
-    <cdn_base>/<cdn_prefix><sha256>.acc
+    <cdn_base>/<cdn_prefix><digest>.acc
 
 The suffix and Content-Type follow the app's cache codec (`App(cache_codec=...)`, default `acc`;
 `json` uses `.json` / `application/json`).
@@ -67,14 +67,6 @@ class S3BlobStore(BlobStore):
         self._content_type = content_type
         self._known: set[str] = set()
 
-    def _check(self, digest: str) -> None:
-        if (
-            not isinstance(digest, str)
-            or len(digest) != 64
-            or any(char not in "0123456789abcdef" for char in digest)
-        ):
-            raise ValueError(f"not a snapshot digest: {digest!r}")
-
     def _key(self, digest: str) -> str:
         return f"{self._prefix}{digest}{self._extension}"
 
@@ -88,7 +80,6 @@ class S3BlobStore(BlobStore):
         return status == 404 or code in ("404", "NoSuchKey", "NotFound")
 
     def put_if_absent(self, digest: str, data: bytes) -> None:
-        self._check(digest)
         if self.exists(digest):
             return
         self._client.put_object(
@@ -101,7 +92,6 @@ class S3BlobStore(BlobStore):
         self._known.add(digest)
 
     def exists(self, digest: str) -> bool:
-        self._check(digest)
         if digest in self._known:
             return True
         try:
@@ -114,7 +104,6 @@ class S3BlobStore(BlobStore):
         return True
 
     def get(self, digest: str) -> bytes | None:
-        self._check(digest)
         try:
             response = self._client.get_object(Bucket=self._bucket, Key=self._key(digest))
         except Exception as error:

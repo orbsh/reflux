@@ -16,11 +16,16 @@ Hand-written, and read from one place each: `app` / `dests` take the prefix and 
 
 from __future__ import annotations
 
+import base64
+import hashlib
+
 __all__ = [
     "AUTH_SLOT",
     "AUTH_VERBS",
     "BOOT_PATH",
     "CACHE_PATH",
+    "content_digest",
+    "DIGEST_CHARS",
     "FRAGMENT_PATH",
     "FRAME_PATH",
     "HOST_EVENTS",
@@ -29,6 +34,7 @@ __all__ = [
     "MANIFEST_PATH",
     "MAX_OPS_PER_FRAME",
     "PAGE_PATH",
+    "parse_digest",
     "RESERVED_PREFIX",
     "ROUTES_SLOT",
     "SIGNUP",
@@ -45,6 +51,32 @@ __all__ = [
 # (`wire.draw`) and the server refuses to put one on a socket (`ingest.check_frame`): the same rule
 # read from the same number at both ends of one wire.
 MAX_OPS_PER_FRAME = 1024
+
+# The content-addressed cache's key: 128 bits of SHA-256 in base64url without padding, 22 URL-safe
+# ASCII characters (A-Za-z0-9-_). The producer below is the one source of every digest (frame blob,
+# page half, fragment blob, fragment identity); the construction guarantees the shape, so internal
+# callers never re-check it. The only parse is at the HTTP boundary, where a request path segment is
+# untrusted input (`parse_digest`).
+DIGEST_CHARS = 22
+_DIGEST_ALPHABET = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def content_digest(data: bytes) -> str:
+    """The 128-bit content digest of `data`: sha256 truncated to 16 bytes, base64url, no padding."""
+    raw = hashlib.sha256(data).digest()[:16]
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def parse_digest(segment: str) -> str | None:
+    """Parse a digest out of an untrusted path segment: the token shape, or None for a miss.
+
+    One boundary parse for request paths (`/cache/<digest>.acc`, `/_reflux/fragment/<name>/<key>`);
+    generated digests are never parsed or re-checked anywhere downstream.
+    """
+    if len(segment) == DIGEST_CHARS and all(char in _DIGEST_ALPHABET for char in segment):
+        return segment
+    return None
+
 
 # The framework's namespace (`reflux:hello`, `reflux:nav`, and the two reserved ids the client
 # runtime reads). An application registering on it is a startup error; the framework's own wire

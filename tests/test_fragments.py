@@ -9,7 +9,6 @@ HTTP entries, static mode, invalidation and audit without a browser.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import http.client
 import json
 import tempfile
@@ -17,7 +16,7 @@ import threading
 import unittest
 
 from reflux import App, acc as acc_codec, signals
-from reflux.protocol import CACHE_PATH, FRAGMENT_PATH, MANIFEST_PATH, ROUTES_SLOT
+from reflux.protocol import CACHE_PATH, FRAGMENT_PATH, MANIFEST_PATH, ROUTES_SLOT, content_digest
 from reflux.sdk import h
 from reflux.snapshots import island_pure_policy, frame_bytes
 from tests.fakes import FakeDevice, run_sync
@@ -141,7 +140,7 @@ class TestFragmentMaterialization(unittest.TestCase):
         fragment_digest = run_sync(app.snapshots.resolve_fragment("promo", key))
         self.assertIsNotNone(fragment_digest)
         raw = app.snapshots.blobs.get(fragment_digest)
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), fragment_digest)
+        self.assertEqual(content_digest(raw), fragment_digest)
         fragment_ops = acc_codec.decode_frame(raw)
         self.assertEqual(len(fragment_ops), 1)
         self.assertEqual(fragment_ops[0]["action"], "set")
@@ -330,7 +329,7 @@ class TestLiveSeedsAndHTTP(unittest.TestCase):
             [(op["action"], op["slot"]) for op in stale.frames[-1]],
             [("create", ""), ("set", ROUTES_SLOT)],
         )
-        self.assertEqual(hashlib.sha256(frame_bytes(stale.frames[-1])).hexdigest(), digest)
+        self.assertEqual(content_digest(frame_bytes(stale.frames[-1])), digest)
 
     def test_http_manifest_and_fragment_entries(self) -> None:
         app, _state = self.build()
@@ -354,7 +353,7 @@ class TestLiveSeedsAndHTTP(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(blob_headers["cache-control"], "public, max-age=31536000, immutable")
             self.assertEqual(blob_headers["x-reflux-hash"], digest)
-            self.assertEqual(hashlib.sha256(blob).hexdigest(), digest)
+            self.assertEqual(content_digest(blob), digest)
             ops = acc_codec.decode_frame(blob)
             self.assertEqual(ops[0]["action"], "set")
             self.assertEqual(ops[0]["slot"], ref["slot"])
@@ -366,7 +365,7 @@ class TestLiveSeedsAndHTTP(unittest.TestCase):
 
             status, _, _ = served.request(MANIFEST_PATH + "/missing")
             self.assertEqual(status, 404)
-            status, _, _ = served.request(FRAGMENT_PATH + "/promo/" + "0" * 64)
+            status, _, _ = served.request(FRAGMENT_PATH + "/promo/" + "0" * 22)
             self.assertEqual(status, 404)
             status, _, _ = served.request(FRAGMENT_PATH + "/promo/not-a-hash")
             self.assertEqual(status, 404)

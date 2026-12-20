@@ -25,13 +25,13 @@ identity as its namespace so bound slots stay stable across pages.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+from .protocol import content_digest
 from .signals import CELLS, Signal, current
 from .slots import Slot
 
@@ -65,7 +65,7 @@ def _namespace(path: str, key: str) -> str:
 
 
 def fragment_hash(name: str, props: dict[str, Any] | None = None) -> str:
-    """The content-independent fragment identity: island name + canonical props, sha256."""
+    """The content-independent fragment identity: island name + canonical props, content digest."""
     if not isinstance(name, str) or not name:
         raise ValueError(f"a fragment needs a non-empty island name, got {name!r}")
     actual = props or {}
@@ -80,7 +80,7 @@ def fragment_hash(name: str, props: dict[str, Any] | None = None) -> str:
         )
     except (TypeError, ValueError) as exc:
         raise TypeError(f"pure island props must be JSON-serializable: {exc}") from exc
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return content_digest(payload.encode("utf-8"))
 
 
 def fragment_slot(name: str, key_hash: str) -> str:
