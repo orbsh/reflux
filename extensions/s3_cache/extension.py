@@ -12,10 +12,11 @@ Reads go to the CDN under `cdn_base` + `cdn_prefix`:
 The suffix and Content-Type follow the app's cache codec (`App(cache_codec=...)`, default `acc`;
 `json` uses `.json` / `application/json`).
 
-The CDN is expected to pull blobs from the bucket; the app server never serves blob bytes on the
-normal path. Invalidation (`app.snapshots.delete(...)`) only drops the route index entry: old blobs
-stay in place for CDN redirects that are still within their short TTL, and new content produces a
-new hash.
+The CDN is an origin-pull (pull-through) cache in front of the bucket: it fetches a missing blob
+from S3 on demand, and the source bucket is always the backing store (ADR 0013). The app server
+never serves blob bytes on the normal path and never pushes or preheats the CDN. Invalidation
+(`app.snapshots.delete(...)`) only drops the route index entry: old blobs stay in place for CDN
+redirects still within their short TTL, and new content produces a new hash.
 """
 
 from __future__ import annotations
@@ -80,7 +81,7 @@ class S3BlobStore(BlobStore):
         return status == 404 or code in ("404", "NoSuchKey", "NotFound")
 
     def put_if_absent(self, digest: str, data: bytes) -> None:
-        if self.exists(digest):
+        if self._present(digest):
             return
         self._client.put_object(
             Bucket=self._bucket,
@@ -91,7 +92,8 @@ class S3BlobStore(BlobStore):
         )
         self._known.add(digest)
 
-    def exists(self, digest: str) -> bool:
+    def _present(self, digest: str) -> bool:
+        """Upload-side dedupe only (ADR 0013): a lookup never probes the blob store or CDN."""
         if digest in self._known:
             return True
         try:

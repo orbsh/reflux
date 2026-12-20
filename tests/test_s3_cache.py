@@ -238,7 +238,6 @@ class TestS3Extension(unittest.TestCase):
         client = FakeS3Client()
         store = module.S3BlobStore(client, bucket="bucket", prefix="/p/")
         missing = "a" * 22
-        self.assertFalse(store.exists(missing))
         self.assertIsNone(store.get(missing))
         store.put_if_absent(missing, b"one")
         store.put_if_absent(missing, b"two")

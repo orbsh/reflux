@@ -107,7 +107,6 @@ class TestStorageSeams(unittest.TestCase):
         directory = Path(tempfile.mkdtemp(prefix="reflux-blobs-"))
         store = LocalBlobStore(directory)
         digest = "a" * 22
-        self.assertFalse(store.exists(digest))
         self.assertIsNone(store.get(digest))
         store.put_if_absent(digest, b"first")
         store.put_if_absent(digest, b"second")
@@ -125,7 +124,7 @@ class TestStorageSeams(unittest.TestCase):
         store.put_if_absent("b" * 22, b"v")
         store.put_if_absent("b" * 22, b"other")
         self.assertEqual(store.get("b" * 22), b"v")
-        self.assertTrue(store.exists("b" * 22))
+        self.assertIsNone(store.get("c" * 22))
 
     def test_the_index_nests_one_level_per_param_value(self) -> None:
         index = MemoryRouteIndex()
@@ -518,6 +517,22 @@ class TestTheHttpEntries(unittest.TestCase):
             self.assertEqual(served.request(CACHE_PATH + "0" * 22 + ".acc")[0], 404)
             self.assertEqual(served.request(CACHE_PATH + "nope.acc")[0], 404)
             self.assertEqual(served.request(CACHE_PATH + "0" * 22 + ".acc", "POST")[0], 405)
+        finally:
+            served.close()
+
+    def test_the_index_is_authoritative_and_a_missing_blob_404s_at_download(self) -> None:
+        app, calls = self.make_app()
+        served = self.Served(app)
+        try:
+            digest = run_sync(app.snapshots.resolve("/goods/1"))
+            (Path(app.snapshots.blobs.directory) / f"{digest}.acc").unlink()
+            # No existence probe on the lookup path: the index still answers, the GET answers 404.
+            status, headers, _ = served.request(FRAME_PATH + "/goods/1")
+            self.assertEqual(status, 302)
+            self.assertEqual(headers["location"], f"{CACHE_PATH}{digest}.acc")
+            status, _, _ = served.request(f"{CACHE_PATH}{digest}.acc")
+            self.assertEqual(status, 404)
+            self.assertEqual(calls["n"], 2, "the lookup did not rematerialize")
         finally:
             served.close()
 
@@ -986,7 +1001,7 @@ class TestAudit(unittest.TestCase):
             state["release"].set()  # type: ignore[union-attr]
             await audit
             self.assertEqual(app.snapshots.mismatches, 1)
-            self.assertTrue(app.snapshots.blobs.exists(digest))
+            self.assertIsNotNone(app.snapshots.blobs.get(digest))
 
         run_sync(scenario())
 
@@ -1008,7 +1023,7 @@ class TestInvalidation(unittest.TestCase):
         state["label"] = "B"
         self.assertTrue(app.snapshots.delete("/p/1"))
         self.assertIsNone(app.snapshots.index.lookup("/p/{id}", ("1",)))
-        self.assertTrue(app.snapshots.blobs.exists(old))
+        self.assertIsNotNone(app.snapshots.blobs.get(old))
         self.assertFalse(app.snapshots.delete("/p/1"))
         new = run_sync(app.snapshots.resolve("/p/1"))
         self.assertNotEqual(old, new)

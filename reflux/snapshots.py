@@ -201,9 +201,6 @@ class BlobStore:
     def get(self, digest: str) -> bytes | None:
         raise NotImplementedError
 
-    def exists(self, digest: str) -> bool:
-        raise NotImplementedError
-
 
 class LocalBlobStore(BlobStore):
     """One directory of `<digest><extension>` files; writes land by rename so a reader never sees half.
@@ -239,11 +236,6 @@ class LocalBlobStore(BlobStore):
             return None
         return target.read_bytes() if target.is_file() else None
 
-    def exists(self, digest: str) -> bool:
-        try:
-            return self._path(digest).is_file()
-        except ValueError:
-            return False
 
 
 class MemoryBlobStore(BlobStore):
@@ -257,9 +249,6 @@ class MemoryBlobStore(BlobStore):
 
     def get(self, digest: str) -> bytes | None:
         return self._data.get(digest)
-
-    def exists(self, digest: str) -> bool:
-        return digest in self._data
 
 
 class RouteIndex:
@@ -725,6 +714,9 @@ class SnapshotCache:
         None means "nothing to cache for this address": unknown path, not a `pure` route, a page
         that drew nothing (the 404 fallback), a draw that failed, or a route the audit disabled.
         Such a response tells the client to fall back to the live channel, and no entry is written.
+
+        An index entry is authoritative for blob existence: no blob probe happens here; a missing
+        or externally deleted blob is answered 404 by the actual download (ADR 0013).
         """
         query = query or {}
         match = self.app.routes.match(path)
@@ -740,7 +732,7 @@ class SnapshotCache:
         key = (route_path, values, qk)
         self._locations[key] = (path, query)
         digest = self.index.lookup(route_path, values, qk)
-        if digest is not None and self.blobs.exists(digest):
+        if digest is not None:
             if mod is not None:
                 hits = self._hits.get(key, 0) + 1
                 self._hits[key] = hits
@@ -955,7 +947,7 @@ class SnapshotCache:
         route = self._fragment_route(name)
         values = (key_hash,)
         existing = self.fragments.lookup(route, values, None)
-        if existing is not None and self.blobs.exists(existing):
+        if existing is not None:
             return existing
         component = self.app.islands.get(name)
         if component is None:
@@ -982,7 +974,10 @@ class SnapshotCache:
         return digest
 
     async def resolve_fragment(self, name: str, key_hash: str) -> str | None:
-        """Serve one pure-island fragment blob by identity, materializing on a miss."""
+        """Serve one pure-island fragment blob by identity, materializing on a miss.
+
+        Like `resolve`, a fragment index entry is authoritative; no blob probe happens here.
+        """
         if not isinstance(name, str) or not name:
             return None
         if (name, key_hash) not in self._fragment_props:
@@ -993,7 +988,7 @@ class SnapshotCache:
             return None
         values = (key_hash,)
         existing = self.fragments.lookup(route, values, None)
-        if existing is not None and self.blobs.exists(existing):
+        if existing is not None:
             return existing
         pending = self._fragment_inflight.get((name, key_hash))
         if pending is not None:

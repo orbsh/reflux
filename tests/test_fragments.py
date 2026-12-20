@@ -14,6 +14,7 @@ import json
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 
 from reflux import App, acc as acc_codec, signals
 from reflux.protocol import CACHE_PATH, FRAGMENT_PATH, MANIFEST_PATH, ROUTES_SLOT, content_digest
@@ -149,6 +150,17 @@ class TestFragmentMaterialization(unittest.TestCase):
         self.assertIn("推荐", frag_text)
         self.assertIn(f'"{ref["slot"]}.label"', frag_text)
         self.assertEqual(calls["frag"], 2)  # the fragment birth check drew twice
+
+    def test_a_fragment_index_entry_is_authoritative_without_probing_the_blob(self) -> None:
+        app, calls, _ = self.build()
+        run_sync(app.snapshots.resolve("/home"))
+        manifest = run_sync(app.snapshots.manifest("/home"))
+        key = manifest[0]["key"]
+        digest = run_sync(app.snapshots.resolve_fragment("promo", key))
+        (Path(app.snapshots.blobs.directory) / f"{digest}.acc").unlink()
+        self.assertEqual(run_sync(app.snapshots.resolve_fragment("promo", key)), digest)
+        self.assertEqual(calls["frag"], 2, "the fragment lookup did not rematerialize")
+        self.assertIsNone(app.snapshots.blobs.get(digest))
 
     def test_same_island_and_props_share_a_fragment_across_pages(self) -> None:
         app, _calls, _ = self.build()
