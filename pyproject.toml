@@ -2,9 +2,7 @@
 name = "reflux"
 version = "0.6.0"
 description = "A spec plus a static shell: write frontend UI in any language"
-# 3.12, not 3.11: the `fjall` extra is `pyfjall`, which declares 3.12 as its own floor, and one floor
-# that covers every extra beats a floor plus a footnote the extra's users have to find.
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 readme = "README.md"
 dependencies = [
     # The generated SDK's type layer (reflux/sdk/types.py) is pydantic models: the type layer is an
@@ -15,7 +13,7 @@ dependencies = [
     # awaits. One dependency replaces a hand-written codec and an `http.server` special case.
     "aiohttp>=3.9",
     # The structured half of the log surface (ADR 0008 §2.5): the record shape, the timestamps and
-    # the JSON renderer. Pure Python with no runtime dependencies on 3.12; the alternative is a
+    # Pure Python with no runtime dependencies on 3.11+; the alternative is a
     # hand-written subset of it.
     "structlog>=24",
 ]
@@ -25,7 +23,9 @@ dependencies = [
 # default) and `sqlite` (the standard library) are always there, and a store you name must be installed
 # by the deployment that names it. `stores.make_store` says which package is missing.
 redis = ["redis>=5"]
-fjall = ["pyfjall>=0.1"]
+# The `okm` store has no extra: okm-py (`import okm`) is not published to a package index — it ships
+# wheels on okm's GitHub releases (or builds with maturin), so the deployment installs it beside
+# reflux; `OkmStore` names the package when it is missing.
 # The `extensions/s3_cache` extension: blobs are written to S3 and read from the CDN in front of it.
 s3 = ["boto3>=1.34"]
 

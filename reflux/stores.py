@@ -13,21 +13,22 @@ The interface is two calls, because that is all a value needs:
 Values are JSON: what survives a reconnect has to be something that can be written down. A node is not
 (`h.text(...)` is the page's, not a fact about the user) — store the number, let a view draw it.
 
-Three implementations ship, and they are three shapes of the same two calls:
-`MemoryStore` (the default — a process's lifetime, which is what a test or a single-node demo wants),
-`SqliteStore` (the SQL example, and the smallest thing that survives a restart), and `KvStore` (a KV
-engine or Redis: the client is the backend, and `get`/`set` are all it has to have).
+Four implementations ship, and they are shapes of the same two calls: `MemoryStore` (the default —
+a process's lifetime), `SqliteStore` (the SQL example, standard library, the smallest thing that
+survives a restart), `KvStore` (a KV engine or Redis: the client is the backend), and `OkmStore`
+(okm-py over okm-core's fjall or redb engine: one schema-typed document table).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
 from pathlib import Path
 from typing import Any, Protocol
 
-__all__ = ["FjallStore", "KvStore", "MemoryStore", "SqliteStore", "Store", "make_store"]
+__all__ = ["KvStore", "MemoryStore", "OkmStore", "SqliteStore", "Store", "make_store"]
 
 
 class Store(Protocol):
@@ -140,47 +141,90 @@ class SqliteStore:
             self._db.close()
 
 
-class FjallStore:
-    """fjall through its own Python bindings (`pip install pyfjall`): an LSM engine in a directory.
+# The okm-py table: a fixed-width 16-byte hashed key (two u64 fields) -> one JSON string. okm
+# requires key fields to be fixed width, so the (user, key) pair is addressed by the first 16 bytes
+# of sha256("user\0key"). The schema is data (a CollectionSchema export), not a Python DSL class,
+# so importing reflux never needs the optional package.
+_OKM_NS = 1
+_OKM_SCHEMA_JSON = (
+    '{"key_len":16,"key_fields":['
+    '{"name":"k0","ty":"U64","width":8,"offset":0,"tag":null,"default":null,"expect_len":null},'
+    '{"name":"k1","ty":"U64","width":8,"offset":8,"tag":null,"default":null,"expect_len":null}],'
+    '"layout_version":1,"hot_width":0,"payload_header_len":3,"hot_fields":[],'
+    '"cold_fields":[{"name":"value","ty":"Str","width":0,"offset":0,"tag":0,"default":null,"expect_len":null}],'
+    '"slots":{"primary":0,"dynamic":1,"field_vocab_id":2,"field_vocab_name":3,'
+    '"predicate_vocab_id":4,"predicate_vocab_name":5,"declared_index_base":16385,'
+    '"declared_reduce_base":20481,"declared_lead_base":24577}}'
+)
 
-    One database, one keyspace, the key `f"{user}:{key}"`, the value JSON. `durable=True` persists each
-    write with `sync_all` (an fsync per change); the default leaves it to the engine's own flush, which
-    is what a page's stored value usually wants — losing the last few seconds of a counter is not data
-    loss the way losing an order would be.
+
+class OkmStore:
+    """okm-py (`import okm`): a schema-typed document table over okm-core's engines.
+
+    `engine="fjall"` opens a directory (+ keyspace `name`, the LSM engine, the write-heavy default);
+    `engine="redb"` opens one database file (read-deterministic; each write commits a redb
+    transaction). The row is the same JSON value as the other backends: the key is the first 16 bytes
+    of sha256(`user` NUL `key`), the document is `{k0, k1, value}` where `value` is the JSON string.
+    okm requires fixed-width key fields, so the pair is hashed rather than stored verbatim — a
+    collision needs 2^64 work per pair, well past what a page's stored value risks.
+
+    okm-py is not published to a package index (it ships wheels on okm's GitHub releases, or builds
+    with maturin), so the import failure names the package and how it is installed.
     """
 
-    def __init__(self, path: str | Path, *, keyspace: str = "reflux", durable: bool = False) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        engine: str = "fjall",
+        name: str = "reflux",
+    ) -> None:
         try:
-            from pyfjall import Database
+            import okm
         except ImportError as error:  # the backend is a client, so its absence is a message, not a crash
             raise RuntimeError(
-                "the fjall store needs `pip install reflux[fjall]` (pyfjall, fjall's Python bindings)"
+                "the okm store needs okm-py (`import okm`), installed from okm's GitHub release "
+                "wheel or built with maturin"
             ) from error
-        self._db = Database(str(path))
-        self._keys = self._db.keyspace(keyspace)
-        self._durable = durable
-        self._keyspace = keyspace
+        if not hasattr(okm, "Store"):
+            raise RuntimeError(
+                "the okm store needs okm-py with `Store` (okm 0.3+); this `okm` module is older"
+            )
+        self._engine = engine.lower()
+        self._name = name
+        if self._engine == "fjall":
+            store = okm.Store.fjall(str(path), name)
+        elif self._engine == "redb":
+            store = okm.Store.redb(str(path))
+        else:
+            raise ValueError(f"unknown okm engine {engine!r}: fjall, redb")
+        self._store = store
+        self._table = okm.Collection(store, okm.Schema(_OKM_SCHEMA_JSON), _OKM_NS)
+        self._table.ensure_layout()
+
+    @staticmethod
+    def _row(user: str, key: str) -> tuple[bytes, int, int]:
+        raw = hashlib.sha256(f"{user}\x00{key}".encode("utf-8")).digest()[:16]
+        return raw, int.from_bytes(raw[:8], "big"), int.from_bytes(raw[8:], "big")
 
     def load(self, user: str, key: str) -> Any | None:
-        raw = self._keys.get(f"{user}:{key}".encode())
-        if raw is None:
+        pkey, _, _ = self._row(user, key)
+        document = self._table.fetch(pkey)
+        if document is None:
             return None
-        return json.loads(raw.decode() if isinstance(raw, bytes) else raw)
+        return json.loads(document["value"])
 
     def save(self, user: str, key: str, value: Any) -> None:
-        self._keys[f"{user}:{key}".encode()] = _encode(user, key, value).encode()
-        if self._durable:
-            self._db.persist("sync_all")
+        payload = _encode(user, key, value)
+        pkey, k0, k1 = self._row(user, key)
+        self._table.put(pkey, {"k0": k0, "k1": k1, "value": payload})
 
     def close(self) -> None:
-        for name in ("close", "shutdown"):
-            closer = getattr(self._db, name, None)
-            if callable(closer):
-                closer()
-                return
+        self._table = None
+        self._store = None
 
     def __repr__(self) -> str:
-        return f"<FjallStore {self._keyspace!r}>"
+        return f"<OkmStore {self._engine} {self._name!r}>"
 
 
 def make_store(backend: Any, config: dict[str, Any] | None = None, **kwargs: Any) -> Store:
@@ -191,7 +235,7 @@ def make_store(backend: Any, config: dict[str, Any] | None = None, **kwargs: Any
     | `memory`  | nothing — the process's lifetime (the default)                    |
     | `sqlite`  | `path` (`:memory:` when absent)                                   |
     | `kv`      | `client` — anything with `get`/`set`, plus `prefix`               |
-    | `fjall`   | `path`, plus `keyspace` and `durable`                             |
+    | `okm`     | `path`, plus `engine` (`fjall` default, `redb`) and `name`        |
     | `redis`   | whatever `redis.Redis(**config)` takes: `host`, `port`, `db`, …   |
 
     `redis` is last on purpose, and it is tolerated rather than recommended: it puts a page's stored
@@ -211,11 +255,11 @@ def make_store(backend: Any, config: dict[str, Any] | None = None, **kwargs: Any
         if client is None:
             raise ValueError("the kv store needs a client: make_store(\"kv\", {\"client\": …})")
         return KvStore(client, prefix=settings.pop("prefix", "reflux:"))
-    if name == "fjall":
+    if name == "okm":
         path = settings.pop("path", None)
         if path is None:
-            raise ValueError("the fjall store needs a path: make_store(\"fjall\", {\"path\": …})")
-        return FjallStore(path, **settings)
+            raise ValueError("the okm store needs a path: make_store(\"okm\", {\"path\": …})")
+        return OkmStore(path, **settings)
     if name in ("redis", "valkey"):
         try:
             import redis  # type: ignore[import-not-found]  # a named backend is the deployment's
@@ -223,4 +267,4 @@ def make_store(backend: Any, config: dict[str, Any] | None = None, **kwargs: Any
             raise RuntimeError("the redis store needs `pip install reflux[redis]` (redis-py)") from error
         prefix = settings.pop("prefix", "reflux:")
         return KvStore(redis.Redis(**settings), prefix=prefix)
-    raise ValueError(f"unknown store {backend!r}: memory, sqlite, kv, redis, fjall")
+    raise ValueError(f"unknown store {backend!r}: memory, sqlite, kv, redis, okm")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 import types
 import unittest
@@ -10,7 +12,7 @@ import unittest.mock
 from reflux import signals
 from reflux.application import create_app
 from reflux.sdk import h
-from reflux.stores import FjallStore, KvStore, MemoryStore, SqliteStore, make_store
+from reflux.stores import KvStore, MemoryStore, OkmStore, SqliteStore, make_store
 
 from tests.fakes import FakeDevice
 
@@ -202,26 +204,56 @@ class FakeRedis:
         self.rows[name] = value.encode()
 
 
-class FakeKeyspace(dict):
-    def get(self, key: bytes, default: object = None) -> object:
-        return dict.get(self, key, default)
+class FakeOkStoreHandle:
+    """An `okm.Store` handle: which engine, which path, and the rows every face shares."""
 
-
-class FakeDatabase:
-    """`pyfjall.Database`: a directory, a keyspace, and `persist("sync_all")`."""
-
-    def __init__(self, path: str) -> None:
+    def __init__(self, engine: str, path: str, name: str | None = None) -> None:
+        self.engine = engine
         self.path = path
-        self.space = FakeKeyspace()
-        self.persisted = 0
-        self.keyspaces: list[str] = []
+        self.name = name
+        self.rows: dict[bytes, dict] = {}
+        self.collections: list[FakeCollection] = []
 
-    def keyspace(self, name: str) -> FakeKeyspace:
-        self.keyspaces.append(name)
-        return self.space
 
-    def persist(self, mode: str) -> None:
-        self.persisted += 1
+class FakeCollection:
+    """`okm.Collection(store, schema, ns)`: a dict of documents keyed by pkey, plus the layout stamp."""
+
+    def __init__(self, store: FakeOkStoreHandle, schema: object, ns: int) -> None:
+        self.store = store
+        self.schema = schema
+        self.ns = ns
+        self.layout = 0
+        store.collections.append(self)
+
+    def ensure_layout(self) -> dict:
+        self.layout += 1
+        return {}
+
+    def put(self, pkey: bytes, document: dict) -> None:
+        self.store.rows[pkey] = dict(document)
+
+    def fetch(self, pkey: bytes) -> dict | None:
+        document = self.store.rows.get(pkey)
+        return None if document is None else dict(document)
+
+
+class FakeSchema:
+    def __init__(self, text: str) -> None:
+        self.data = json.loads(text)
+
+
+class FakeOkmStore:
+    @staticmethod
+    def fjall(path: str, name: str = "okm") -> FakeOkStoreHandle:
+        return FakeOkStoreHandle("fjall", path, name)
+
+    @staticmethod
+    def redb(path: str) -> FakeOkStoreHandle:
+        return FakeOkStoreHandle("redb", path)
+
+
+def fake_okm() -> types.ModuleType:
+    return fake_module("okm", Store=FakeOkmStore, Collection=FakeCollection, Schema=FakeSchema)
 
 
 def fake_module(name: str, **attrs: object) -> types.ModuleType:
@@ -242,35 +274,49 @@ class ByName(unittest.TestCase):
         client = app.store._client  # the client is the backend
         self.assertEqual(client.config, {"host": "127.0.0.1", "port": 6380})
 
-    def test_fjall_is_a_directory_and_a_keyspace(self) -> None:
-        with unittest.mock.patch.dict(
-            sys.modules, {"pyfjall": fake_module("pyfjall", Database=FakeDatabase)}
-        ):
-            store = make_store("fjall", {"path": "/tmp/reflux-store"})
+    def test_okm_opens_a_fjall_directory_and_a_table(self) -> None:
+        with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
+            store = make_store("okm", {"path": "/tmp/reflux-store"})
 
-        self.assertIsInstance(store, FjallStore)
-        self.assertEqual(store._db.path, "/tmp/reflux-store")
-        self.assertEqual(store._db.keyspaces, ["reflux"], "one named keyspace, not the default one")
+        self.assertIsInstance(store, OkmStore)
+        handle = store._store
+        self.assertEqual(handle.engine, "fjall")
+        self.assertEqual(handle.path, "/tmp/reflux-store")
+        self.assertEqual(handle.name, "reflux", "one named keyspace, not the engine's default")
+        self.assertEqual(len(handle.collections), 1)
+        collection = handle.collections[0]
+        self.assertEqual(collection.ns, 1)
+        self.assertEqual(collection.layout, 1, "the table is stamped once at open")
+        self.assertEqual(collection.schema.data["key_len"], 16)
 
-    def test_fjall_round_trips_and_can_persist_each_write(self) -> None:
-        with unittest.mock.patch.dict(
-            sys.modules, {"pyfjall": fake_module("pyfjall", Database=FakeDatabase)}
-        ):
-            quiet = FjallStore("/tmp/a")
-            loud = FjallStore("/tmp/b", durable=True)
+    def test_okm_can_pick_redb(self) -> None:
+        with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
+            store = make_store("okm", {"path": "/tmp/reflux.redb", "engine": "redb"})
+            with self.assertRaises(ValueError):
+                make_store("okm", {"path": "/tmp/x", "engine": "surrealdb"})
 
-        quiet.save("ada", "counter.step", 3)
-        loud.save("ada", "counter.step", 3)
+        self.assertEqual(store._store.engine, "redb")
+        self.assertEqual(store._store.path, "/tmp/reflux.redb")
 
-        self.assertEqual(quiet.load("ada", "counter.step"), 3)
-        self.assertEqual(quiet._db.persisted, 0, "the engine's own flush is the default")
-        self.assertEqual(loud._db.persisted, 1)
+    def test_okm_round_trips_json_under_a_hashed_key(self) -> None:
+        with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
+            store = make_store("okm", {"path": "/tmp/reflux-store"})
 
-    def test_a_signal_stores_through_fjall(self) -> None:
-        with unittest.mock.patch.dict(
-            sys.modules, {"pyfjall": fake_module("pyfjall", Database=FakeDatabase)}
-        ):
-            store = make_store("fjall", {"path": "/tmp/reflux-store"})
+        store.save("ada", "counter.step", {"n": 3, "tags": ["a"]})
+        self.assertEqual(store.load("ada", "counter.step"), {"n": 3, "tags": ["a"]})
+        self.assertIsNone(store.load("bob", "counter.step"))
+        rows = store._store.rows
+        self.assertEqual(len(rows), 1)
+        (pkey, document), = rows.items()
+        digest = hashlib.sha256(b"ada\x00counter.step").digest()[:16]
+        self.assertEqual(pkey, digest)
+        self.assertEqual(document["k0"], int.from_bytes(digest[:8], "big"))
+        self.assertEqual(document["k1"], int.from_bytes(digest[8:], "big"))
+        self.assertEqual(json.loads(document["value"]), {"n": 3, "tags": ["a"]})
+
+    def test_a_signal_stores_through_okm(self) -> None:
+        with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
+            store = make_store("okm", {"path": "/tmp/reflux-store"})
             app = create_app(store=store)
             first = app.context(device(app, user="ada"))
             with signals.drawing(first):
@@ -290,14 +336,14 @@ class ByName(unittest.TestCase):
     def test_the_unknown_name_lists_the_known_ones(self) -> None:
         with self.assertRaises(ValueError) as caught:
             make_store("surrealdb")
-        for name in ("memory", "sqlite", "kv", "redis", "fjall"):
+        for name in ("memory", "sqlite", "kv", "redis", "okm"):
             self.assertIn(name, str(caught.exception))
 
     def test_a_backend_that_is_not_installed_says_how_to_install_it(self) -> None:
-        with unittest.mock.patch.dict(sys.modules, {"pyfjall": None}):
+        with unittest.mock.patch.dict(sys.modules, {"okm": None}):
             with self.assertRaises(RuntimeError) as caught:
-                make_store("fjall", {"path": "/tmp/x"})
-        self.assertIn("reflux[fjall]", str(caught.exception))
+                make_store("okm", {"path": "/tmp/x"})
+        self.assertIn("okm-py", str(caught.exception))
 
 
 
