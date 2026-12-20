@@ -163,10 +163,12 @@ class OkmStore:
 
     `engine="fjall"` opens a directory (+ keyspace `name`, the LSM engine, the write-heavy default);
     `engine="redb"` opens one database file (read-deterministic; each write commits a redb
-    transaction). The row is the same JSON value as the other backends: the key is the first 16 bytes
-    of sha256(`user` NUL `key`), the document is `{k0, k1, value}` where `value` is the JSON string.
-    okm requires fixed-width key fields, so the pair is hashed rather than stored verbatim — a
-    collision needs 2^64 work per pair, well past what a page's stored value risks.
+    transaction).    The row is the same JSON value as the other backends: the key is the first 16 bytes
+    of sha256(`user` NUL `key`), the document is `{value}` where `value` is the JSON string — the key
+    fields stay out of the document (a declared key field named in the map would ride the dynamic
+    segment, adding a vocabulary write to every save). okm requires fixed-width key fields, so the
+    pair is hashed rather than stored verbatim — a collision needs 2^64 work per pair, well past what
+    a page's stored value risks.
 
     okm-py is not published to a package index (it ships wheels on okm's GitHub releases, or builds
     with maturin), so the import failure names the package and how it is installed.
@@ -203,21 +205,17 @@ class OkmStore:
         self._table.ensure_layout()
 
     @staticmethod
-    def _row(user: str, key: str) -> tuple[bytes, int, int]:
-        raw = hashlib.sha256(f"{user}\x00{key}".encode("utf-8")).digest()[:16]
-        return raw, int.from_bytes(raw[:8], "big"), int.from_bytes(raw[8:], "big")
+    def _key(user: str, key: str) -> bytes:
+        return hashlib.sha256(f"{user}\x00{key}".encode("utf-8")).digest()[:16]
 
     def load(self, user: str, key: str) -> Any | None:
-        pkey, _, _ = self._row(user, key)
-        document = self._table.fetch(pkey)
+        document = self._table.fetch(self._key(user, key))
         if document is None:
             return None
         return json.loads(document["value"])
 
     def save(self, user: str, key: str, value: Any) -> None:
-        payload = _encode(user, key, value)
-        pkey, k0, k1 = self._row(user, key)
-        self._table.put(pkey, {"k0": k0, "k1": k1, "value": payload})
+        self._table.put(self._key(user, key), {"value": _encode(user, key, value)})
 
     def close(self) -> None:
         self._table = None

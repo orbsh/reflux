@@ -308,10 +308,8 @@ class ByName(unittest.TestCase):
         rows = store._store.rows
         self.assertEqual(len(rows), 1)
         (pkey, document), = rows.items()
-        digest = hashlib.sha256(b"ada\x00counter.step").digest()[:16]
-        self.assertEqual(pkey, digest)
-        self.assertEqual(document["k0"], int.from_bytes(digest[:8], "big"))
-        self.assertEqual(document["k1"], int.from_bytes(digest[8:], "big"))
+        self.assertEqual(pkey, hashlib.sha256(b"ada\x00counter.step").digest()[:16])
+        self.assertEqual(list(document), ["value"], "the key fields stay out of the document")
         self.assertEqual(json.loads(document["value"]), {"n": 3, "tags": ["a"]})
 
     def test_a_signal_stores_through_okm(self) -> None:
