@@ -285,6 +285,13 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 实测（Python 3.14.10、同机、10k 次中位数、值 `{"n":42,"label":"counter"}`，含 `json.dumps`/`loads`）：pyfjall fjall save 5.48 / load 4.65 µs；okm-py fjall（OkmStore，已改用 okm-py 的单字段动词 `put_value`/`fetch_value` 与 core 无面 replace 跳过旧行）11.15 / 5.60 µs；okm-py redb（OkmStore）244.4 / 2.18 µs（每次 put 一个 redb 写事务提交）。第一版把 key 字段 k0/k1 也写进 document，merge 走 dynamic segment + 字段名词汇表（save 16.80 / load 8.64）；只写 `{"value": …}` 后 10.90 / 6.03；再换 okm-py one-field verbs（ADR-0090）后 load 5.60、save 在 json+key 哈希噪声内。绑定地板（20k 次）：ephemeral `put_value`/`fetch_value` 2.78 / 0.94 对 `put` merge / `fetch` 3.25 / 1.27；fjall 5.56 / 1.58 对 6.04 / 2.98。okm-py 已用 core 为表声明编译的 EntryLayout；`TablePlan` 只在 `open()` 编译、不进 put/fetch 热路；旧行读/merge/扫面/dynamic 读都在一次 pyo3 调用的 Rust 内，跨界的是 document 对象；原生 dynamic 段可省 json.dumps/loads，但 okm `Variant` 拒 >u64/i64 整数（负数已在 okm 修复），不适合作任意 JSON 值，仍存 JSON 串
 - [x] 文档：`README{,.zh-CN}.md`、`docs/DESIGN.md`、`llms{,.zh-CN}.txt`、`reflux/application.py` 的示例注释同步
 
+## 命中路径不探测 blob 存在；CDN 只用回源（2026-12-20，已落地）
+
+- [x] `reflux/snapshots.py`：`resolve`、`_materialize_fragment`、`resolve_fragment` 查索引命中后不再调用 `blobs.exists`；索引条目就是「blob 存在」的权威记录，缺失由实际下载（`/cache` 的 `get` 或 CDN 回源）回答 404；`BlobStore` 接口及各实现的 `exists` 删除（本地/内存/`S3BlobStore`），写侧 `put_if_absent` 仍保留幂等去重（本地 `is_file`、S3 `_present` 仅在写路径）
+- [x] `extensions/s3_cache/extension.py` 文档明确 CDN 是回源（origin-pull）缓存、对象存储是唯一后端，源站不推送/预热；`S3BlobStore.exists` 改私有 `_present`（只用于上传去重）
+- [x] 测试：`tests/test_snapshots.py` 新增「索引有效时本地 blob 被删：帧入口仍 302、跟随下载 404、页面不重新物化」；`tests/test_fragments.py` 新增片段索引同样不探测；去掉对 `exists` 的断言；全量 687 例通过、`gen_sdk.py --check` 通过
+- [x] 文档：新增 `docs/adr/0013-cdn-origin-pull-and-no-blob-probes.md`（回源 CDN 必须与 S3/本地存储一起用、拒绝推送/预热与读路径存在性探测）；`docs/DESIGN.md`、`docs/ideas/static-materializer.md`、`README.md`、`README.zh-CN.md` 同步去掉旧 `exists`/预热表述
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

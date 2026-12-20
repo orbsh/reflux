@@ -417,6 +417,11 @@ page origin). The origin's `/_reflux/frame/...` answer is the only mutable piece
 path; the blobs themselves are never rewritten. Hybrid keeps the WebSocket for seeds and uplinks;
 static replaces it with one POST per uplink and serves no `/ws`.
 
+Blob storage is authoritative: an index entry says the blob exists, so the lookup path never probes
+the blob store (or a CDN) for existence — a missing blob is answered 404 by the actual download.
+The CDN is an origin-pull cache in front of the S3 or local blob store; the origin never pushes or
+preheats it (ADR 0013).
+
 ### Configuring S3 + CDN prefixes
 
 Blob storage is an extension: `extensions/s3_cache` replaces the local `BlobStore` with an

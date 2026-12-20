@@ -377,6 +377,8 @@ browser ──WS /ws 或 POST /_reflux/uplink/...► 源站: 只有槽写/上行
 回答是缓存路径里唯一可变的东西；blob 本身永远不改写。hybrid 保留 WebSocket 送种子和上行；
 static 用每条上行一次 POST 替代它，不提供 `/ws`。
 
+blob 存储是权威记录：索引条目在就说明 blob 存在，查表路径不探测 blob 存储（也不探测 CDN）是否存在——缺失由实际下载回答 404。CDN 只以回源缓存模式挡在 S3 或本地 blob 存储前面，源站不推送也不预热（ADR 0013）。
+
 ### 配置 S3 + CDN 前缀
 
 blob 存储是一个扩展：`extensions/s3_cache` 把本地 `BlobStore` 换成 S3 兼容桶，并把
