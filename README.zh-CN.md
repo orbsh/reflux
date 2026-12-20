@@ -570,8 +570,7 @@ step = Signal(1).store("counter.step")   # 重画后还在；登录用户跨设�
 部署里有它；它是挡在一个只需比重画活得更久的数字前的网络跳，所以是容忍的后端，不是推荐的后端。
 接口是两个调用（`load(user, key)`、`save(user, key, value)`），所以 KV 引擎、Redis 是同一种东西
 的三种形状，页面不用改。具名后端是 extra，不是依赖：`pip install reflux[redis]`——库本身只有
-`memory` 加标准库的 `sqlite`。`okm` 后端要 okm-py（`import okm`），它只在 okm 的 GitHub release
-发轮子、不在包索引上，所以单独装在 reflux 旁边（缺包时 `OkmStore` 会报出这个包名）。
+`memory` 加标准库的 `sqlite`。`okm` 后端要带单字段动词（`Collection.put_value`/`fetch_value`，okm ADR-0090）的 okm-py（`import okm`）；它只在 okm 的 GitHub release 发轮子、不在包索引上，所以单独装在 reflux 旁边（缺包或过旧时 `OkmStore` 会报出来）。
 
 `@app.on(slot)` 留给名字必须在任何页面画出来之前就存在的落点：有**多个来源**的槽、属于行而不是
 页面的身份、框架自己的动词（`reflux:login`），以及比页面活得久的事件。门（gate）骑在落点上而不是
