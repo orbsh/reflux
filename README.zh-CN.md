@@ -104,7 +104,7 @@ loom 是在**构建 wheel 时**放进去的（`hatch_build.py`）：`www/static/
 
 ## 依赖要求
 
-- Python ≥ 3.12 与 `pydantic` 2——生成的类型层是 pydantic 模型
+- Python ≥ 3.11 与 `pydantic` 2——生成的类型层是 pydantic 模型
 - 只有你想构建 Rust SDK 时才需要 `cargo`
 
 除 SDK 类型层外全部是标准库。
@@ -564,12 +564,14 @@ count.slot.set(h.text("3"))            # 已经是节点: 原样通过
 step = Signal(1).store("counter.step")   # 重画后还在；登录用户跨设备保留
 ```
 
-这些值住在哪里由部署决定——`app.set_store("sqlite", {"path": …})`、`("fjall", {"path": …})`、
+这些值住在哪里由部署决定——`app.set_store("sqlite", {"path": …})`、
+`("okm", {"path": …})`（okm-py 压在 okm-core 的引擎上：默认 fjall，`"engine": "redb"` 选单文件 B-tree）、
 `("kv", {"client": …})`，或默认的 `memory`。`("redis", {"host": …, "port": …})` 也被接受，因为
 部署里有它；它是挡在一个只需比重画活得更久的数字前的网络跳，所以是容忍的后端，不是推荐的后端。
 接口是两个调用（`load(user, key)`、`save(user, key, value)`），所以 KV 引擎、Redis 是同一种东西
-的三种形状，页面不用改。具名后端是 extra，不是依赖：`pip install reflux[fjall]` 或
-`reflux[redis]`——库本身只有 `memory` 加标准库的 `sqlite`。
+的三种形状，页面不用改。具名后端是 extra，不是依赖：`pip install reflux[redis]`——库本身只有
+`memory` 加标准库的 `sqlite`。`okm` 后端要 okm-py（`import okm`），它只在 okm 的 GitHub release
+发轮子、不在包索引上，所以单独装在 reflux 旁边（缺包时 `OkmStore` 会报出这个包名）。
 
 `@app.on(slot)` 留给名字必须在任何页面画出来之前就存在的落点：有**多个来源**的槽、属于行而不是
 页面的身份、框架自己的动词（`reflux:login`），以及比页面活得久的事件。门（gate）骑在落点上而不是

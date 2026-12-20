@@ -23,7 +23,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 
 服务端 MVVM 的链路是：`Signal` 读的时候订阅，写的时候只通知读过它的 `Computed` / `Effect` / 视图；视图把值写成对某个 slot 的操作，渲染器只重画读这个 slot 的节点，没有虚拟 DOM，也没有树 diff。相等的写不算变化，所以不会产生空帧。`@app.page` 负责路由和组合，页面可以返回一个或多个 island；`@app.island` 把一块视图模型变成可放置、可释放的实例，实例身份由页面路径加业务 key 组成。
 
-持久化是按需的：`.store(key)` 让值活过一次连接；默认后端是 `memory`，`sqlite`、`fjall`、`kv`、`redis` 都是按名字显式挂上的后端，SQLite 不是 reflux 的默认值。`VirtualSignal` 面向由数据库拥有、可能很长的列表：列表按 id 增量下发，读取时才向存储要窗口，不必把整张表复制进一个 `Signal`。
+持久化是按需的：`.store(key)` 让值活过一次连接；默认后端是 `memory`，`sqlite`、`okm`（okm-py，引擎可选 fjall/redb）、`kv`、`redis` 都是按名字显式挂上的后端，SQLite 不是 reflux 的默认值。`VirtualSignal` 面向由数据库拥有、可能很长的列表：列表按 id 增量下发，读取时才向存储要窗口，不必把整张表复制进一个 `Signal`。
 
 外壳（shell）只在连接建立时画一次；页面切换只替换 `routes` 槽，地址栏和历史由客户端 runtime 跟随。一个浏览器标签页是一条连接、一台 `Device`；`device.data` 放业务挂在这条连接上的东西，其中 `user` / `token` 两个键由框架写、框架读，其余业务键框架不读。所有上行 `dest` 必须在后端用 `@app.on(...)` 声明，未声明的名字在入站校验时整帧拒绝；`@app.mount` 则挂一条普通 HTTP 路由，健康检查、回调、静态模块都走这里。
 
@@ -193,7 +193,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 - **这层不写页面**：effect 与动词写的还是 `ctx.slot(name).set(...)`，所以"谁写"归信号，"写成什么样"归 `.view`。写路径没有被改道，这层因此是可选的 —— 一页可以只用一个信号，其余照旧手写。
 - **一个名字一个信号，一条连接一份**：登记在 `ctx.data` 里，所以页面重画拿回的是同一个 —— 否则每次绘制都把首值再种一遍。`keyed` 的列表在声明时就把现有的行 append 上去，之后只跟着信号走。
 - **首写等画完**：值声明在同一行，`.view` 却跟在后面，所以首次写推迟到这次绘制结束（`signals.drawing` 的收尾）—— 视图都在了，帧才是节点。顺序因此不再由调用者记着"先 view 后值"。
-- **`.store(key)` 决定活多久**：匿名连接存在这条连接自己的数据里（session：重画还在，换连接就没了）；有用户的连接存在 `app.store` 里、按 user id 取 —— 换标签页、换设备接着来，别的用户看不到。存储是接口：`load(user, key)` / `save(user, key, value)` 两个方法；后端按名字挂上去 —— `app.set_store("sqlite", {"path": …})`、`("fjall", {"path": …})`、`("kv", {"client": …})`，默认 `memory`；`("redis", …)` 也收，但它是容忍不是推荐：值本来就在内存里、跟着连接走，绕一跳网络去取它没有道理（详见 wiki 的 redis 批判）。值是 JSON —— 节点是页面的事，不是用户的账。
+- **`.store(key)` 决定活多久**：匿名连接存在这条连接自己的数据里（session：重画还在，换连接就没了）；有用户的连接存在 `app.store` 里、按 user id 取 —— 换标签页、换设备接着来，别的用户看不到。存储是接口：`load(user, key)` / `save(user, key, value)` 两个方法；后端按名字挂上去 —— `app.set_store("sqlite", {"path": …})`、`("okm", {"path": …, "engine": "fjall"|"redb"})`、`("kv", {"client": …})`，默认 `memory`；`("redis", …)` 也收，但它是容忍不是推荐：值本来就在内存里、跟着连接走，绕一跳网络去取它没有道理（详见 wiki 的 redis 批判）。值是 JSON —— 节点是页面的事，不是用户的账。
 - **不上线的状态也是信号**：计数器页的 `step`、`refusal` 没有槽，只有 `.store(key)`；它们和槽上的值走同一张登记表，不需要额外的 `State` 对象。
 
 ### 后端值：VirtualSignal，不是信号值

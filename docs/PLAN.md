@@ -277,6 +277,14 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 校验按「构造保证的性质不验证」收拢：删掉 `server.py` 的 `SNAPSHOT_HASH` 正则、`LocalBlobStore._path` 与 `S3BlobStore._check` 的形状检查；只在 HTTP 边界用 `parse_digest` 解析一次请求路径里的 token（22 字符 base64url），内部生成值不重复校验；`www/static/reflux.js` 的三处 URL 提取改为 `[A-Za-z0-9_-]{22}`
 - [x] 测试与文档：`tests/test_snapshots.py`、`test_fragments.py`、`test_s3_cache.py`、`test_auth.py` 改用 `content_digest` 与 22 字符字面量，并加边界解析断言；`docs/DESIGN.md`、`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt`、ADR 0012 与 openalex docstring 的缓存哈希说明同步（`versions.json` 的资产 sha256 不变）
 
+## 存储后端换成 okm-py（2026-12-20，已落地）
+
+- [x] `reflux/stores.py`：删 `FjallStore`/`pyfjall`，加 `OkmStore`，后端名 `"okm"`：`make_store("okm", {"path": …, "engine": "fjall"|"redb", "name": "reflux"})`；内嵌 okm CollectionSchema（`key_len` 16 = 两个 u64，取 `sha256("user\\0key")` 前 16 字节；cold 字段 `value` 存 JSON 串），ns=1，构造后 `ensure_layout()`；okm-py 只在打开后端时 import（缺包时报 `okm-py`，不影响库导入）
+- [x] `pyproject.toml`：删 `fjall` extra（okm-py 只在 GitHub release 发轮子、不在包索引，装法写在注释与 `OkmStore` 的报错里）；`requires-python` 回到 `>=3.11`（3.12 的唯一原因是 pyfjall 的 floor）；`uv lock` 去掉 pyfjall；README 依赖要求同步
+- [x] 测试：`tests/test_stores.py` 的 pyfjall 替身换成 `okm` 假模块（`Schema`/`Store`/`Collection`），覆盖 fjall/redb 选择、16 字节 key 与 k0/k1 字段、JSON 往返、signal 走通、缺包提示、未知后端名列表
+- [x] 实测（Python 3.14.10、同机、10k 次中位数、值 `{"n":42,"label":"counter"}`）：pyfjall fjall save 5.53 / load 4.60 µs；okm-py fjall 16.80 / 8.64；okm-py ephemeral 12.05 / 6.86；okm-py redb save 258.5（每次 put 一个 redb 事务提交）/ load 2.98 µs；预构 key/doc 的绑定层：pyfjall set 1.82 / get 0.60，okm fjall put 9.72 / fetch 2.98，okm redb put 251.46 / fetch 2.19。okm-py 写慢来自 pyo3 + schema dict 转换 + 每写提交，redb 的每次写事务提交约 250 µs；原生 dynamic 段可省 json.dumps/loads，但 okm `Variant` 拒负数与 >u64 整数，不适合作任意 JSON 值，仍存 JSON 串
+- [x] 文档：`README{,.zh-CN}.md`、`docs/DESIGN.md`、`llms{,.zh-CN}.txt`、`reflux/application.py` 的示例注释同步
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

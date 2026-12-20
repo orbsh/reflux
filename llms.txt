@@ -322,7 +322,7 @@ step  = signals.Signal(1).store("counter.step")          # survives the connecti
 - `app.view(slot_or_name, render)` declares the same value→node view at the app level (what `Slot.view` / `Signal.view` call under the hood), so a handler that only holds a `Slot` handle can declare it too.
 - An equal write is not a change: nothing is sent. `Computed` truncates on an equal result. `batch()` (`with signals.batch():`) holds one propagation round.
 - `Signal.value` reads subscribe inside effects/computeds; `effect(fn)` runs now and on change. The layer only decides **who** writes; a write is still one frame to a slot.
-- `.store(key)`: an anonymous device keeps the value in `ctx.data`; a signed-in user keeps it in `app.store` under their user id. JSON values only (store the number, let a view draw the node). Backends: `app.set_store("sqlite", {"path": ...})`, `"fjall"`, `"kv"` (`{"client": x}`), `"redis"` (tolerated, not recommended); default `"memory"`.
+- `.store(key)`: an anonymous device keeps the value in `ctx.data`; a signed-in user keeps it in `app.store` under their user id. JSON values only (store the number, let a view draw the node). Backends: `app.set_store("sqlite", {"path": ...})`, `"okm"` (`{"path": ..., "engine": "fjall"|"redb"}` via okm-py), `"kv"` (`{"client": x}`), `"redis"` (tolerated, not recommended); default `"memory"`.
 - `VirtualSignal(load, render, save=..., insert=..., update=..., delete=...)` is for DB-owned long lists: rows are sent by id incrementally and read lazily as windows instead of copying a table into a `Signal`.
 
 ## 7. Islands

@@ -122,7 +122,7 @@ loom at `www/static/vendor/fluxen/`, and the server serves the repository's `www
 
 ## Requirements
 
-- Python ≥ 3.12 and `pydantic` 2 — the generated type layer is pydantic models
+- Python ≥ 3.11 and `pydantic` 2 — the generated type layer is pydantic models
 - `cargo` only if you want to build the Rust SDK
 
 Everything except the SDK's type layer is standard library.
@@ -621,13 +621,15 @@ step = Signal(1).store("counter.step")   # survives a redraw; a signed-in user k
 ```
 
 Where those values live is the deployment's call — `app.set_store("sqlite", {"path": …})`,
-`("fjall", {"path": …})`, `("kv", {"client": …})`, or the default `memory`. `("redis", {"host": …, "port": …})`
+`("okm", {"path": …})` (okm-py over okm-core's engines: fjall by default, or `"engine": "redb"` for a
+single-file B-tree), `("kv", {"client": …})`, or the default `memory`. `("redis", {"host": …, "port": …})`
 is accepted because deployments have it; it is a network hop in front of a number that outlives a redraw,
 so it is the tolerated backend, not the recommended one.
 The interface is two calls (`load(user, key)`, `save(user, key, value)`), so a KV engine, Redis and SQL
 are three shapes of the same thing and no page changes. A named backend is an extra, not a dependency:
-`pip install reflux[fjall]` or `reflux[redis]` — the library itself stays `memory` plus the standard
-library's `sqlite`.
+`pip install reflux[redis]` — the library itself stays `memory` plus the standard library's `sqlite`.
+The `okm` backend needs okm-py (`import okm`), which ships wheels on okm's GitHub releases rather than a
+package index, so it is installed beside reflux (`okm.store` names it when it is missing).
 
 `@app.on(slot)` stays for the landing points whose name must exist before any page is drawn: a slot
 with **several sources**, an identity that belongs to a row rather than to the page, the framework's own

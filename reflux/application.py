@@ -1258,7 +1258,7 @@ class App:
         """Point stored values at a backend: `app.set_store("redis", {"host": "…", "port": 6379})`.
 
         A `Store` object goes in as itself; a name goes through `stores.make_store`, so the deployment
-        says `("fjall", {"path": …})` and no page learns which one it got. Returns the app, so it can sit
+        says `("okm", {"path": …})` and no page learns which one it got. Returns the app, so it can sit
         on the same line as construction. Stores already open are the deployment's to close.
         """
         self.store = backend if not isinstance(backend, str) else make_store(backend, config, **kwargs)

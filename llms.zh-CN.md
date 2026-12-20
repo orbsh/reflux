@@ -322,7 +322,7 @@ step  = signals.Signal(1).store("counter.step")          # 活过连接
 - `app.view(slot_or_name, render)` 在 app 层声明同一个“值→节点”视图（`Slot.view` / `Signal.view` 底层调的就是它），只拿着 `Slot` 句柄的处理器也能声明。
 - 相等的写不算变化：什么都不发。`Computed` 在结果相等时截断传播。`batch()`（`with signals.batch():`）保持一轮传播。
 - `Signal.value` 的读在 effect/computed 内建立订阅；`effect(fn)` 立刻跑一次并在依赖变化时再跑。这一层只决定**谁**写；一次写仍是一帧到槽。
-- `.store(key)`：匿名设备把值放在 `ctx.data`；登录用户放在 `app.store` 的用户 id 下。只存 JSON 值（存数字，让 view 去画节点）。后端：`app.set_store("sqlite", {"path": ...})`、`"fjall"`、`"kv"`（`{"client": x}`）、`"redis"`（容忍、不推荐）；默认 `"memory"`。
+- `.store(key)`：匿名设备把值放在 `ctx.data`；登录用户放在 `app.store` 的用户 id 下。只存 JSON 值（存数字，让 view 去画节点）。后端：`app.set_store("sqlite", {"path": ...})`、`"okm"`（`{"path": ..., "engine": "fjall"|"redb"}`，okm-py）、`"kv"`（`{"client": x}`）、`"redis"`（容忍、不推荐）；默认 `"memory"`。
 - `VirtualSignal(load, render, save=..., insert=..., update=..., delete=...)` 面向由数据库拥有的长列表：行按 id 增量发送、按窗口惰性读取，而不是把整张表复制进一个 `Signal`。
 
 ## 7. Islands
