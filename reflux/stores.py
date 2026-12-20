@@ -164,11 +164,12 @@ class OkmStore:
     `engine="fjall"` opens a directory (+ keyspace `name`, the LSM engine, the write-heavy default);
     `engine="redb"` opens one database file (read-deterministic; each write commits a redb
     transaction).    The row is the same JSON value as the other backends: the key is the first 16 bytes
-    of sha256(`user` NUL `key`), the document is `{value}` where `value` is the JSON string — the key
-    fields stay out of the document (a declared key field named in the map would ride the dynamic
-    segment, adding a vocabulary write to every save). okm requires fixed-width key fields, so the
-    pair is hashed rather than stored verbatim — a collision needs 2^64 work per pair, well past what
-    a page's stored value risks.
+    of sha256(`user` NUL `key`), and the sole declared payload field `value` holds the JSON
+    string. okm-py's one-field verbs (`put_value`/`fetch_value`, ADR-0090) write and read that
+    scalar without a Python dict round trip; the key fields stay out of the document (a declared
+    key field named in the map would ride the dynamic segment, adding a vocabulary write to every
+    save). okm requires fixed-width key fields, so the pair is hashed rather than stored verbatim
+    — a collision needs 2^64 work per pair, well past what a page's stored value risks.
 
     okm-py is not published to a package index (it ships wheels on okm's GitHub releases, or builds
     with maturin), so the import failure names the package and how it is installed.
@@ -192,6 +193,11 @@ class OkmStore:
             raise RuntimeError(
                 "the okm store needs okm-py with `Store` (okm 0.3+); this `okm` module is older"
             )
+        if not all(hasattr(okm.Collection, name) for name in ("put_value", "fetch_value")):
+            raise RuntimeError(
+                "the okm store needs okm-py with the one-field verbs "
+                "`Collection.put_value`/`fetch_value` (okm 0.3.0+, ADR-0090)"
+            )
         self._engine = engine.lower()
         self._name = name
         if self._engine == "fjall":
@@ -209,13 +215,13 @@ class OkmStore:
         return hashlib.sha256(f"{user}\x00{key}".encode("utf-8")).digest()[:16]
 
     def load(self, user: str, key: str) -> Any | None:
-        document = self._table.fetch(self._key(user, key))
-        if document is None:
+        payload = self._table.fetch_value(self._key(user, key))
+        if payload is None:
             return None
-        return json.loads(document["value"])
+        return json.loads(payload)
 
     def save(self, user: str, key: str, value: Any) -> None:
-        self._table.put(self._key(user, key), {"value": _encode(user, key, value)})
+        self._table.put_value(self._key(user, key), _encode(user, key, value))
 
     def close(self) -> None:
         self._table = None

@@ -232,6 +232,13 @@ class FakeCollection:
     def put(self, pkey: bytes, document: dict) -> None:
         self.store.rows[pkey] = dict(document)
 
+    def put_value(self, pkey: bytes, value: object) -> None:
+        self.store.rows[pkey] = {"value": value}
+
+    def fetch_value(self, pkey: bytes) -> object | None:
+        document = self.store.rows.get(pkey)
+        return None if document is None else document["value"]
+
     def fetch(self, pkey: bytes) -> dict | None:
         document = self.store.rows.get(pkey)
         return None if document is None else dict(document)
