@@ -32,7 +32,7 @@ Reflux 是三层栈的中间层：reSKILL（agent 应用）→ reflux → fluxen
 ## 定位
 
 - **用宿主语言写 UI**：开发者在自己的语言里写组件树、绑定与事件处理器。Python 起步；任何能发 JSON 的语言都能接——SDK 由 accrete 的类型导出的 schema 生成（见 I5）。
-- **组件是粗粒度的**：线上传的是 `input`、`tiles`、`loom`、`entry` 这类有语义的组件，不是 `div`/`span`。组件语义、元素映射、可访问性、本地行为（输入缓冲、展开、选中、校验）在渲染器里写一次；**哪些类型进应用面、哪个属性值是默认**由 reflux 的 profile 定——profile 是 accrete 那 18 个根变体上的逐项选择（见「组件词表」）：18 项全部进应用面（`upload` 的字节走宿主 `hooks.upload` 与 `reflux.upload` 接缝，`stamp` 实例化 `tmpl` 注册的模板）。
+- **组件是粗粒度的**：线上传的是 `input`、`tiles`、`loom`、`entry` 这类有语义的组件，不是 `div`/`span`。组件语义、元素映射、可访问性、本地行为（输入缓冲、展开、选中、校验）在渲染器里写一次；**哪些类型进应用面、哪个属性值是默认**由 reflux 的 profile 定——profile 是 accrete 那 18 个根变体上的逐项选择（见「组件词表」）：18 项全部进应用面（`upload` 的字节走宿主 `hooks.upload` 与 `reflux.upload`／`reflux.upload_sign` 接缝，`stamp` 实例化 `tmpl` 注册的模板）。
 - **消费方零工具链**：资产是静态的（钉版本的 wasm 包加框架那一小段 runtime），消费方不用 npm、不用打包器、不用 wasm 工具链、没有构建步骤、运行时也不依赖 CDN。构建那一步只在维护者这边发生，一次。
 - **服务端不画界面**：没有「服务端重渲染 + 全树 diff」这条默认路径（为什么否掉见「Why Not」）。服务端发的是**结构与数据**，界面由渲染器按组件语义自己画。
 
@@ -508,15 +508,17 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 通道换个路径
 - **表项可以是目录**：`app.mount("/assets/chart", path)` 把那棵目录树挂上去，服务器按文件逐个发（前缀匹配长的那条优先）。页面的模块与模型是文件而不是路由——图表模块、3D 模块、`.glb` 都走这一条，页面因此不必把它们塞进一个 callable 里自己解析。
 - 这一层刻意薄：reflux 不是 HTTP 框架。要模板、中间件栈、静态站点，把请求交给真正的服务器；这里只留「同源的一个路径，几个函数」。
 
-### 上传（`upload` 字段与 `reflux.upload` 接缝）
+### 上传（`upload` 字段与两条接缝）
 
-fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不走 wire：它调用页面的 `hooks.upload(file, {id, signal, onProgress})`。reflux 作为宿主补上三件：
+fluxen 的 `upload` 字段（ADR 0074）只画控件和记录信封，字节不走 wire：它调用页面的 `hooks.upload(file, {id, signal, onProgress})`。reflux 作为宿主提供两种互斥模式（ADR 0011、ADR 0014），框架只定接缝与启动配置形状：
 
-- **接缝** `reflux.upload`（点树里的点，`uniq`、`mode = "read"`）：`@app.hooks.reflux.upload` 挂在 `async def handler(request, file) -> JSON | Response` 上。`file` 是 `UploadFile(name, content_type, size, body, id)`；`request` 是 HTTP `Request`，`request.user` 由 `X-Reflux-Token` 头解析。可 JSON 序列化的返回值成为记录的 `value`；`Response` / `(status, body)` 原样发出（拒绝显示在字段并保留旧记录）；异常是 500。
-- **端点**：注册接缝时 `Hooks.on_add` 把 `UPLOAD` 哨兵按 `UPLOAD_PATH`（`/_reflux/upload`）挂进 `App.mounts`（与 `CHANNEL` 同构，可 `unmount` + 重新 `mount` 移动）；没有接缝就没有路由。`server.py` 解析 multipart（`file` 与可选 `id`），`App(max_upload=32 MiB)` 设置 aiohttp `client_max_size`。`BOOT_PATH`（`/_reflux/boot`）返回 `{"upload": {"url": ...} | null}`。
-- **页面钩子**：`www/static/reflux.js` 的 `bootOptions()` 在 `mount()` 前读启动配置，只有存在上传地址才安装 `BOOT.hooks.upload`（XHR multipart POST、进度、abort、同源 cookie、token 头）。无 URL 时钩子缺席，渲染器禁用字段。
+- **服务端接缝** `reflux.upload`（点树里的点，`uniq`、`mode = "read"`）：`@app.hooks.reflux.upload` 挂在 `async def handler(request, file) -> JSON | Response` 上。`file` 是 `UploadFile(name, content_type, size, body, id)`；`request` 是 HTTP `Request`，`request.user` 由 `X-Reflux-Token` 头解析。可 JSON 序列化的返回值成为记录的 `value`；`Response` / `(status, body)` 原样发出（拒绝显示在字段并保留旧记录）；异常是 500。注册时 `Hooks.on_add` 把 `UPLOAD` 哨兵按 `UPLOAD_PATH`（`/_reflux/upload`）挂进 `App.mounts`（与 `CHANNEL` 同构，可 `unmount` + 重新 `mount` 移动）；没有接缝就没有路由。`server.py` 解析 multipart（`file` 与可选 `id`），`App(max_upload=32 MiB)` 设置 aiohttp `client_max_size`。
+- **直传签名接缝** `reflux.upload_sign`（同样 `uniq`、`mode = "read"`）：`@app.hooks.reflux.upload_sign` 挂在 `async def handler(request, payload) -> JSON | Response` 上。页面先 POST JSON `{id?, name, size, type}`，框架校验是 JSON 对象（非 POST 405、非法 JSON/非对象 400），把 `Request`（含 `request.user`）与 payload 交给接缝；返回 JSON 是签名答案：`url` 必填，可选 `method`（默认 `PUT`）、`headers`、`credentials`、`key`；`Response` / `(status, body)` 透传，异常是 500 `the upload sign handler raised`。注册时把 `SIGN` 哨兵按 `UPLOAD_SIGN_PATH`（`/_reflux/upload/sign`）挂进 `App.mounts`，可移动。框架不知道 S3/OSS 或签名算法。
+- **启动配置三态**：`BOOT_PATH`（`/_reflux/boot`）的 `upload` 项是 `{"url": <路径>}`（服务端接缝）、`{"sign": <路径>}`（直传签名）或 `null`（字段禁用）。两种接缝同时声明是注册错误——页面只有一个 `hooks.upload` 适配器，不静默挑一个。
+- **页面钩子**：`www/static/reflux.js` 的 `bootOptions()` 在 `mount()` 前读启动配置：`url` 安装 multipart 适配器（XHR multipart POST、进度、abort、同源 cookie、token 头）；`sign` 安装 `signedUploadAdapter`（POST 签名 JSON 带 token/abort → 拿 `{url, method?, headers?, credentials?, key?}` → XHR 把原始文件按 method 直发 `url`，带 headers、进度、abort → 2xx 后 `key` 存在 resolve `{key}`，否则 resolve 响应体，空为 `null`）。两条路径的拒绝都是 `upload failed: HTTP <status> <tail>`；无上传配置时钩子缺席，渲染器禁用字段。
+- **S3/OSS 扩展**：`extensions/s3_upload`（`ext.toml` + `extension.py`）实现 `reflux.upload_sign`：配置 `bucket` 必填，`prefix`/`region`/`endpoint_url`/`path_style`/`expires`（秒，默认 600）/`require_user`（默认 true）可选，`extra=forbid`；凭据走 boto3 默认链（缺 boto3 提示 `pip install reflux[s3]`；OSS 用 `endpoint_url` + `path_style` 走 S3 兼容接口）。handler 校验 payload，`require_user` 且无 `request.user` 答 401 `sign-in required`；对象 key 服务端生成 `<prefix><uuid4hex>-<安全化 basename>`（不接客户端 key）；`generate_presigned_url("put_object", Params={Bucket, Key, ContentType}, ExpiresIn=expires)`；返回 `{url, method:"PUT", headers:{"Content-Type": ...}, key}`。presigned PUT 绑 `Content-Type` 但不硬限尺寸（声明的 `size` 只做校验；硬限要 PostObject policy 或桶策略）。`s3_cache` 是快照 blob 存储，与上传无关。
 
-一个 `loom > upload(tag="doc")` 与其他字段同帧上行 `{doc: {name, size, type, value}}`。决定与后果见 `docs/adr/0011-upload-is-a-field-and-a-host-seam.md`。
+一个 `loom > upload(tag="doc")` 与其他字段同帧上行 `{doc: {name, size, type, value}}`。决定与后果见 `docs/adr/0011-upload-is-a-field-and-a-host-seam.md` 与 `docs/adr/0014-upload-can-be-direct-to-object-storage.md`；验证在 `tools/gate_upload.py`（11 条真 Chromium，覆盖服务端接缝与直传两条路径）与 `tests/test_upload.py`、`tests/test_s3_upload.py`。
 
 ### 快照缓存（hybrid 与 static 模式，`docs/ideas/static-materializer.md`，2026-12-18）
 

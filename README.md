@@ -295,11 +295,17 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # move the channel
 answers 500 and the server keeps serving. This layer is deliberately thin — reflux is not an HTTP
 framework, and anything bigger belongs behind a real server.
 
-Uploads (`h.upload(tag=…)`) use the same table: register an async seam with
-`@app.hooks.reflux.upload` (`(request, file: UploadFile) -> JSON value | Response`), and the framework
-mounts `/_reflux/upload` behind an `UPLOAD` sentinel, parses the multipart body, and hands the page's
-`hooks.upload` the endpoint path via `/_reflux/boot`. No seam means no route, and the renderer keeps
-the field disabled. `App(max_upload=…)` caps the body size (default 32 MiB).
+Uploads (`h.upload(tag=…)`) use the same table, in one of two mutually exclusive modes
+(ADR 0074, ADR 0014). Either register an async seam with `@app.hooks.reflux.upload`
+(`(request, file: UploadFile) -> JSON value | Response`) and the framework mounts `/_reflux/upload`
+behind a `UPLOAD` sentinel, parses the multipart body, and hands the endpoint path to the page — or
+register `@app.hooks.reflux.upload_sign` (`async def handler(request, payload) -> JSON | Response`)
+and the framework mounts `/_reflux/upload/sign` behind a `SIGN` sentinel: the page posts
+`{id?, name, size, type}`, gets `{url, method?, headers?, key?}`, and PUTs the raw bytes straight to
+that URL (object storage never receives them through reflux). `/_reflux/boot` reports
+`{"upload": {"url": …}}`, `{"upload": {"sign": …}}`, or `null`; no mode means no route, and the
+renderer keeps the field disabled. `App(max_upload=…)` caps the body size (default 32 MiB). The
+`extensions/s3_upload` extension implements the signer for S3/OSS (see below).
 
 ## Deployment modes
 
@@ -453,6 +459,39 @@ not from the extension config. Without the extension, blobs stay in `.reflux-cac
 `cache_dir=...`) and `/_reflux/frame/...` redirects to the origin's `/cache/<hash>.acc`. Suffixes
 and Content-Types follow `App(cache_codec=...)` (`acc` default; `json` gives `.json` /
 `application/json` in both the origin and S3).
+
+### Direct uploads into S3 (the `s3_upload` extension)
+
+User files can skip the app server entirely: the `extensions/s3_upload` extension implements
+`reflux.upload_sign` with boto3, so the page asks reflux for a short-lived presigned PUT URL and
+sends the bytes straight to the bucket (S3, or OSS through `endpoint_url` + `path_style`). The
+signing request is still one small JSON POST to reflux — credentials never reach the page.
+
+```python
+from reflux import extensions
+
+extensions.load(
+    app,
+    roots=["extensions"],
+    enabled=["s3_upload"],
+    settings={"extension": {"s3_upload": {
+        "bucket": "my-uploads",
+        "prefix": "incoming/",                # key: <prefix><random>-<safe filename>
+        "region": "cn-hangzhou",              # optional
+        "endpoint_url": "https://oss-cn-hangzhou.aliyuncs.com",  # S3-compatible endpoint
+        "path_style": True,                   # optional
+        "expires": 600,                       # presigned URL lifetime, seconds
+        "require_user": True,                 # default: refuse anonymous sign requests (401)
+    }}},
+)
+```
+
+The object key is generated server-side (never taken from the client). The field record's `value`
+is `{"key": "<object key>"}`. The presigned PUT signs `Content-Type`, so configure bucket CORS for
+the page origin and PUT, and send the same header the sign reply names; a presigned PUT does not
+enforce a maximum object size (use a bucket policy or a PostObject policy if you need one).
+Credentials come from boto3's normal chain. To sign for anything other than S3, register
+`@app.hooks.reflux.upload_sign` yourself with the same answer shape.
 
 ### Invalidation without purging
 
@@ -730,7 +769,7 @@ python3 tools/gate_t10.py                      # Rust vs Python frames (needs ca
 python3 tools/gate_chat.py                     # the chat page, over a socket and in a browser
 python3 tools/gate_demo.py                     # the walkthrough page (charts, viewers, editor)
 python3 tools/gate_settings.py                 # the options page: tokens, colour fields, persistence
-python3 tools/gate_upload.py                   # the upload field: file chooser, XHR, seam, loom pack, refusal, no-seam
+python3 tools/gate_upload.py                   # the upload field: file chooser, XHR seam + direct S3 sign/PUT, loom pack, refusal, no-seam
 python3 tools/gate_snapshot.py                 # hybrid + static snapshot cache end to end in Chromium
 python3 tools/measure.py                       # bytes, DOM changes, first paint, CPU
 ```
@@ -749,7 +788,7 @@ www/               the page: index.html, reflux.js runtime, css (the renderer lo
                    installed into www/static/vendor/fluxen/ by tools/vendor.py, not committed)
 schema/ profile/   the wire's snapshot and this framework's selection over it
 sdks/rust/         the second SDK, generated from the same two files
-extensions/        extensions (s3_cache: S3 blob store + CDN read path; openalex: example data cache + pure pages)
+extensions/        extensions (s3_cache: S3 blob store + CDN read path; s3_upload: presigned direct uploads; openalex: example data cache + pure pages)
 tools/             generators, gates, the CDP fixture, the measurement script, vendor.py
 examples/          the reference app, twice: examples/zh (Chinese) and examples/en (English)
                    page (demo/), the model seam (chat_model.py)

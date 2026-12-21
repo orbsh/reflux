@@ -267,11 +267,16 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 `X-Reflux-Token` 对照 `app.tokens` 解析，匿名时为 None）；抛异常的路由答 500，服务器继续服务。
 这一层故意很薄——reflux 不是 HTTP 框架，更大的东西属于真正的服务器。
 
-上传（`h.upload(tag=…)`）用同一张表：用 `@app.hooks.reflux.upload` 注册异步接缝
-（`(request, file: UploadFile) -> JSON value | Response`），框架把 `/_reflux/upload` 挂到
-`UPLOAD` 哨兵后面，解析 multipart body，并通过 `/_reflux/boot` 把端点路径交给页面的
-`hooks.upload`。没有接缝就没有路由，渲染器让字段保持禁用。`App(max_upload=…)` 限制 body 大小
-（默认 32 MiB）。
+上传（`h.upload(tag=…)`）用同一张表，两种模式互斥（ADR 0074、ADR 0014）：用
+`@app.hooks.reflux.upload` 注册异步接缝（`(request, file: UploadFile) -> JSON value | Response`），
+框架把 `/_reflux/upload` 挂到 `UPLOAD` 哨兵后面、解析 multipart body，并把端点路径交给页面的
+`hooks.upload`；或者注册 `@app.hooks.reflux.upload_sign`
+（`async def handler(request, payload) -> JSON | Response`），框架把 `/_reflux/upload/sign` 挂到
+`SIGN` 哨兵后面：页面 POST `{id?, name, size, type}` 拿到 `{url, method?, headers?, key?}`，再把
+原始字节 PUT 到那个 URL（对象存储看不到 reflux 转发的字节）。`/_reflux/boot` 报告
+`{"upload": {"url": …}}`、`{"upload": {"sign": …}}` 或 `null`；没有模式就没有路由，渲染器让字段
+保持禁用。`App(max_upload=…)` 限制 body 大小（默认 32 MiB）。`extensions/s3_upload` 扩展实现了
+S3/OSS 的签名接缝（见下）。
 
 ## 部署模式
 
@@ -408,6 +413,38 @@ extensions.load(
 （或 `cache_dir=...`），`/_reflux/frame/...` 重定向到源站的 `/cache/<hash>.acc`。后缀与
 Content-Type 跟随 `App(cache_codec=...)`（默认 `acc`；`json` 在源站和 S3 都用 `.json` /
 `application/json`）。
+
+### 直传 S3（`s3_upload` 扩展）
+
+用户文件可以完全不经过应用服务器：`extensions/s3_upload` 扩展用 boto3 实现
+`reflux.upload_sign`，页面向 reflux 要一次短时效的 presigned PUT URL，再把字节直接发到桶里
+（S3，或通过 `endpoint_url` + `path_style` 兼容 OSS）。签名请求本身仍是经 reflux 的一次小 JSON
+POST——凭证不进页面。
+
+```python
+from reflux import extensions
+
+extensions.load(
+    app,
+    roots=["extensions"],
+    enabled=["s3_upload"],
+    settings={"extension": {"s3_upload": {
+        "bucket": "my-uploads",
+        "prefix": "incoming/",                # 对象键：<prefix><随机>-<安全文件名>
+        "region": "cn-hangzhou",              # 可选
+        "endpoint_url": "https://oss-cn-hangzhou.aliyuncs.com",  # S3 兼容端点
+        "path_style": True,                   # 可选
+        "expires": 600,                       # 签名 URL 有效期（秒）
+        "require_user": True,                 # 默认：匿名签名请求回 401
+    }}},
+)
+```
+
+对象键由服务端生成（不接受客户端给 key）。字段记录的 `value` 是 `{"key": "<对象键>"}`。
+presigned PUT 会把 `Content-Type` 签进去，所以桶要配页面来源的 CORS（含 PUT）并且 PUT 的头要
+和签名答案给的一致；presigned PUT 不限制对象大小（要硬限就用桶策略或 PostObject policy）。凭据
+走 boto3 的正常链。给 S3 之外的存储签名时，用同样的答案形状自己注册
+`@app.hooks.reflux.upload_sign` 即可。
 
 ### 不需要 purge 的失效
 
@@ -657,7 +694,7 @@ python3 tools/gate_t10.py                      # Rust vs Python 帧（需要 car
 python3 tools/gate_chat.py                     # 对话页，走 socket 和浏览器
 python3 tools/gate_demo.py                     # 走查页（图表、查看器、编辑器）
 python3 tools/gate_settings.py                 # 选项页：token、颜色字段、持久化
-python3 tools/gate_upload.py                   # 上传字段：文件选择、XHR、接缝、loom pack、拒收、无接缝
+python3 tools/gate_upload.py                   # 上传字段：文件选择、XHR 接缝 + S3 直传签名/PUT、loom pack、拒收、无接缝
 python3 tools/gate_snapshot.py                 # hybrid + static 快照缓存，真 Chromium 端到端
 python3 tools/measure.py                       # 字节、DOM 变更、首屏、CPU
 ```
@@ -675,7 +712,7 @@ www/               页面：index.html、reflux.js runtime、css（渲染器 loo
                    安装到 www/static/vendor/fluxen/，不入库）
 schema/ profile/   线上格式快照与本框架在其上的选择
 sdks/rust/         第二个 SDK，从同样两个文件生成
-extensions/        扩展（s3_cache：S3 blob 存储 + CDN 读路径；openalex：本地数据缓存 + pure 页面示例）
+extensions/        扩展（s3_cache：S3 blob 存储 + CDN 读路径；s3_upload：presigned 直传；openalex：本地数据缓存 + pure 页面示例）
 tools/             生成器、门、CDP 夹具、测量脚本、vendor.py
 examples/          参考应用，两份：examples/zh（中文）与 examples/en（英文）
                    页面（demo/）、模型接缝（chat_model.py）

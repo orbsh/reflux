@@ -26,7 +26,8 @@ redis = ["redis>=5"]
 # The `okm` store has no extra: okm-py (`import okm`) is not published to a package index — it ships
 # wheels on okm's GitHub releases (or builds with maturin), so the deployment installs it beside
 # reflux; `OkmStore` names the package when it is missing.
-# The `extensions/s3_cache` extension: blobs are written to S3 and read from the CDN in front of it.
+# The `extensions/s3_cache` and `extensions/s3_upload` extensions: blobs are written to S3 and read
+# from the CDN in front of it; user uploads are signed and sent straight to an S3-compatible bucket.
 s3 = ["boto3>=1.34"]
 
 [build-system]

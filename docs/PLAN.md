@@ -306,6 +306,14 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试：`test_wire.py` 的 `stamp` 形状与拒收；`test_ingest.py` 的 op 模板注册 + 单/批 `stamp` 合法帧与拒收（含参差批）；`test_acc.py` golden 加 `stamp` 动作（批次字段名只出现一次、参差批编码拒收、版本 4）；`test_snapshots.py`、`test_openalex_extension.py` 的 `blob[0]` 改 4；全量 691 例通过
 - [x] 文档：`README{,.zh-CN}.md` 动作表加 `stamp`、`tmpl` 行改两态；`docs/DESIGN.md` 动作表、词表、M1.4/M1.5 计数同步；`docs/HANDOFF.md` 同步
 
+## upload 直传对象存储：`reflux.upload_sign` 与 `s3_upload` 扩展（2026-12-21，已落地）
+
+- [x] 框架：`reflux/protocol.py` 新增 `UPLOAD_SIGN_PATH = "/_reflux/upload/sign"`；`reflux/hooks.py` 新增 `UploadSign` 点（`uniq`、`mode="read"`，`handler(request, payload) -> JSON | Response`）；`reflux/server.py` 新增 `SIGN` 哨兵与签名端点（JSON 对象解析、400/405/500/`Response` 与 `(status, body)` 透传、`X-Reflux-Token` 解析 `request.user`）；`reflux/application.py` 新增 `_adopt_upload_sign`、`on_add("reflux.upload_sign")`、`boot()` 的 `upload` 三态（`url`/`sign`/`null`）与两种模式互斥报错；顺带修 `Request.query` 的转换（原 `list(values)` 把多字符值拆成字符列表，改 `parse_qs`，route/upload/sign 三处统一）
+- [x] 页面 runtime：`www/static/reflux.js` 新增 `signedUploadAdapter(signUrl)`（POST 签名 JSON 带 token/abort → 按 `{url, method?, headers?, credentials?, key?}` XHR PUT/POST 原始字节 → 2xx 后 `key` 存在 resolve `{key}`，否则 resolve 响应体）与 `bootOptions()` 的 `upload.sign` 分支；multipart 适配器不变
+- [x] 扩展 `extensions/s3_upload/{ext.toml,extension.py}`：boto3 实现 `reflux.upload_sign`；配置 `bucket` 必填、`prefix`/`region`/`endpoint_url`/`path_style`/`expires=600`/`require_user=true`；key 服务端生成 `<prefix><uuid4hex>-<安全化 basename>`；`generate_presigned_url("put_object", Params={Bucket, Key, ContentType}, ExpiresIn)`；返回 `{url, method:"PUT", headers:{"Content-Type": ...}, key}`；缺 boto3 提示 `reflux[s3]`
+- [x] 测试：`tests/test_upload.py` 加签名接缝/boot 三态/互斥/端点形状/透传/500/token；新增 `tests/test_s3_upload.py`（假 boto3 测加载、签名答案、key 形状、兼容参数、payload 校验、配置拒绝、互斥）；`tests/test_devices_and_mounts.py` 加 `Request.query` 长/重复值；离线 708 例通过、`gen_sdk.py --check` 通过；`tools/gate_upload.py` 真 Chromium 7 → 11 条（直传签名/PUT、direct record value、签名拒绝、console error）全绿
+- [x] 文档：新增 `docs/adr/0014-upload-can-be-direct-to-object-storage.md`；ADR 0011 的 boot 描述改三态并指向 0014；`docs/DESIGN.md` 上传节改两模式；`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步（含直传配置示例与 gate 注释）；`pyproject.toml` 的 `s3` extra 注释更新
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）
