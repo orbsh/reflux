@@ -320,6 +320,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] reflux：`bindings/acc-py` 的 `acc` 改钉 `github.com/orbsh/acc`（`accrete`/`content` 仍钉 fluxen main `8c8cdda`）；`reflux/acc.py` `VERSION = 5`；`tests/test_acc.py` golden 与空帧/上行字节、`test_snapshots.py`、`test_openalex_extension.py` 的版本字节改 5；`tools/build_acc.py` 重建 `reflux/_acc.so`（1 894 488 B）；全量 708 例通过、`gen_sdk.py --check` 通过
 - [x] 测试：`python3 -m unittest discover -s tests -t .` 708 例通过（`ResourceWarning` 来自测试内 sqlite/tempfile，非失败）
 
+## acc v0.4.0 / wire v6（schema tag 0 + 紧凑 schema 语法，2026-12-21，已落地）
+
+- [x] acc `2ff7062`（v0.4.0，ADR-0006）：值 tag 空间以 `TAG_SCHEMA = 0` 开头，schema 改紧凑语法，通用值 tag 顺移一位（null 1 … `TAG_MAP_VOCAB` 11），通用值解码拒绝 tag 0
+- [x] fluxen `118e55c`（v0.7.7）：`acc`/`acc_derive` 更新到 v0.4.0；`acc::VERSION` 5 → 6，`extensions/devtools` 版本字节/golden 随 tag 顺移更新，`acc_decoder.wasm` 重建（141 636 B）
+- [x] reflux：`reflux/acc.py` `VERSION = 6`；`tests/test_acc.py` golden、空帧、上行字节与 `test_snapshots.py`、`test_openalex_extension.py` 的版本字节改 6；`reflux/_acc.so` 重建（1 894 848 B）；全量 708 例通过、`gen_sdk.py --check` 通过
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）
