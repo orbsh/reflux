@@ -358,7 +358,7 @@ class TestTheHttpEntries(unittest.TestCase):
         self.assertEqual(app.snapshots.codec, "acc")
         digest = run_sync(app.snapshots.resolve("/goods/1"))
         blob = app.snapshots.blobs.get(digest)
-        self.assertEqual(blob[0], 6, "the acc frame starts with its version byte")
+        self.assertEqual(blob[0], 7, "the acc frame starts with its version byte")
         self.assertEqual(app.snapshots.blob_url(digest), f"{CACHE_PATH}{digest}.acc")
 
         json_app = fresh_app(cache_codec="json")

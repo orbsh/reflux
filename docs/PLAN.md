@@ -326,6 +326,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `118e55c`（v0.7.7）：`acc`/`acc_derive` 更新到 v0.4.0；`acc::VERSION` 5 → 6，`extensions/devtools` 版本字节/golden 随 tag 顺移更新，`acc_decoder.wasm` 重建（141 636 B）
 - [x] reflux：`reflux/acc.py` `VERSION = 6`；`tests/test_acc.py` golden、空帧、上行字节与 `test_snapshots.py`、`test_openalex_extension.py` 的版本字节改 6；`reflux/_acc.so` 重建（1 894 848 B）；全量 708 例通过、`gen_sdk.py --check` 通过
 
+## acc v0.5.0 / wire v7（schema 词表引用，2026-12-21，已落地）
+
+- [x] acc `862423a`（v0.5.0，ADR-0007）：schema kind 10 引用调用方拥有的 schema 词表；`SchemaVocab`/`SchemaVocabs` 独立注册表；根内联、嵌套复合节点 2 字节引用；`VERSION` 6 → 7
+- [x] fluxen `00ffc08`（v0.7.8）：`acc`/`acc_derive` 更新到 v0.5.0，`acc::VERSION` 6 → 7，devtools 版本字节/golden 更新，`acc_decoder.wasm` 重建
+- [x] reflux：`reflux/acc.py` `VERSION = 7`；`tests/test_acc.py` golden/空帧/上行/错误字节与 `test_snapshots.py`、`test_openalex_extension.py` 版本字节改 7；`reflux/_acc.so` 重建（1 896 048 B）；全量 708 例通过、`gen_sdk.py --check` 通过
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）
