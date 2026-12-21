@@ -1,6 +1,6 @@
 [project]
 name = "reflux"
-version = "0.6.3"
+version = "0.6.4"
 description = "A spec plus a static shell: write frontend UI in any language"
 requires-python = ">=3.11"
 readme = "README.md"
