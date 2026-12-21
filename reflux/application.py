@@ -32,7 +32,7 @@ frame then carries `create(shell)` plus the page in that slot, and a later page 
 the slot. An app that declares none gets the default one, a single full-screen `routes`: one way for
 a page to reach the client, not a second shape for the app with nothing around its page.
 
-Frames are built by `wire` — accrete's eight actions, the renderer's own vocabulary. There is no
+Frames are built by `wire` — accrete's nine actions, the renderer's own vocabulary. There is no
 second dialect and no translation layer: everything that leaves here is checked at `Device.send`
 and reaches one renderer.
 

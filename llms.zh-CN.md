@@ -74,7 +74,7 @@ if __name__ == "__main__":
 
 reflux 与裸 wire 词表的差异：
 
-- `upload` 与 `stamp` 现在都暴露了。`h.upload(tag=..., ...)` 是一个字段（没有 `sink`；字节走宿主上传钩子——见下面的「reflux 里的 upload」）。`h.stamp(name="t1", data={...})` 实例化 `wire.tmpl(name, tree, params=[...])` 注册的模板；`stamp` 与 `payload` 在 wire 上没有 `id` 字段，所以它们的构造器不提供 `id` 关键字。
+- `upload` 与 `stamp` 现在都暴露了。`h.upload(tag=..., ...)` 是一个字段（没有 `sink`；字节走宿主上传钩子——见下面的「reflux 里的 upload」）。`h.stamp(name="t1", data={...})` 实例化 `wire.tmpl(name, tree, params=[...])` 注册的节点模板；`stamp` 与 `payload` 在 wire 上没有 `id` 字段，所以它们的构造器不提供 `id` 关键字。
 - SDK 还提供 `parse(obj)` 与 `dump(node)`（也在 `reflux.parse` / `reflux.dump`）：把手工 dict 按 wire 类型校验，或把构造好的模型转回 wire dict（丢掉 None 字段、枚举转为字符串值、还原 `class` 别名）。`h.node(("frame", props, children))` 构造“页面即数据”的页面；props 仍走构造器的关键字，所以拒绝规则照样生效。
 - wire 的 `attrs.class` 是构造器关键字 `classes=`（字符串或列表）；`variant=` 把 `profile/profile.json` 里的预设降到 `attrs.class`；内联 `style` 归宿主所有，**不提供**。
 - `h.button(..., children=[...])` 与 `h.link(..., children=[...])` 是组合标签节点；位置参数 `value` / `source=` 是标签的兜底值。`h.text`、`h.button`、`h.image`、`h.link`、`h.path`、`h.addon` 把值放在位置参数上（变成 `source.default`）。
@@ -203,7 +203,7 @@ Fluxen 那边是 `upload` 字段（带 `tag` 的字段，值是记录信封 `{na
 - **端点**——注册接缝会把 `UPLOAD` 哨兵放进 `App.mounts`，地址是 `UPLOAD_PATH`（`"/_reflux/upload"`）；没有接缝就没有路由（缺席，不宽松）。框架解析 multipart（`file` 部分加可选 `id`），调用接缝，返回它的 JSON。移动它和移动通道一样：`app.unmount(UPLOAD_PATH); app.mount("/files", UPLOAD)`。`App(..., max_upload=32 * 1024 * 1024)` 限制请求体（aiohttp `client_max_size`，超限 413）；页面在 `BOOT_PATH`（`"/_reflux/boot"`）读取启动配置 `{"upload": {"url": <挂载路径>} | null}`。
 - **页面钩子**——`www/static/reflux.js` 在 `mount()` 之前读启动配置，只有 app 声明了接缝才安装 `BOOT.hooks.upload`：每个文件一次 XHR multipart POST，带进度（`onProgress`）、取消（`signal`）、同源 cookie 和 `X-Reflux-Token` 头。没有启动 URL 就没有钩子，渲染器把字段画成禁用（fluxen ADR 0074 的缺席钩子契约）。返回 `null` 也是合法 JSON 值。
 
-一次完整上传仍是一个 loom：`loom > upload(tag="doc")` 把 `{doc: {name, size, type, value}}` 和其他字段打进同一帧上行（记录的 `value` 就是接缝返回的东西）。`h.stamp` 是 `tmpl` 的另一半：`wire.tmpl("row", h.frame(...), params=["label"])` 注册模板，然后 `h.stamp(name="row", data={"label": "x"})` 在页面树里放置实例。
+一次完整上传仍是一个 loom：`loom > upload(tag="doc")` 把 `{doc: {name, size, type, value}}` 和其他字段打进同一帧上行（记录的 `value` 就是接缝返回的东西）。`h.stamp` 是 `tmpl` 的另一半：`wire.tmpl("row", h.frame(...), params=["label"])` 注册模板，然后 `h.stamp(name="row", data={"label": "x"})` 在页面树里放置实例。帧级的 `wire.stamp(name, data)` 实例化 op 模板——body 带 `action`（`set` / `append` / …）的 `tmpl`：`data` 走 `one_or_many`，一份参数 map 展开成一条动作，map 数组展开成一批按线上顺序 splice 到该位置（批的行同字段）。
 
 ### 缓存帧（`mode="hybrid"` / `mode="static"`）
 
@@ -390,7 +390,7 @@ async def login_view(ctx, state):                    # state: "login" | "signup"
 
 动作语义和各组件行为见 Fluxen 说明 §1–§2；reflux 的构造层是 `reflux.wire`。一帧**就是**动作列表（裸数组）；`ctx.emit(*ops)` / `Device.emit` 发一帧；`Device.send(frame)` 是所有出站帧经过的唯一门，ingest 边界把坏帧整帧拒绝（计入 `refused`、写日志、设备存活）。
 
-构造器拼写：`wire.draw(*ops)`（返回列表；拒绝空帧和超上限帧）、`wire.create(data)`、`wire.set(slot, data=None)`、`wire.append(slot, data, position=0)`、`wire.move(slot, id, position)`、`wire.remove(slot, id)`、`wire.patch(slot, path, value, op="replace", id=None)`、`wire.tmpl(name, data, params=())`、`wire.empty()`。八个动作是 `create`、`set`、`append`、`move`、`remove`、`patch`、`tmpl`、`empty`；构造期检查：每个节点的封闭性（未知字段拒绝）、一棵树一个 id、合法 JSON Pointer、每帧 1024 个操作（`MAX_OPS_PER_FRAME`）、槽名非空。
+构造器拼写：`wire.draw(*ops)`（返回列表；拒绝空帧和超上限帧）、`wire.create(data)`、`wire.set(slot, data=None)`、`wire.append(slot, data, position=0)`、`wire.move(slot, id, position)`、`wire.remove(slot, id)`、`wire.patch(slot, path, value, op="replace", id=None)`、`wire.tmpl(name, data, params=())`、`wire.stamp(name, data)`、`wire.empty()`。九个动作是 `create`、`set`、`append`、`move`、`remove`、`patch`、`tmpl`、`stamp`、`empty`；构造期检查：每个节点的封闭性（未知字段拒绝）、一棵树一个 id、合法 JSON Pointer、每帧 1024 个操作（`MAX_OPS_PER_FRAME`）、槽名非空。
 
 上行是 `{dest, id?, data}`；保留前缀是 `reflux:`（客户端的 `reflux:hello` 携带 `{path, query, token?}`，`reflux:nav` 携带 `{path, query}`）。框架自己应答 hello/nav；未注册的 dest 整帧拒绝并计数。槽活过 `create`——每条连接只播种一次列表（记在 `ctx.data` 或绑定信号），不要每次绘制都播种。
 

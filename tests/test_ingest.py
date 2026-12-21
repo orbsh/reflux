@@ -55,6 +55,15 @@ class TestTheFrame(unittest.TestCase):
             # A batch is one op, and a `set` with no payload is the empty form (fluxen ADR 0067).
             wire.append("rows", [h.text("two", id="r2"), h.text("three", id="r3")]),
             wire.set("notice"),
+            # Op templates: a registration whose body is an action, and a frame-level `stamp`
+            # carrying one parameter map or a batch of them (fluxen ADR 0037, amended).
+            wire.tmpl(
+                "op1",
+                {"action": "set", "slot": "$slot", "data": {"type": "text", "source": {"default": "$p"}}},
+                params=["slot", "p"],
+            ),
+            wire.stamp("op1", {"slot": "a", "p": "1"}),
+            wire.stamp("op1", [{"slot": "a", "p": "1"}, {"slot": "b", "p": "2"}]),
         )
         ingest.check_frame(good)  # returns: nothing to report
         self.assertIsInstance(good, list)
@@ -103,6 +112,15 @@ class TestTheFrame(unittest.TestCase):
             ("tmpl's body", {"action": "tmpl", "name": "t", "data": 1}, "not a node or a list"),
             ("tmpl's params", {"action": "tmpl", "name": "t", "params": "label", "data": {}}, "not a list of names"),
             ("tmpl's body text", {"action": "tmpl", "name": "t", "data": "{nope"}, "data is not JSON"),
+            ("stamp's name", {"action": "stamp", "name": "", "data": {}}, "'' is not a non-empty string"),
+            ("stamp's data", {"action": "stamp", "name": "t", "data": 1}, "not a parameter map or a list"),
+            ("stamp's batch item", {"action": "stamp", "name": "t", "data": [{"a": 1}, 2]}, "data[1] is int, not a parameter map"),
+            ("stamp needs data", {"action": "stamp", "name": "t"}, "'data' is required"),
+            (
+                "stamp's ragged batch",
+                {"action": "stamp", "name": "t", "data": [{"a": 1}, {"b": 2}]},
+                "data[1] names ['b'], not the same fields as data[0] (['a'])",
+            ),
             ("empty carries nothing", {"action": "empty", "data": 1}, "'data' is not a field"),
         ]
         for label, op, expects in cases:

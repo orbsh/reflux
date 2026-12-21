@@ -38,11 +38,17 @@ GOLDEN_ACTIONS = [
         "op": "append",
         "value": "!",
     },
+    {
+        "action": "stamp",
+        "name": "price",
+        "data": [{"slot": "a", "price": "1"}, {"slot": "b", "price": "2"}],
+    },
 ]
 
 GOLDEN_HEX = (
-    "020300000002019008060268690304726f777301200202723101900806036f6e650e04726f7773027231"
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c7401060121"
+    "040400000002019008060268690304726f777301200202723101900806036f6e651604726f7773027231"
+    "1a2f6368696c6472656e2f302f736f757263652f64656661756c740106012108057072696365020570"
+    "7269636504736c6f7402060131060161060132060162"
 )
 
 
@@ -57,7 +63,7 @@ class TestAccCodec(unittest.TestCase):
         self.assertEqual(decoded, GOLDEN_ACTIONS)
 
     def test_an_empty_action_list_is_version_count_only(self) -> None:
-        self.assertEqual(acc.encode_frame([]), b"\x02\x00")
+        self.assertEqual(acc.encode_frame([]), b"\x04\x00")
 
     def test_encode_for_picks_the_wire_the_connection_negotiated(self) -> None:
         self.assertEqual(acc.encode_for("acc", GOLDEN_ACTIONS), bytes.fromhex(GOLDEN_HEX))
@@ -68,8 +74,8 @@ class TestAccCodec(unittest.TestCase):
             acc.encode_for("cbor", GOLDEN_ACTIONS)
 
     def test_the_uplink_outflow_is_decoded_from_its_acc_frame(self) -> None:
-        # Version 2, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
-        frame = bytes.fromhex("02010268690137090101610302")
+        # Version 4, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
+        frame = bytes.fromhex("04010268690137090101610302")
         self.assertEqual(
             acc.decode_outflow_frame(frame),
             {"dest": "hi", "id": "7", "data": {"a": 1}},
@@ -83,11 +89,30 @@ class TestAccCodec(unittest.TestCase):
         self.assertEqual(acc.decode_uplink(raw), {"dest": "go", "data": {"n": 1}})
         self.assertEqual(acc.decode_uplink(raw.decode()), {"dest": "go", "data": {"n": 1}})
 
+    def test_a_stamp_batch_encodes_as_one_struct_array(self) -> None:
+        # Field names once in the header, then a value list per row: the same field name never
+        # appears twice in the encoded batch.
+        frame = [
+            {
+                "action": "stamp",
+                "name": "p",
+                "data": [{"slot": "a", "amount": "1"}, {"slot": "b", "amount": "2"}],
+            }
+        ]
+        blob = acc.encode_frame(frame)
+        self.assertEqual(blob.count(b"slot"), 1)
+        self.assertEqual(blob.count(b"amount"), 1)
+        self.assertEqual(acc.decode_frame(blob), frame)
+        # Rows naming different fields are not a batch and do not encode.
+        ragged = [{"action": "stamp", "name": "p", "data": [{"a": 1}, {"b": 2}]}]
+        with self.assertRaises(ValueError):
+            acc.encode_frame(ragged)
+
     def test_bad_input_is_a_value_error(self) -> None:
         with self.assertRaises(ValueError):
             acc.encode_frame([{"action": "no-such-action"}])
         with self.assertRaises(ValueError):
-            acc.decode_frame(b"\x02\x01\x07\x00")
+            acc.decode_frame(b"\x04\x01\x07\x00")
         with self.assertRaises(ValueError):
             acc.decode_uplink(b"\x02")
 

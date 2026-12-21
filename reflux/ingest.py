@@ -11,7 +11,7 @@ counter records the loss. Callers do the counting and the log line (they know th
 
 Where the closure comes from: `reflux/sdk/closed.py` (the generated models, themselves generated
 from `schema/accrete.schema.json`) plus value domains through `parse`. This file owns only the
-*frame's* own shape — the eight actions' field sets, which are the renderer's `content` crate, not
+*frame's* own shape — the nine actions' field sets, which are the renderer's `content` crate, not
 accrete's node vocabulary (`test_wire` pins the same shapes from the other side).
 
 Two boundaries stated rather than hidden:
@@ -51,6 +51,7 @@ OP_KEYS: dict[str, frozenset[str]] = {
     "remove": frozenset({"action", "slot", "id"}),
     "patch": frozenset({"action", "slot", "id", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "params", "data"}),
+    "stamp": frozenset({"action", "name", "data"}),
     "empty": frozenset({"action"}),
 }
 OP_REQUIRED: dict[str, frozenset[str]] = {
@@ -63,6 +64,7 @@ OP_REQUIRED: dict[str, frozenset[str]] = {
     "remove": frozenset({"action", "slot", "id"}),
     "patch": frozenset({"action", "slot", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "data"}),
+    "stamp": frozenset({"action", "name", "data"}),
     "empty": frozenset({"action"}),
 }
 
@@ -163,6 +165,38 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
                 _refuse("%s: data is not JSON (%s)", where, exc)
         elif not isinstance(body, (dict, list)):
             _refuse("%s: data is %s, not a node or a list of them", where, type(body).__name__)
+    elif action == "stamp":
+        # Op-template instantiation (fluxen ADR 0037, amended): `data` is `one_or_many` — one
+        # parameter map (one action) or a list of them (a batch). A batch instantiates one
+        # template, so its rows are one parameter struct: every row names the same fields
+        # (acc writes them as one struct array, field names once). The expansion happens in
+        # the renderer; the boundary checks only the wire shape.
+        _text(op["name"], f"{where}.name")
+        data = op["data"]
+        batch = isinstance(data, list)
+        items = data if batch else [data]
+        if not batch and not isinstance(data, dict):
+            _refuse(
+                "%s: data is %s, not a parameter map or a list of them",
+                where,
+                type(data).__name__,
+            )
+        for i, item in enumerate(items):
+            if not isinstance(item, dict):
+                _refuse(
+                    "%s: data[%d] is %s, not a parameter map",
+                    where,
+                    i,
+                    type(item).__name__,
+                )
+            if i and item.keys() != items[0].keys():
+                _refuse(
+                    "%s: data[%d] names %s, not the same fields as data[0] (%s) — a batch is one parameter struct",
+                    where,
+                    i,
+                    sorted(item),
+                    sorted(items[0]),
+                )
 
     if action in ("append", "move") and "position" in op:
         position = op["position"]

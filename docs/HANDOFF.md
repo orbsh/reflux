@@ -9,7 +9,7 @@
   七道旧门都已删除——**这个仓里没有第二个渲染器了**。
 - 一个页面：`www/` 是页面树，`/` 是它的根挂载，`/static/` 是它的资产树（`App.make_server` 自动挂，缺
   `static/` 就不挂）。深链与刷新都由根挂载的 `index.html` 接住，页面自己再向生产者要结构。
-- 帧只有一个方言：`reflux/wire.py`（accrete 的八个 action，**一帧就是这份数组**——没有信封）。`ops`／`ui`／
+- 帧只有一个方言：`reflux/wire.py`（accrete 的九个 action，**一帧就是这份数组**——没有信封）。`ops`／`ui`／
   `node` 随壳删除，**没有翻译层**。
 - fluxen：`main` @ d8dbc0f（下行叫 `slot`、上行叫 `dest`；信封归宿主；字段在 wire 上没有 `sink`、类型在 `kind` 里；`color` 字段与折起的 `picker` 都在这一版）。入口是 `mount(element, options)`，它**返回**这个实例的上行句柄 `{ send }`——`window.fluxen` 已经没有了（fluxen ADR 0062 §5）。
 - 渲染器包是 fluxen `42f28d4` 的发布件，落在 `www/static/vendor/fluxen/`——**这份包不入版本控制**（gitignore），仓里只有装它的 `tools/vendor.py`。装法一行：`python3 tools/vendor.py fetch`（取最新 release；离线用 `build --fluxen <path>`）。当前四个文件：`ui_leptos-581f7e2cb6910aa1.js`（100 548 B）、`ui_leptos-fda8196579f626d2_bg.wasm`（12 720 265 B）、`core.css`（53 298 B）、`custom.css`（6 295 B），共 12 880 406 B；本地树与 `versions.json` 逐字节一致（四个文件逐个比过 sha256 与大小）。
@@ -77,7 +77,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 
 ## 四、硬约束（这些轮踩出来的，别再踩）
 
-- **一个方言**：`reflux/wire.py` 是唯一的出帧层（accrete 的八个 action，帧就是数组）。没有第二个渲染器、
+- **一个方言**：`reflux/wire.py` 是唯一的出帧层（accrete 的九个 action，帧就是数组）。没有第二个渲染器、
   没有翻译层、没有信封。M1.7 之前的 `ops` 方言已随壳删除——别照着旧文档或旧提交把它写回来。
 - **入站只认动作数组**：对象（旧信封 `{ev, sender, content}`、壳的 `{op, …}`）整帧拒收，理由点名它看到的键
   （`ingest.check_frame`）。2026-10-29 起连「信封长什么样」都不在这一层判——线上没有信封。
@@ -129,7 +129,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 
 ```
 reflux/protocol.py             协议自己的两个数字：MAX_OPS_PER_FRAME、RESERVED_PREFIX
-reflux/wire.py                 出帧层：八个 action（帧就是数组）；生产者侧两条规则（上限、树内 id 唯一）
+reflux/wire.py                 出帧层：九个 action（帧就是数组）；生产者侧两条规则（上限、树内 id 唯一）
 reflux/ingest.py               入站校验：Device.send 的出帧门 + App.handle 的入站门，整帧拒收＋计数
 reflux/sdk/closed.py           闭集：从生成的模型算允许的键（取 alias），减 profile 的 hidden_attrs（style）
 reflux/sdk/_parse.py           手写：parse／dump 边界（dump 补 by_alias）与 Source／Sink 组装

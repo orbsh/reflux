@@ -1,7 +1,7 @@
 //! The minimal reflux producer SDK in Rust.
 //!
 //! Generated: [`types`] — one builder per type the profile exposes (see `tools/gen_rust.py`).
-//! Hand-written: [`wire`] — accrete's eight actions and the frame envelope, mirroring
+//! Hand-written: [`wire`] — accrete's nine actions and the frame envelope, mirroring
 //! `reflux/wire.py` line for line; [`landings`] — a closure as a sink, named at draw time, mirroring
 //! the Python side's `App._name_landings`.
 //!
@@ -18,4 +18,7 @@ pub mod wire;
 pub use landings::Landings;
 pub use markers::page;
 pub use types::*;
-pub use wire::*;
+// `wire::stamp` (the frame-level op-template action) is reached through its module: the bare
+// `stamp` at the crate root is the generated node builder (`types::stamp`), as in Python's
+// `h.stamp` vs `wire.stamp`.
+pub use wire::{append, create, draw, empty, move_row, patch, remove, set, tmpl};

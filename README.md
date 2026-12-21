@@ -50,7 +50,7 @@ interface does.
 | host | `reflux/app.py` | serves the page, owns devices, routes, the uplink registry |
 | page | `www/` | static shell + `reflux.js` runtime + the renderer loom (installed, not committed) |
 
-The wire between them is one dialect: accrete's eight actions, and a frame **is** the array of them —
+The wire between them is one dialect: accrete's nine actions, and a frame **is** the array of them —
 no envelope (the renderer decodes nothing else). `reflux/wire.py` is that layer, and it is the only
 place a frame is built.
 
@@ -492,7 +492,7 @@ route), or restart/reuse a fresh frame cache; `[extension.openalex]` overrides `
 
 ## The wire
 
-Eight actions. A frame **is** the list of them — a bare JSON array, with nothing wrapped around it. An
+Nine actions. A frame **is** the list of them — a bare JSON array, with nothing wrapped around it. An
 address inside the tree is a `slot` (`""` = the layout root); an uplink's landing point is a `dest`
 (`Outflow.dest`; a `sink` is the `Bind` that names it) — two words, because the directions are not
 symmetric: one writes into a place in the page, the other names a target on the host. `event` stays
@@ -506,7 +506,8 @@ with the DOM and with the host's own events; it never appears on this wire:
 | `move` | `slot`, `id`, `position` | reorder one row by identity |
 | `remove` | `slot`, `id` | drop a row by identity |
 | `patch` | `slot`, `path` (JSON Pointer), `op`, `value`, `id?` | change one value inside the addressed plane |
-| `tmpl` | `name`, `params`, `data` (a node, or its JSON text) | register a template: a tree with `$name` holes and the names it takes |
+| `tmpl` | `name`, `params`, `data` (a node tree or one action, or its JSON text) | register a template: a tree or an action with `$name` holes and the names it takes; a body naming an `action` is an op template, one naming a `type` is a node tree |
+| `stamp` | `name`, `data` (one parameter map, or a list of them) | instantiate an op template at this position: one map → one action, a list → a batch spliced in wire order |
 | `empty` | — | a no-op, for keeping a frame's shape |
 
 Rules the framework enforces rather than documents and forgets:

@@ -1,11 +1,17 @@
-"""The outbound frame layer: accrete's eight actions, verbatim.
+"""The outbound frame layer: accrete's nine actions, verbatim.
 
 Fields are the wire's, taken from the renderer's `content` crate: `create` / `set` carry
 `SetOp{slot, data?}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id, position}`,
 `remove` `RemoveOp{slot, id}`, `patch` `PatchOp{slot, id?, path, op, value}`, `tmpl`
-`InfluxTmpl{name, params, data}`, and `empty` carries nothing. (`report` and `inject` are gone:
-ADR 0031 §2 and ADR 0038 §1. `drop` is gone too: a slot's name ends with the empty form of `set`,
-fluxen ADR 0067.)
+`InfluxTmpl{name, params, data}`, `stamp` `StampOp{name, data}` and `empty` carries nothing.
+(`report` and `inject` are gone: ADR 0031 §2 and ADR 0038 §1. `drop` is gone too: a slot's name
+ends with the empty form of `set`, fluxen ADR 0067.)
+
+**Two kinds of template, one instantiation rule.** `tmpl` registers a definition — a body with
+`type` is a node tree (instantiated by a `stamp` node inside the tree), a body with `action` is an
+op template (instantiated by a `stamp` action in the frame; fluxen ADR 0037, amended). A `stamp`
+action's `data` is `one_or_many`: one parameter map expands to one action, a list of maps to a
+batch spliced in wire order at that position.
 
 **One action, two payload shapes.** `set` and `append` both take `data` as one node or as a list of
 them, because the verb already says what happens — `set` writes a slot whole, `append` adds — and the
@@ -46,10 +52,13 @@ __all__ = [
     "patch",
     "remove",
     "set",
+    "stamp",
     "tmpl",
 ]
 
-ACTIONS = frozenset({"create", "set", "append", "move", "remove", "patch", "tmpl", "empty"})
+ACTIONS = frozenset(
+    {"create", "set", "append", "move", "remove", "patch", "tmpl", "stamp", "empty"}
+)
 
 
 def _node(node: Any, what: str, seen: dict[str, str] | None = None) -> dict:
@@ -232,11 +241,13 @@ def patch(
 
 
 def tmpl(name: str, data: Any, *, params: Sequence[str] = ()) -> dict:
-    """Register a template: an Accrete tree with `$name` holes, and the names it takes.
+    """Register a template: a node tree or one action, with `$name` holes, and the names it takes.
 
     Registration is validation (ADR 0037): every `$name` in `data` must be one of `params` and every
-    param must be used, which the renderer checks when the op lands. `data` may be the tree itself or
-    its JSON text — the text form is what a hand-written frame carries.
+    param must be used, which the renderer checks when the op lands. A body with an `action` field
+    is an op template (instantiated by a `stamp` action); anything else is a node tree
+    (instantiated by a `stamp` node). `data` may be the tree itself or its JSON text — the text
+    form is what a hand-written frame carries.
     """
     if not isinstance(name, str) or not name:
         raise ValueError(f"tmpl: the name must be a non-empty string, got {name!r}")
@@ -251,6 +262,26 @@ def tmpl(name: str, data: Any, *, params: Sequence[str] = ()) -> dict:
     if any(not isinstance(p, str) or not p for p in names):
         raise ValueError(f"tmpl {name!r}: params are names, got {names!r}")
     return {"action": "tmpl", "name": name, "params": names, "data": data}
+
+
+def stamp(name: str, data: Any) -> dict:
+    """Instantiate an op template at this position in the action list (fluxen ADR 0037, amended).
+
+    `data` is `one_or_many`: one parameter map expands to one action, a list of maps expands to a
+    batch spliced in wire order where the `stamp` sits. `[]` expands to no action.
+    """
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"stamp: the name must be a non-empty string, got {name!r}")
+    one_or_many = isinstance(data, (list, tuple))
+    items = list(data) if one_or_many else [data]
+    if any(not isinstance(item, dict) for item in items):
+        raise ValueError(
+            f"stamp {name!r}: data is one parameter map or a list of them, got {type(data).__name__}"
+            if not one_or_many
+            else f"stamp {name!r}: every parameter set must be an object, got {items!r}"
+        )
+    payload = [dict(item) for item in items] if one_or_many else dict(items[0])
+    return {"action": "stamp", "name": name, "data": payload}
 
 
 def empty() -> dict:

@@ -11,7 +11,7 @@ Layering, so imports never cycle:
   sdk._parse          the boundary: `parse` / `dump`, and the assembly of a value channel
                       (`source` in, `sink` out — ADR 0031)
   sdk.closed          the closure walk — the one vocabulary list the boundary reads
-  wire                accrete's eight actions, and the `draw` frame that carries them
+  wire                accrete's nine actions, and the `draw` frame that carries them
   channel / dests / app / server  the producer: the page tree, the channel route, the registry
   routes / cli        the page table (a path declared where its handler is) and the printing of it
 

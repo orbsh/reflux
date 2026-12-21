@@ -1,9 +1,9 @@
-//! The outbound frame layer: accrete's eight actions, verbatim.
+//! The outbound frame layer: accrete's nine actions, verbatim.
 //!
 //! Fields are the wire's, taken from the renderer's `content` crate: `create` / `set` carry
 //! `SetOp{slot, data?}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id,
 //! position}`, `remove` `RemoveOp{slot, id}`, `patch` `PatchOp{slot, id?, path, op, value}`, `tmpl`
-//! `InfluxTmpl{name, data}`, and `empty` carries nothing. `inject` and `report` are gone (ADR 0031
+//! `InfluxTmpl{name, params, data}`, `stamp` `StampOp{name, data}`, and `empty` carries nothing. `inject` and `report` are gone (ADR 0031
 //! §2, ADR 0038 §1); `drop` is gone too — a slot's name ends with the empty form of `set` (fluxen
 //! ADR 0067).
 //!
@@ -125,6 +125,19 @@ pub fn tmpl(name: &str, params: &[&str], data: Value) -> Value {
             Value::Array(params.iter().map(|each| s(each)).collect()),
         );
     }
+    put(&mut op, "data", data);
+    Value::Object(op)
+}
+
+/// Instantiate an op template at this position in the action list (fluxen ADR 0037, amended).
+///
+/// `data` is `one_or_many`: one parameter map expands to one action, a list of maps to a batch
+/// spliced in wire order where the `stamp` sits. A batch's rows name the same fields (one
+/// template's params) — a row naming different fields is refused by the server and the encoder.
+pub fn stamp(name: &str, data: Value) -> Value {
+    let mut op = Map::new();
+    put(&mut op, "action", s("stamp"));
+    put(&mut op, "name", s(name));
     put(&mut op, "data", data);
     Value::Object(op)
 }

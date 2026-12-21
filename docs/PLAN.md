@@ -298,6 +298,14 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试：`tests/test_stores.py` 的 `FakeCollection.put` 带 `replace`，断言 document["value"] 是结构化值、schema `cold_fields` 为空、不可存的值报错；全量 688 例通过。真实 okm-py（按改动后的 core 重建 okm-0.3.0 轮子）在 fjall 与 redb 上跑通嵌套 dict/list/bool/null/float/负数/顶层标量往返、覆盖写、关闭重开持久、2^100 与 set 的拒绝
 - [x] 实测（同机、Python 3.14.10、10k 次中位数、值 `{"n":42,"label":"counter"}`，含全部换算、不含 JSON 编解码）：fjall save 7.72 / load 4.74 µs（旧 JSON 串 + `put_value`：11.15 / 5.60）；redb save 230.05 / load 3.80 µs（旧 244.4 / 2.18——动态段要读两个槽并解码嵌套 map，load 略慢，换来结构化存储）
 
+## op 级模板与帧级 `stamp` 动作（fluxen acc v3→v4，2026-12-21，已落地）
+
+- [x] 渲染器跟到 fluxen `77033f6`（v0.7.5，acc v4）：`Content::Stamp(StampOp{name, data})`——`data` 走 `one_or_many`（一份参数 map → 一条动作，数组 → 一批 splice 进动作列表）；`tmpl` 的 body 带 `action` 注册进按连接的 op 表（洞 ↔ params 一对一，洞作空串时 body 须解析成一条动作），带 `type` 仍是节点表；`stamp` 的批在 acc 里编成一个 struct array（`acc::Records`：字段名一次 + 每行一个值列表，行与行字段不一致编码与入站都拒收）；动作 kind 3 → 4 位、版本字节 `0x02` → `0x03` → `0x04`
+- [x] `reflux/wire.py`：新增 `stamp(name, data)`；`ACTIONS` 与动作表加 `stamp`；`sdks/rust/src/wire.rs` 同步 `stamp`；`reflux/ingest.py`：`stamp` 进字段集与必填键，校验名字、参数 map 或 map 数组、批内行同字段；`reflux/acc.py` `VERSION = 4`
+- [x] `bindings/acc-py/Cargo.lock` 刷到 fluxen `77033f6`，`tools/build_acc.py` 重建 `reflux/_acc.so`（1 890 088 B）；DevTools golden 与版本字节同步在 fluxen 侧
+- [x] 测试：`test_wire.py` 的 `stamp` 形状与拒收；`test_ingest.py` 的 op 模板注册 + 单/批 `stamp` 合法帧与拒收（含参差批）；`test_acc.py` golden 加 `stamp` 动作（批次字段名只出现一次、参差批编码拒收、版本 4）；`test_snapshots.py`、`test_openalex_extension.py` 的 `blob[0]` 改 4；全量 691 例通过
+- [x] 文档：`README{,.zh-CN}.md` 动作表加 `stamp`、`tmpl` 行改两态；`docs/DESIGN.md` 动作表、词表、M1.4/M1.5 计数同步；`docs/HANDOFF.md` 同步
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

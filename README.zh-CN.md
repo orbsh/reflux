@@ -43,7 +43,7 @@
 | 宿主（host） | `reflux/application.py` | 伺服页面、持有设备、路由与上行落点注册表 |
 | 页面（page） | `www/` | 静态外壳 + `reflux.js` runtime + 渲染器 loom（安装得到，不入库） |
 
-它们之间的线只有一种方言：accrete 的八个动作；一帧**就是**这些动作组成的数组——没有信封
+它们之间的线只有一种方言：accrete 的九个动作；一帧**就是**这些动作组成的数组——没有信封
 （渲染器不解码别的东西）。`reflux/wire.py` 就是这一层，也是唯一构造帧的地方。
 
 ## 为什么页面在这里画
@@ -441,7 +441,7 @@ WS 实时绘制。刷新数据后要失效帧索引（`app.snapshots.delete_rout
 
 ## 线上格式（wire）
 
-八个动作。一帧**就是**它们的列表——一个裸 JSON 数组，外面没有信封。树里的地址是 `slot`
+九个动作。一帧**就是**它们的列表——一个裸 JSON 数组，外面没有信封。树里的地址是 `slot`
 （`""` = 布局根）；上行的落点是 `dest`（`Outflow.dest`；`sink` 是命名它的 `Bind`）——两个词，
 因为两个方向不对称：一个写进页面里的位置，一个命名宿主上的目标。`event` 留给 DOM 和宿主自己的
 事件；它从不出现在这条线上：
@@ -454,7 +454,8 @@ WS 实时绘制。刷新数据后要失效帧索引（`app.snapshots.delete_rout
 | `move` | `slot`, `id`, `position` | 按身份重排一行 |
 | `remove` | `slot`, `id` | 按身份删一行 |
 | `patch` | `slot`, `path`（JSON Pointer）, `op`, `value`, `id?` | 改寻址平面内的一个值 |
-| `tmpl` | `name`, `params`, `data`（节点或其 JSON 文本） | 注册模板：带 `$name` 洞和参数名的树 |
+| `tmpl` | `name`, `params`, `data`（节点树或一条动作，或其 JSON 文本） | 注册模板：带 `$name` 洞和参数名的树或动作；body 带 `action` 是 op 模板，带 `type` 是节点树 |
+| `stamp` | `name`, `data`（一份参数 map，或一组） | 在当前位置实例化 op 模板：一份 map → 一条动作，数组 → 一批，按线上顺序 splice |
 | `empty` | — | 空操作，用来保持帧的形状 |
 
 框架强制执行而不是写在文档里就忘的规则：

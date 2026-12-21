@@ -109,6 +109,20 @@ class TestShapes(unittest.TestCase):
             {"action": "tmpl", "name": "t1", "params": [], "data": {"type": "text"}},
         )
 
+    def test_stamp_instantiates_an_op_template_one_or_many(self) -> None:
+        """A frame-level `stamp`'s data is one parameter map or a list of them (ADR 0037, amended)."""
+        self.assertEqual(
+            wire.stamp("price", {"slot": "p0", "price": "￥1"}),
+            {"action": "stamp", "name": "price", "data": {"slot": "p0", "price": "￥1"}},
+        )
+        params = [{"slot": "p0", "price": "￥1"}, {"slot": "p1", "price": "￥2"}]
+        self.assertEqual(
+            wire.stamp("price", params),
+            {"action": "stamp", "name": "price", "data": params},
+        )
+        self.assertEqual(wire.stamp("price", [])["data"], [])
+        self.assertEqual(wire.draw(wire.stamp("price", {}))[0]["action"], "stamp")
+
     def test_empty_carries_nothing(self) -> None:
         self.assertEqual(wire.empty(), {"action": "empty"})
 
@@ -149,6 +163,15 @@ class TestRefusals(unittest.TestCase):
             lambda: wire.set("", h.text("x")),
             lambda: wire.remove("rows", ""),
             lambda: wire.tmpl("", "{}"),
+        ):
+            with self.assertRaises(ValueError):
+                call()
+
+    def test_a_stamp_needs_a_name_and_parameter_maps(self) -> None:
+        for call in (
+            lambda: wire.stamp("", {"a": 1}),
+            lambda: wire.stamp("t", "not-a-map"),
+            lambda: wire.stamp("t", [1]),
         ):
             with self.assertRaises(ValueError):
                 call()

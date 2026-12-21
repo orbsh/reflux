@@ -31,9 +31,9 @@ __all__ = [
     "looks_like_acc",
 ]
 
-# The frame's first byte is the format version (`crates/acc`: VERSION = 2). Kept as a name for
+# The frame's first byte is the format version (`crates/acc`: VERSION = 4). Kept as a name for
 # the static transport's content-type choice.
-VERSION = 2
+VERSION = 4
 
 
 class AccError(ValueError):
@@ -41,7 +41,7 @@ class AccError(ValueError):
 
 
 def encode_frame(actions: list[dict]) -> bytes:
-    """Encode one action list as the `acc` binary frame: `[0x02][varint count][action…]`."""
+    """Encode one action list as the `acc` binary frame: `[VERSION][varint count][action…]`."""
     if not isinstance(actions, (list, tuple)):
         raise AccError(f"a frame is an action list, got {type(actions).__name__}")
     try:
