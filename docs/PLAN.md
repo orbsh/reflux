@@ -312,7 +312,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 页面 runtime：`www/static/reflux.js` 新增 `signedUploadAdapter(signUrl)`（POST 签名 JSON 带 token/abort → 按 `{url, method?, headers?, credentials?, key?}` XHR PUT/POST 原始字节 → 2xx 后 `key` 存在 resolve `{key}`，否则 resolve 响应体）与 `bootOptions()` 的 `upload.sign` 分支；multipart 适配器不变
 - [x] 扩展 `extensions/s3_upload/{ext.toml,extension.py}`：boto3 实现 `reflux.upload_sign`；配置 `bucket` 必填、`prefix`/`region`/`endpoint_url`/`path_style`/`expires=600`/`require_user=true`；key 服务端生成 `<prefix><uuid4hex>-<安全化 basename>`；`generate_presigned_url("put_object", Params={Bucket, Key, ContentType}, ExpiresIn)`；返回 `{url, method:"PUT", headers:{"Content-Type": ...}, key}`；缺 boto3 提示 `reflux[s3]`
 - [x] 测试：`tests/test_upload.py` 加签名接缝/boot 三态/互斥/端点形状/透传/500/token；新增 `tests/test_s3_upload.py`（假 boto3 测加载、签名答案、key 形状、兼容参数、payload 校验、配置拒绝、互斥）；`tests/test_devices_and_mounts.py` 加 `Request.query` 长/重复值；离线 708 例通过、`gen_sdk.py --check` 通过；`tools/gate_upload.py` 真 Chromium 7 → 11 条（直传签名/PUT、direct record value、签名拒绝、console error）全绿
-- [x] 文档：新增 `docs/adr/0014-upload-can-be-direct-to-object-storage.md`；ADR 0011 的 boot 描述改三态并指向 0014；`docs/DESIGN.md` 上传节改两模式；`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步（含直传配置示例与 gate 注释）；`pyproject.toml` 的 `s3` extra 注释更新
+- [x] 文档：新增 `docs/adr/0014-upload-can-be-direct-to-object-storage.md`；扩展用法文档 `extensions/s3_upload/README.md`；ADR 0011 的 boot 描述改三态并指向 0014；`docs/DESIGN.md` 上传节改两模式；`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步（含直传配置示例与 gate 注释）；`pyproject.toml` 的 `s3` extra 注释更新
 
 ## acc 独立成仓，下游切到 git 依赖（acc v0.3.0，wire v5，2026-12-21，已落地）
 

@@ -444,7 +444,8 @@ extensions.load(
 presigned PUT 会把 `Content-Type` 签进去，所以桶要配页面来源的 CORS（含 PUT）并且 PUT 的头要
 和签名答案给的一致；presigned PUT 不限制对象大小（要硬限就用桶策略或 PostObject policy）。凭据
 走 boto3 的正常链。给 S3 之外的存储签名时，用同样的答案形状自己注册
-`@app.hooks.reflux.upload_sign` 即可。
+`@app.hooks.reflux.upload_sign` 即可。完整用法（配置字段、桶 CORS、认证、排错）见
+`extensions/s3_upload/README.md`。
 
 ### 不需要 purge 的失效
 

@@ -491,7 +491,8 @@ is `{"key": "<object key>"}`. The presigned PUT signs `Content-Type`, so configu
 the page origin and PUT, and send the same header the sign reply names; a presigned PUT does not
 enforce a maximum object size (use a bucket policy or a PostObject policy if you need one).
 Credentials come from boto3's normal chain. To sign for anything other than S3, register
-`@app.hooks.reflux.upload_sign` yourself with the same answer shape.
+`@app.hooks.reflux.upload_sign` yourself with the same answer shape. Full usage (config fields,
+bucket CORS, auth, troubleshooting): `extensions/s3_upload/README.md`.
 
 ### Invalidation without purging
 
