@@ -46,9 +46,9 @@ GOLDEN_ACTIONS = [
 ]
 
 GOLDEN_HEX = (
-    "070400000002019008070268690304726f777301200202723101900807036f6e651604726f7773027231"
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c740107012108057072696365020570"
-    "7269636504736c6f7402070131070161070132070162"
+    "080400000002019008070268690304726f777301200202723101900807036f6e651604726f7773027231"
+    "1a2f6368696c6472656e2f302f736f757263652f64656661756c740107012108057072696365020473"
+    "6c6f7405707269636502070161070131070162070132"
 )
 
 
@@ -63,7 +63,7 @@ class TestAccCodec(unittest.TestCase):
         self.assertEqual(decoded, GOLDEN_ACTIONS)
 
     def test_an_empty_action_list_is_version_count_only(self) -> None:
-        self.assertEqual(acc.encode_frame([]), b"\x07\x00")
+        self.assertEqual(acc.encode_frame([]), b"\x08\x00")
 
     def test_encode_for_picks_the_wire_the_connection_negotiated(self) -> None:
         self.assertEqual(acc.encode_for("acc", GOLDEN_ACTIONS), bytes.fromhex(GOLDEN_HEX))
@@ -74,8 +74,8 @@ class TestAccCodec(unittest.TestCase):
             acc.encode_for("cbor", GOLDEN_ACTIONS)
 
     def test_the_uplink_outflow_is_decoded_from_its_acc_frame(self) -> None:
-        # Version 7, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
-        frame = bytes.fromhex("070102686901370a0101610402")
+        # Version 8, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
+        frame = bytes.fromhex("080102686901370a0101610402")
         self.assertEqual(
             acc.decode_outflow_frame(frame),
             {"dest": "hi", "id": "7", "data": {"a": 1}},
@@ -112,7 +112,7 @@ class TestAccCodec(unittest.TestCase):
         with self.assertRaises(ValueError):
             acc.encode_frame([{"action": "no-such-action"}])
         with self.assertRaises(ValueError):
-            acc.decode_frame(b"\x07\x01\x07\x00")
+            acc.decode_frame(b"\x08\x01\x07\x00")
         with self.assertRaises(ValueError):
             acc.decode_uplink(b"\x02")
 
