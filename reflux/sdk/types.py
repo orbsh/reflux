@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "Input", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Link", "Loom", "Panel", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -412,35 +412,6 @@ class Image(BaseModel):
     type: Literal['image'] = 'image'
 
 
-class Input(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    attrs: ClassAttr | None = None
-    emit: Emit | None = Field(
-        None,
-        description="When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is\nwhat makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.\nTiming, not addressing: `source`/`tag` say where the value lives, this says when it is heard.",
-    )
-    id: str | None = None
-    kind: InputKind | None = Field(
-        None,
-        description="What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field\nhas one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own\ndiscriminator on the wire. Absent = text.",
-    )
-    multiline: bool | None = Field(
-        None, description='Multi-line is a layout of the field, not a different node.'
-    )
-    placeholder: Source | None = Field(
-        None,
-        description='Second value: the placeholder text (literal or slot) — the channel\n`textarea` used to carry on its own type.',
-    )
-    source: Source | None = None
-    tag: str | None = Field(
-        None,
-        description="The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
-    )
-    type: Literal['input'] = 'input'
-
-
 class LoomAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     flatten: bool | None = Field(
@@ -534,6 +505,31 @@ class TilesAttr(BaseModel):
     )
 
 
+class Picker(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    attrs: PickerAttr | None = None
+    emit: Emit | None = Field(
+        None,
+        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
+    )
+    id: str | None = None
+    kind: PickerKind | None = Field(
+        None,
+        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
+    )
+    options: Source | None = Field(
+        None, description='Second value: the option rows (list plane).'
+    )
+    source: Source | None = None
+    tag: str | None = Field(
+        None,
+        description="The field's name inside an enclosing loom (same rule as `input`).",
+    )
+    type: Literal['picker'] = 'picker'
+
+
 class Button(BaseModel):
     attrs: ButtonAttr | None = None
     children: list[Accrete] | None = Field(
@@ -573,6 +569,39 @@ class Frame(BaseModel):
     type: Literal['frame'] = 'frame'
 
 
+class Input(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    attrs: ClassAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="Inline content drawn inside the field's box, before the editable element (ADR 0082): tags,\nchips, a prefix glyph. Content, not the value — `source`/`tag` still own the value and\nchildren take no part in packing or reset. A tag list that arrives at runtime is a\nslot-bound `tiles` or `frame` child.",
+    )
+    emit: Emit | None = Field(
+        None,
+        description="When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is\nwhat makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.\nTiming, not addressing: `source`/`tag` say where the value lives, this says when it is heard.",
+    )
+    id: str | None = None
+    kind: InputKind | None = Field(
+        None,
+        description="What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field\nhas one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own\ndiscriminator on the wire. Absent = text.",
+    )
+    multiline: bool | None = Field(
+        None, description='Multi-line is a layout of the field, not a different node.'
+    )
+    placeholder: Source | None = Field(
+        None,
+        description='Second value: the placeholder text (literal or slot) — the channel\n`textarea` used to carry on its own type.',
+    )
+    source: Source | None = None
+    tag: str | None = Field(
+        None,
+        description="The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
+    )
+    type: Literal['input'] = 'input'
+
+
 class Link(BaseModel):
     attrs: LinkAttr | None = None
     children: list[Accrete] | None = Field(
@@ -609,32 +638,6 @@ class Panel(BaseModel):
         description='While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both\nfloats when it is declared, and by `inline` for its initial open state (it is always in the\nflow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:\nthis says whether the area is *there*, not what it holds — the body is the `children`, a bound\nframe of its own when the content is data (ADR 0030).',
     )
     type: Literal['panel'] = 'panel'
-
-
-class Picker(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    attrs: PickerAttr | None = None
-    children: list[Accrete] | None = None
-    emit: Emit | None = Field(
-        None,
-        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
-    )
-    id: str | None = None
-    kind: PickerKind | None = Field(
-        None,
-        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
-    )
-    options: Source | None = Field(
-        None, description='Second value: the option rows (list plane).'
-    )
-    source: Source | None = None
-    tag: str | None = Field(
-        None,
-        description="The field's name inside an enclosing loom (same rule as `input`).",
-    )
-    type: Literal['picker'] = 'picker'
 
 
 class Svg(BaseModel):
@@ -742,19 +745,19 @@ TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
 Image.model_rebuild()
-Input.model_rebuild()
 LoomAttr.model_rebuild()
 PanelAttr.model_rebuild()
 Path.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
+Picker.model_rebuild()
 Button.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()
+Input.model_rebuild()
 Link.model_rebuild()
 Loom.model_rebuild()
 Panel.model_rebuild()
-Picker.model_rebuild()
 Svg.model_rebuild()
 Tiles.model_rebuild()
 Tree.model_rebuild()

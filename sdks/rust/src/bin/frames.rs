@@ -168,7 +168,7 @@ fn home() -> Value {
         &[
             text(Some("回声"), None, None, None, None, None, Some(TextVariant::Heading3)),
             text(Some("一个输入框的出口是它所在的那个组：回车让组把 {字段: 值} 发给组的 sink，字段自己的 `tag` 就是键。"), None, None, None, None, None, Some(TextVariant::Muted)),
-            loom(&[input(None, None, None, None, None, None, None, None, Some("name"), Some("name-input"))], None, None, // flatten,
+            loom(&[input(None, None, None, None, None, None, None, None, Some("name"), Some("name-input"), None)], None, None, // flatten,
                 None, // reset
                 None, // selector
                 None, // sends
@@ -203,8 +203,8 @@ fn home() -> Value {
             // The credential loom speaks the framework's verb: this app never sees the password.
             loom(&[
                     frame(&[
-                            input(None, None, None, None, None, None, None, None, Some("user"), Some("f-user")),
-                            input(None, None, None, None, None, field_kind("password"), None, None, Some("pass"), Some("f-pass")),
+                            input(None, None, None, None, None, None, None, None, Some("user"), Some("f-user"), None),
+                            input(None, None, None, None, None, field_kind("password"), None, None, Some("pass"), Some("f-pass"), None),
                         ], None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "8px"})), None, None, None, None, Some("login-fields"), None),
                     frame(&[press("登录")], None, Some(&["rx-login-press"]), None, None, None, None, None, None, Some("login-press"), None),
                 ], None, None, // flatten,
@@ -295,6 +295,7 @@ fn login_surface() -> Value {
                         None,
                         Some("user"),
                         Some("auth-user"),
+                        None,
                     ),
                     input(
                         None,
@@ -307,6 +308,7 @@ fn login_surface() -> Value {
                         None,
                         Some("pass"),
                         Some("auth-pass"),
+                        None,
                     ),
                     press("确认登录"),
                 ],

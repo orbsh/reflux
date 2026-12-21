@@ -99,7 +99,10 @@ class UnionTest(unittest.TestCase):
         for const, cls in (("frame", "Frame"), ("panel", "Panel"), ("tiles", "Tiles"),
                            ("picker", "Picker"), ("entry", "Entry"), ("svg", "Svg")):
             with self.subTest(type=const):
-                node = sdk.parse({"type": const, "children": []})
+                sample = minimal_sample(const, cls)
+                if const != "picker":  # ADR 0082: a picker no longer carries children
+                    sample["children"] = []
+                node = sdk.parse(sample)
                 self.assertEqual(type(node).__name__, cls)
 
     def test_round_trip_keeps_what_the_wire_said(self):
@@ -369,6 +372,29 @@ class ProfileTest(unittest.TestCase):
             self.assertEqual(wire["children"][0]["source"]["default"], "↑")
         self.assertNotIn("children", sdk.dump(sdk.button("plain")))
         self.assertNotIn("children", sdk.dump(sdk.link("plain", href="/x")))
+
+    def test_input_takes_inline_children_inside_its_box(self):
+        """ADR 0082: an input's `children` is inline content inside the field box beside the
+        value channel (`source`/`tag`); a picker no longer takes `children` at all."""
+        chip = sdk.frame(sdk.text("rust"), sdk.text("×"), horizontal=True)
+        node = sdk.input(tag="q", children=[chip], source=Slot("draft"))
+        wire = sdk.dump(node)
+        self.assertIsInstance(node, sdk.types.Input)
+        self.assertEqual([n["type"] for n in wire["children"]], ["frame"])
+        self.assertEqual(wire["children"][0]["children"][0]["source"]["default"], "rust")
+        self.assertEqual(wire["source"]["slot"], "draft")
+        self.assertNotIn("children", sdk.dump(sdk.input(tag="q")))
+        # The wire refuses a child outside the union, and so does the model.
+        with self.assertRaises(pydantic.ValidationError):
+            sdk.input(tag="q", children=["not a node"])
+        with self.assertRaises(pydantic.ValidationError):
+            sdk.parse({"type": "input", "children": [{"type": "nope"}]})
+        # Picker's dead children field is gone: the schema refuses it on the wire and the builder
+        # has no keyword for it.
+        with self.assertRaises(pydantic.ValidationError):
+            sdk.parse({"type": "picker", "children": []})
+        with self.assertRaises(TypeError):
+            sdk.picker(children=[])
 
     def test_a_grid_is_tiles_with_typed_attrs(self):
         """ADR 0031 §4 / 0035: `fields` projects an entry's fields; `dir`, `wrap`, `window`, `step`,

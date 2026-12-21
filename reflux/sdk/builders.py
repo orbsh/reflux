@@ -242,12 +242,13 @@ def input(
     placeholder: Any = None,
     tag: str | None = None,
     id: str | None = None,
+    children: list[Accrete] | None = None,
 ) -> Input:
     """Build a `input` node (the wire type `input`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, selector=selector)
     source = as_source(source, constants=False)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, id=id, emit=emit, kind=kind, multiline=multiline, tag=tag), Input)
+    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, emit=emit, kind=kind, multiline=multiline, tag=tag), Input)
 
 
 def upload(

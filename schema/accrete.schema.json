@@ -547,6 +547,16 @@
             }
           ]
         },
+        "children": {
+          "description": "Inline content drawn inside the field's box, before the editable element (ADR 0082): tags,\nchips, a prefix glyph. Content, not the value — `source`/`tag` still own the value and\nchildren take no part in packing or reset. A tag list that arrives at runtime is a\nslot-bound `tiles` or `frame` child.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "emit": {
           "anyOf": [
             {
@@ -1017,15 +1027,6 @@
             {
               "type": "null"
             }
-          ]
-        },
-        "children": {
-          "items": {
-            "$ref": "#"
-          },
-          "type": [
-            "array",
-            "null"
           ]
         },
         "emit": {

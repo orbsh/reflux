@@ -741,7 +741,7 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -761,6 +761,11 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = children {
+        if !v.is_empty() {
+            put(&mut node, "children", array(v));
+        }
     }
     if let Some(v) = emit {
         put(&mut node, "emit", v.clone());
