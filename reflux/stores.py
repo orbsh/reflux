@@ -141,17 +141,19 @@ class SqliteStore:
             self._db.close()
 
 
-# The okm-py table: a fixed-width 16-byte hashed key (two u64 fields) -> one JSON string. okm
-# requires key fields to be fixed width, so the (user, key) pair is addressed by the first 16 bytes
-# of sha256("user\0key"). The schema is data (a CollectionSchema export), not a Python DSL class,
-# so importing reflux never needs the optional package.
+# The okm-py table: a fixed-width 16-byte hashed key (two u64 fields) -> one value in the dynamic
+# segment. okm requires key fields to be fixed width, so the (user, key) pair is addressed by the
+# first 16 bytes of sha256("user\0key"). No payload field is declared: a stored value is JSON whose
+# shape varies per row, so it rides the dynamic segment under the name `value` as okm's Variant
+# tree — names interned once per table in the vocabulary, typed binary values, no JSON text (okm
+# ADR-0092). The schema is data (a CollectionSchema export), not a Python DSL class, so importing
+# reflux never needs the optional package.
 _OKM_NS = 1
 _OKM_SCHEMA_JSON = (
     '{"key_len":16,"key_fields":['
     '{"name":"k0","ty":"U64","width":8,"offset":0,"tag":null,"default":null,"expect_len":null},'
     '{"name":"k1","ty":"U64","width":8,"offset":8,"tag":null,"default":null,"expect_len":null}],'
-    '"layout_version":1,"hot_width":0,"payload_header_len":3,"hot_fields":[],'
-    '"cold_fields":[{"name":"value","ty":"Str","width":0,"offset":0,"tag":0,"default":null,"expect_len":null}],'
+    '"layout_version":1,"hot_width":0,"hot_fields":[],"cold_fields":[],'
     '"slots":{"primary":0,"dynamic":1,"field_vocab_id":2,"field_vocab_name":3,'
     '"predicate_vocab_id":4,"predicate_vocab_name":5,"declared_index_base":16385,'
     '"declared_reduce_base":20481,"declared_lead_base":24577}}'
@@ -163,13 +165,16 @@ class OkmStore:
 
     `engine="fjall"` opens a directory (+ keyspace `name`, the LSM engine, the write-heavy default);
     `engine="redb"` opens one database file (read-deterministic; each write commits a redb
-    transaction).    The row is the same JSON value as the other backends: the key is the first 16 bytes
-    of sha256(`user` NUL `key`), and the sole declared payload field `value` holds the JSON
-    string. okm-py's one-field verbs (`put_value`/`fetch_value`, ADR-0090) write and read that
-    scalar without a Python dict round trip; the key fields stay out of the document (a declared
-    key field named in the map would ride the dynamic segment, adding a vocabulary write to every
-    save). okm requires fixed-width key fields, so the pair is hashed rather than stored verbatim
-    — a collision needs 2^64 work per pair, well past what a page's stored value risks.
+    transaction).    The row is the same JSON value as the other backends: the key is the first 16
+    bytes of sha256(`user` NUL `key`), and the value rides the dynamic segment under the name
+    `value` as okm's `Variant` tree — structured storage (field names interned once per table,
+    typed binary values), not a JSON string (okm ADR-0092). A value must therefore fit okm's JSON
+    value model: null, bool, int in the `u64`/`i64` range, float, str, list or dict; an integer
+    outside 64 bits raises `TypeError`. `put(..., replace=True)` writes the whole document and
+    `fetch` reads it back, so no JSON codec runs here. The key fields stay out of the document —
+    they are the `pkey` argument. okm requires fixed-width key fields, so the pair is hashed rather
+    than stored verbatim — a collision needs 2^64 work per pair, well past what a page's stored value
+    risks.
 
     okm-py is not published to a package index (it ships wheels on okm's GitHub releases, or builds
     with maturin), so the import failure names the package and how it is installed.
@@ -193,11 +198,6 @@ class OkmStore:
             raise RuntimeError(
                 "the okm store needs okm-py with `Store` (okm 0.3+); this `okm` module is older"
             )
-        if not all(hasattr(okm.Collection, name) for name in ("put_value", "fetch_value")):
-            raise RuntimeError(
-                "the okm store needs okm-py with the one-field verbs "
-                "`Collection.put_value`/`fetch_value` (okm 0.3.0+, ADR-0090)"
-            )
         self._engine = engine.lower()
         self._name = name
         if self._engine == "fjall":
@@ -206,8 +206,8 @@ class OkmStore:
             store = okm.Store.redb(str(path))
         else:
             raise ValueError(f"unknown okm engine {engine!r}: fjall, redb")
-        self._store = store
-        self._table = okm.Collection(store, okm.Schema(_OKM_SCHEMA_JSON), _OKM_NS)
+        self._store: Any = store
+        self._table: Any = okm.Collection(store, okm.Schema(_OKM_SCHEMA_JSON), _OKM_NS)
         self._table.ensure_layout()
 
     @staticmethod
@@ -215,13 +215,17 @@ class OkmStore:
         return hashlib.sha256(f"{user}\x00{key}".encode("utf-8")).digest()[:16]
 
     def load(self, user: str, key: str) -> Any | None:
-        payload = self._table.fetch_value(self._key(user, key))
-        if payload is None:
-            return None
-        return json.loads(payload)
+        document = self._table.fetch(self._key(user, key))
+        return None if document is None else document.get("value")
 
     def save(self, user: str, key: str, value: Any) -> None:
-        self._table.put_value(self._key(user, key), _encode(user, key, value))
+        try:
+            self._table.put(self._key(user, key), {"value": value}, replace=True)
+        except TypeError as error:
+            raise TypeError(
+                f"store({key!r}) for user {user!r}: a stored value must be representable in okm's "
+                f"JSON value model ({error}); store the value and let a view draw the node"
+            ) from error
 
     def close(self) -> None:
         self._table = None

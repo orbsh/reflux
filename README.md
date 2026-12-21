@@ -633,9 +633,11 @@ so it is the tolerated backend, not the recommended one.
 The interface is two calls (`load(user, key)`, `save(user, key, value)`), so a KV engine, Redis and SQL
 are three shapes of the same thing and no page changes. A named backend is an extra, not a dependency:
 `pip install reflux[redis]` — the library itself stays `memory` plus the standard library's `sqlite`.
-The `okm` backend needs okm-py (`import okm`) with the one-field verbs (`Collection.put_value`/
-`fetch_value`, okm ADR-0090); it ships wheels on okm's GitHub releases rather than a package index,
-so it is installed beside reflux (`OkmStore` names it when it is missing or too old).
+The `okm` backend needs okm-py (`import okm`); it ships wheels on okm's GitHub releases rather than a
+package index, so it is installed beside reflux (`OkmStore` names it when it is missing or too old).
+It stores each value in okm's dynamic segment as a structured `Variant` tree (okm ADR-0092), not as
+JSON text, so a value must fit okm's JSON value model: null, bool, int in the `u64`/`i64` range,
+float, str, list or dict.
 
 `@app.on(slot)` stays for the landing points whose name must exist before any page is drawn: a slot
 with **several sources**, an identity that belongs to a row rather than to the page, the framework's own

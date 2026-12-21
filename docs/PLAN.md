@@ -282,7 +282,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux/stores.py`：删 `FjallStore`/`pyfjall`，加 `OkmStore`，后端名 `"okm"`：`make_store("okm", {"path": …, "engine": "fjall"|"redb", "name": "reflux"})`；内嵌 okm CollectionSchema（`key_len` 16 = 两个 u64，取 `sha256("user\\0key")` 前 16 字节；cold 字段 `value` 存 JSON 串），ns=1，构造后 `ensure_layout()`；okm-py 只在打开后端时 import（缺包时报 `okm-py`，不影响库导入）
 - [x] `pyproject.toml`：删 `fjall` extra（okm-py 只在 GitHub release 发轮子、不在包索引，装法写在注释与 `OkmStore` 的报错里）；`requires-python` 回到 `>=3.11`（3.12 的唯一原因是 pyfjall 的 floor）；`uv lock` 去掉 pyfjall；README 依赖要求同步
 - [x] 测试：`tests/test_stores.py` 的 pyfjall 替身换成 `okm` 假模块（`Schema`/`Store`/`Collection`），覆盖 fjall/redb 选择、16 字节 key 派生与 document 只含 value、JSON 往返、signal 走通、缺包提示、未知后端名列表
-- [x] 实测（Python 3.14.10、同机、10k 次中位数、值 `{"n":42,"label":"counter"}`，含 `json.dumps`/`loads`）：pyfjall fjall save 5.48 / load 4.65 µs；okm-py fjall（OkmStore，已改用 okm-py 的单字段动词 `put_value`/`fetch_value` 与 core 无面 replace 跳过旧行）11.15 / 5.60 µs；okm-py redb（OkmStore）244.4 / 2.18 µs（每次 put 一个 redb 写事务提交）。第一版把 key 字段 k0/k1 也写进 document，merge 走 dynamic segment + 字段名词汇表（save 16.80 / load 8.64）；只写 `{"value": …}` 后 10.90 / 6.03；再换 okm-py one-field verbs（ADR-0090）后 load 5.60、save 在 json+key 哈希噪声内。绑定地板（20k 次）：ephemeral `put_value`/`fetch_value` 2.78 / 0.94 对 `put` merge / `fetch` 3.25 / 1.27；fjall 5.56 / 1.58 对 6.04 / 2.98。okm-py 已用 core 为表声明编译的 EntryLayout；`TablePlan` 只在 `open()` 编译、不进 put/fetch 热路；旧行读/merge/扫面/dynamic 读都在一次 pyo3 调用的 Rust 内，跨界的是 document 对象；原生 dynamic 段可省 json.dumps/loads，但 okm `Variant` 拒 >u64/i64 整数（负数已在 okm 修复），不适合作任意 JSON 值，仍存 JSON 串
+- [x] 实测（Python 3.14.10、同机、10k 次中位数、值 `{"n":42,"label":"counter"}`，含 `json.dumps`/`loads`）：pyfjall fjall save 5.48 / load 4.65 µs；okm-py fjall（OkmStore，已改用 okm-py 的单字段动词 `put_value`/`fetch_value` 与 core 无面 replace 跳过旧行）11.15 / 5.60 µs；okm-py redb（OkmStore）244.4 / 2.18 µs（每次 put 一个 redb 写事务提交）。第一版把 key 字段 k0/k1 也写进 document，merge 走 dynamic segment + 字段名词汇表（save 16.80 / load 8.64）；只写 `{"value": …}` 后 10.90 / 6.03；再换 okm-py one-field verbs（ADR-0090）后 load 5.60、save 在 json+key 哈希噪声内。绑定地板（20k 次）：ephemeral `put_value`/`fetch_value` 2.78 / 0.94 对 `put` merge / `fetch` 3.25 / 1.27；fjall 5.56 / 1.58 对 6.04 / 2.98。okm-py 已用 core 为表声明编译的 EntryLayout；`TablePlan` 只在 `open()` 编译、不进 put/fetch 热路；旧行读/merge/扫面/dynamic 读都在一次 pyo3 调用的 Rust 内，跨界的是 document 对象；原生 dynamic 段可省 json.dumps/loads，但 okm `Variant` 拒 >u64/i64 整数（负数已在 okm 修复），当时仍存 JSON 串（2026-12-21 起改用动态段，见下）
 - [x] 文档：`README{,.zh-CN}.md`、`docs/DESIGN.md`、`llms{,.zh-CN}.txt`、`reflux/application.py` 的示例注释同步
 
 ## 命中路径不探测 blob 存在；CDN 只用回源（2026-12-20，已落地）
@@ -291,6 +291,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `extensions/s3_cache/extension.py` 文档明确 CDN 是回源（origin-pull）缓存、对象存储是唯一后端，源站不推送/预热；`S3BlobStore.exists` 改私有 `_present`（只用于上传去重）
 - [x] 测试：`tests/test_snapshots.py` 新增「索引有效时本地 blob 被删：帧入口仍 302、跟随下载 404、页面不重新物化」；`tests/test_fragments.py` 新增片段索引同样不探测；去掉对 `exists` 的断言；全量 687 例通过、`gen_sdk.py --check` 通过
 - [x] 文档：新增 `docs/adr/0013-cdn-origin-pull-and-no-blob-probes.md`（回源 CDN 必须与 S3/本地存储一起用、拒绝推送/预热与读路径存在性探测）；`docs/DESIGN.md`、`docs/ideas/static-materializer.md`、`README.md`、`README.zh-CN.md` 同步去掉旧 `exists`/预热表述
+
+## 存储改用 okm 动态段（2026-12-21，已落地）
+
+- [x] `reflux/stores.py`：`OkmStore` 的 schema 去掉声明的 cold `value` 字段（只剩两个 u64 key 字段），值改存动态段：document 仍是 `{"value": …}`，走 okm-py 的 `put(..., replace=True)` / `fetch`，`json.dumps`/`loads` 去掉；值须落在 okm 的 JSON 值模型里（null/bool/`u64` 或 `i64` 范围的 int/float/str/list/dict），拒绝时 `save` 把 okm-py 的 TypeError 包成点名 (user, key) 的消息。okm 侧 ADR-0092 撤销了为旧声明字段形状加的「无面 replace 跳过旧行」
+- [x] 测试：`tests/test_stores.py` 的 `FakeCollection.put` 带 `replace`，断言 document["value"] 是结构化值、schema `cold_fields` 为空、不可存的值报错；全量 688 例通过。真实 okm-py（按改动后的 core 重建 okm-0.3.0 轮子）在 fjall 与 redb 上跑通嵌套 dict/list/bool/null/float/负数/顶层标量往返、覆盖写、关闭重开持久、2^100 与 set 的拒绝
+- [x] 实测（同机、Python 3.14.10、10k 次中位数、值 `{"n":42,"label":"counter"}`，含全部换算、不含 JSON 编解码）：fjall save 7.72 / load 4.74 µs（旧 JSON 串 + `put_value`：11.15 / 5.60）；redb save 230.05 / load 3.80 µs（旧 244.4 / 2.18——动态段要读两个槽并解码嵌套 map，load 略慢，换来结构化存储）
 
 ## 开放问题（待方案/实现）
 

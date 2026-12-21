@@ -229,15 +229,11 @@ class FakeCollection:
         self.layout += 1
         return {}
 
-    def put(self, pkey: bytes, document: dict) -> None:
-        self.store.rows[pkey] = dict(document)
-
-    def put_value(self, pkey: bytes, value: object) -> None:
-        self.store.rows[pkey] = {"value": value}
-
-    def fetch_value(self, pkey: bytes) -> object | None:
-        document = self.store.rows.get(pkey)
-        return None if document is None else document["value"]
+    def put(self, pkey: bytes, document: dict, replace: bool = False) -> None:
+        if replace:
+            self.store.rows[pkey] = dict(document)
+        else:
+            self.store.rows.setdefault(pkey, {}).update(document)
 
     def fetch(self, pkey: bytes) -> dict | None:
         document = self.store.rows.get(pkey)
@@ -295,6 +291,11 @@ class ByName(unittest.TestCase):
         self.assertEqual(collection.ns, 1)
         self.assertEqual(collection.layout, 1, "the table is stamped once at open")
         self.assertEqual(collection.schema.data["key_len"], 16)
+        self.assertEqual(
+            collection.schema.data["cold_fields"],
+            [],
+            "no declared payload field: the value rides the dynamic segment (ADR-0092)",
+        )
 
     def test_okm_can_pick_redb(self) -> None:
         with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
@@ -317,7 +318,24 @@ class ByName(unittest.TestCase):
         (pkey, document), = rows.items()
         self.assertEqual(pkey, hashlib.sha256(b"ada\x00counter.step").digest()[:16])
         self.assertEqual(list(document), ["value"], "the key fields stay out of the document")
-        self.assertEqual(json.loads(document["value"]), {"n": 3, "tags": ["a"]})
+        self.assertEqual(
+            document["value"],
+            {"n": 3, "tags": ["a"]},
+            "the value is stored structured, not as a JSON string",
+        )
+
+    def test_okm_names_a_value_it_cannot_store(self) -> None:
+        with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
+            store = OkmStore("/tmp/reflux-store")
+
+        def refuse(pkey: bytes, document: dict, replace: bool = False) -> None:
+            raise TypeError("field `value`: an undeclared name takes str / int / float / ...")
+
+        store._table.put = refuse  # type: ignore[method-assign]
+        with self.assertRaises(TypeError) as caught:
+            store.save("ada", "counter.step", {1, 2})
+        self.assertIn("store('counter.step') for user 'ada'", str(caught.exception))
+        self.assertIn("must be representable", str(caught.exception))
 
     def test_a_signal_stores_through_okm(self) -> None:
         with unittest.mock.patch.dict(sys.modules, {"okm": fake_okm()}):
