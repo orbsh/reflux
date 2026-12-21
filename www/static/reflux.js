@@ -588,6 +588,100 @@ function uploadAdapter(url) {
     });
 }
 
+// A direct upload's bytes go straight from the page to object storage; reflux only signs the trip.
+// The sign endpoint answers `{url, method?, headers?, key?}`: the browser PUTs (or POSTs) the raw
+// file to `url` and, when `key` is present, the field's record `value` is `{key}` (else the object
+// store's response body, JSON-parsed when possible).
+function signedUploadAdapter(signUrl) {
+  return (file, call = {}) =>
+    new Promise((resolve, reject) => {
+      if (call.signal && call.signal.aborted) {
+        reject(new Error("upload aborted"));
+        return;
+      }
+      const ask = new XMLHttpRequest();
+      const xhr = new XMLHttpRequest();
+      const fail = (status, text) => {
+        const tail = (text || "").slice(0, 200);
+        reject(new Error(`upload failed: HTTP ${status}${tail ? " " + tail : ""}`));
+      };
+      const abort = () => {
+        ask.abort();
+        xhr.abort();
+      };
+      if (call.signal) call.signal.addEventListener("abort", abort, { once: true });
+      ask.open("POST", signUrl, true);
+      ask.setRequestHeader("Content-Type", "application/json");
+      const token = remembered();
+      if (token) ask.setRequestHeader("X-Reflux-Token", token);
+      ask.onload = () => {
+        if (ask.status < 200 || ask.status >= 300) {
+          fail(ask.status, ask.responseText);
+          return;
+        }
+        if (call.signal && call.signal.aborted) {
+          reject(new Error("upload aborted"));
+          return;
+        }
+        let issued;
+        try {
+          issued = JSON.parse(ask.responseText || "{}");
+        } catch (e) {
+          reject(new Error(`sign reply is not JSON: ${e}`));
+          return;
+        }
+        if (!issued || typeof issued.url !== "string" || !issued.url) {
+          reject(new Error("sign reply has no url"));
+          return;
+        }
+        const headers = { ...(issued.headers || {}) };
+        const lowered = Object.keys(headers).map((name) => name.toLowerCase());
+        if (file.type && !lowered.includes("content-type")) headers["Content-Type"] = file.type;
+        xhr.open(issued.method || "PUT", issued.url, true);
+        for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+        if (issued.credentials === true) xhr.withCredentials = true;
+        if (call.onProgress && xhr.upload) {
+          xhr.upload.onprogress = (event) => {
+            call.onProgress(event.loaded, event.lengthComputable ? event.total : 0);
+          };
+        }
+        xhr.onload = () => {
+          if (xhr.status < 200 || xhr.status >= 300) {
+            fail(xhr.status, xhr.responseText);
+            return;
+          }
+          if (issued.key !== undefined) {
+            resolve({ key: issued.key });
+            return;
+          }
+          const text = xhr.responseText || "";
+          if (!text) {
+            resolve(null);
+            return;
+          }
+          try {
+            resolve(JSON.parse(text));
+          } catch {
+            resolve(text);
+          }
+        };
+        xhr.onerror = () => reject(new Error("upload failed: network error"));
+        xhr.onabort = () => reject(new Error("upload aborted"));
+        xhr.send(file);
+      };
+      ask.onerror = () => reject(new Error("upload failed: network error"));
+      ask.onabort = () => reject(new Error("upload aborted"));
+      ask.send(
+        JSON.stringify({
+          ...(call.id ? { id: call.id } : {}),
+          name: file.name,
+          size: file.size,
+          type: file.type,
+        }),
+      );
+    });
+}
+
 /** The boot options for `mount()`: read the host's config once, then decide the upload hook. */
 export async function bootOptions() {
   const boot = { ...BOOT, hooks: { ...BOOT.hooks } };
@@ -595,8 +689,12 @@ export async function bootOptions() {
     const response = await fetch(base + "/_reflux/boot", { cache: "no-store" });
     if (response.ok) {
       const config = await response.json();
-      if (config && config.upload && config.upload.url) {
-        boot.hooks.upload = uploadAdapter(config.upload.url);
+      if (config && config.upload) {
+        if (config.upload.sign) {
+          boot.hooks.upload = signedUploadAdapter(config.upload.sign);
+        } else if (config.upload.url) {
+          boot.hooks.upload = uploadAdapter(config.upload.url);
+        }
       }
       if (config && config.snapshot && config.snapshot.entry) {
         if (config.snapshot.mode === "static" && config.snapshot.uplink) {

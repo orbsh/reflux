@@ -1,0 +1,12 @@
+name = "s3_upload"
+namespace = "s3_upload"
+api = 1
+entry = "extension.py"
+
+# Sign browser uploads straight to an S3-compatible bucket (S3, OSS via endpoint_url).
+# Required: bucket. Override in the host config under `[extension.s3_upload]`.
+[setting]
+prefix = ""
+path_style = false
+expires = 600
+require_user = true

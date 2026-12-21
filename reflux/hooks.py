@@ -132,6 +132,20 @@ class Upload(Point):
     mode = "read"
 
 
+class UploadSign(Point):
+    """`(request, payload) -> JSON value | Response`: where a direct upload gets its target URL (ADR 0014).
+
+    Fired over HTTP, not the socket: the page posts `{id?, name, size, type}` as JSON and the
+    framework hands the handler the request's facts (the token-resolved `request.user`) plus that
+    object. The returned value is JSON-encoded as the sign answer the page reads (`url`, optional
+    `method`, `headers`, `key`); a `Response` or `(status, body)` passes through unchanged, so a
+    refusal (401, 400, 413, ...) shows its message in the field.
+    """
+
+    uniq = True
+    mode = "read"
+
+
 class RefluxHook(Group):
     """reflux's own points. Prefixed in the table (`reflux.*`) because the table is shared."""
 
@@ -140,6 +154,7 @@ class RefluxHook(Group):
     login_request: LoginRequest
     shell: Shell
     upload: Upload
+    upload_sign: UploadSign
 
 
 class Hooks(Group):

@@ -41,6 +41,7 @@ __all__ = [
     "TOKEN_SLOT",
     "UPLINK_PATH",
     "UPLOAD_PATH",
+    "UPLOAD_SIGN_PATH",
 ]
 
 # There is no heartbeat name here, and no probe to answer: liveness belongs to the socket. The server pings
@@ -117,12 +118,15 @@ SIGNUP = f"{RESERVED_PREFIX}signup"
 LOGOUT = f"{RESERVED_PREFIX}logout"
 AUTH_VERBS = (LOGIN, SIGNUP, LOGOUT)
 
-# The framework's two page-to-host HTTP paths (ADR 0074): the boot config the page reads once before
-# mounting (so a page knows whether the app declared an upload seam, and where it lives), and the
-# upload endpoint the page's `hooks.upload` posts bytes to. They are framework paths, not an
-# application's: the boot name is fixed; the upload mount is the `UPLOAD` sentinel in `App.mounts`
-# and can be moved by unmount + mount (the boot answer follows the sentinel).
+# The framework's page-to-host HTTP paths (ADR 0074, ADR 0014): the boot config the page reads once
+# before mounting (so a page knows whether the app declared an upload seam or an upload signer, and
+# where the endpoint lives), the upload endpoint the page's `hooks.upload` posts bytes to, and the
+# signing endpoint a direct-upload adapter asks for a one-time target URL. They are framework paths,
+# not an application's: the boot name is fixed; the upload and sign mounts are the `UPLOAD` / `SIGN`
+# sentinels in `App.mounts` and can be moved by unmount + mount (the boot answer follows the
+# sentinel).
 UPLOAD_PATH = "/_reflux/upload"
+UPLOAD_SIGN_PATH = "/_reflux/upload/sign"
 BOOT_PATH = "/_reflux/boot"
 
 # Snapshot cache paths (the frame entry and the immutable blob tree). Framework paths, like the

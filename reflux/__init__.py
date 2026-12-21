@@ -57,6 +57,7 @@ from .protocol import (
     TOKEN_SLOT,
     UPLINK_PATH,
     UPLOAD_PATH,
+    UPLOAD_SIGN_PATH,
 )
 from .routes import Match, Route, Routes, RoutesError, discover
 from .sdk import builders
@@ -115,6 +116,7 @@ __all__ = [  # noqa: PLE0604
     "SIGNUP",
     "LOGOUT",
     "UPLOAD_PATH",
+    "UPLOAD_SIGN_PATH",
     "BOOT_PATH",
     "FRAME_PATH",
     "CACHE_PATH",

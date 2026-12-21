@@ -54,6 +54,10 @@ CHANNEL = object()
 # table, put there when the app declares `reflux.upload`, movable by unmount + mount.
 UPLOAD = object()
 
+# The upload-signing endpoint (ADR 0014) — where a direct-upload page gets its one-time target URL.
+# Same shape as UPLOAD: put in the mount table when the app declares `reflux.upload_sign`.
+SIGN = object()
+
 # aiohttp's typed keys for what a request needs to reach: strings would warn on every run, and a
 # typo in one would be a KeyError at request time rather than at import.
 APP_KEY: web.AppKey = web.AppKey("reflux", object)
@@ -356,6 +360,9 @@ def build_application(
         if route is UPLOAD:
             return await _upload(app, request)
 
+        if route is SIGN:
+            return await _upload_sign(app, request)
+
         if route is not None and not isinstance(route, (str, Path)):
             return await _route(app, route, page, request)
 
@@ -461,7 +468,7 @@ async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.R
     facts = Request(
         method=request.method,
         path=page,
-        query={key: list(values) for key, values in request.query.items()},
+        query=_query(request),
         headers=headers,
         peer=request.remote,
         body=await request.read() if length else b"",
@@ -475,6 +482,11 @@ async def _route(app: Any, route: Any, page: str, request: web.Request) -> web.R
         print(f"[http] route {page!r} raised: {bad!r}", flush=True)
         return web.Response(status=500, text="the route raised")
     return _response(as_response(answered))
+
+
+def _query(request: web.Request) -> dict[str, list[str]]:
+    """The request's query with every value of a repeated key, blanks kept (the Request contract)."""
+    return parse_qs(request.rel_url.raw_query_string, keep_blank_values=True)
 
 
 def _user_of(app: Any, headers: Mapping[str, str]) -> str | None:
@@ -515,7 +527,7 @@ async def _upload(app: Any, request: web.Request) -> web.Response:
     facts = Request(
         method=request.method,
         path=request.path,
-        query={key: list(values) for key, values in request.query.items()},
+        query=_query(request),
         headers=headers,
         peer=request.remote,
         user=_user_of(app, headers),
@@ -528,6 +540,49 @@ async def _upload(app: Any, request: web.Request) -> web.Response:
         traceback.print_exc()
         print(f"[upload] handler raised: {bad!r}", flush=True)
         return web.Response(status=500, text="the upload handler raised")
+    if isinstance(answer, Response):
+        return _response(answer)
+    if isinstance(answer, tuple) and len(answer) == 2:
+        return _response(as_response(answer))
+    return web.Response(
+        status=200,
+        body=json.dumps(answer, ensure_ascii=False, default=str).encode("utf-8"),
+        content_type="application/json",
+    )
+
+
+async def _upload_sign(app: Any, request: web.Request) -> web.Response:
+    """The framework's upload-signing endpoint: JSON intent in, the signer's JSON out (ADR 0014)."""
+    if request.method != "POST":
+        return web.Response(status=405, text="upload sign requests are POSTs here")
+    handler = app.hook("upload_sign")
+    if handler is None:
+        return web.Response(status=404, text="no upload sign handler")
+    raw = await request.read()
+    try:
+        payload = json.loads(raw.decode("utf-8")) if raw else None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return web.Response(status=400, text="JSON body expected")
+    if not isinstance(payload, dict):
+        return web.Response(status=400, text="the sign request must be a JSON object")
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    facts = Request(
+        method=request.method,
+        path=request.path,
+        query=_query(request),
+        headers=headers,
+        peer=request.remote,
+        body=raw,
+        user=_user_of(app, headers),
+    )
+    try:
+        answer = await maybe(handler, facts, payload)
+    except asyncio.CancelledError:
+        raise
+    except Exception as bad:  # noqa: BLE001 — a sign handler's defect is a refusal, not a crash
+        traceback.print_exc()
+        print(f"[upload sign] handler raised: {bad!r}", flush=True)
+        return web.Response(status=500, text="the upload sign handler raised")
     if isinstance(answer, Response):
         return _response(answer)
     if isinstance(answer, tuple) and len(answer) == 2:

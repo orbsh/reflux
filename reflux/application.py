@@ -91,6 +91,7 @@ from .protocol import (
     TOKEN_SLOT,
     UPLINK_PATH,
     UPLOAD_PATH,
+    UPLOAD_SIGN_PATH,
     content_digest,
 )
 from .routes import Match, Routes, page_of
@@ -99,7 +100,7 @@ from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
 from .sdk.types import Accrete
-from .server import CHANNEL, UPLOAD, Response, make_server
+from .server import CHANNEL, SIGN, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
 from .snapshots import SnapshotCache, frame_bytes, pure_policy, validate_pure
@@ -715,8 +716,24 @@ def _adopt_login(app: App, handler: Callable) -> None:
 
 def _adopt_upload(app: App, handler: Callable) -> None:
     """An upload seam puts the framework's upload route in the mount table (absent = no route)."""
+    if any(route is SIGN for route in app.mounts.values()):
+        raise RuntimeError(
+            "an upload signer is already mounted; the page has one upload adapter — declare "
+            "either the upload seam or an upload signer, not both"
+        )
     if not any(route is UPLOAD for route in app.mounts.values()):
         app.mount(UPLOAD_PATH, UPLOAD)
+
+
+def _adopt_upload_sign(app: App, handler: Callable) -> None:
+    """An upload signer puts the framework's signing route in the mount table (ADR 0014)."""
+    if any(route is UPLOAD for route in app.mounts.values()):
+        raise RuntimeError(
+            "an upload seam is already mounted; the page has one upload adapter — declare "
+            "either the upload seam or an upload signer, not both"
+        )
+    if not any(route is SIGN for route in app.mounts.values()):
+        app.mount(UPLOAD_SIGN_PATH, SIGN)
 
 
 class Seams(Hooks):
@@ -866,6 +883,7 @@ class App:
         self.hooks.on_add("reflux.shell", _adopt_shell)
         self.hooks.on_add("reflux.login", _adopt_login)
         self.hooks.on_add("reflux.upload", _adopt_upload)
+        self.hooks.on_add("reflux.upload_sign", _adopt_upload_sign)
         # The chain's first method: the token the client kept from an earlier login. Framework-owned
         # but not special — an extension's method may sit before it (priority) or after it (ADR 0009).
         # Registered even when this app has no `Auth` yet: tokens appear when the app declares a
@@ -1273,13 +1291,27 @@ class App:
         return self.hooks.hook(name if name.startswith("reflux.") else f"reflux.{name}")
 
     def boot(self) -> dict[str, Any]:
-        """What the page reads before mounting (ADR 0074): the upload endpoint, when one is mounted.
+        """What the page reads before mounting (ADR 0074, ADR 0014): how uploads leave the page.
 
-        `None` is the honest answer for an app with no upload seam — the page installs no
-        `hooks.upload` and the renderer keeps the field disabled, rather than posting into a 404.
+        `None` is the honest answer for an app with neither an upload seam nor an upload signer —
+        the page installs no `hooks.upload` and the renderer keeps the field disabled, rather than
+        posting into a 404. A seam answers `{"url": <path>}` (bytes go through reflux); a signer
+        answers `{"sign": <path>}` (bytes go straight to object storage). Both is a contradiction
+        the page cannot choose between, so it is refused.
         """
         upload = next((path for path, route in self.mounts.items() if route is UPLOAD), None)
-        config: dict[str, Any] = {"upload": {"url": upload} if upload is not None else None}
+        sign = next((path for path, route in self.mounts.items() if route is SIGN), None)
+        if upload is not None and sign is not None:
+            raise RuntimeError(
+                "both an upload seam and an upload signer are mounted; the page has one upload adapter"
+            )
+        if upload is not None:
+            upload_config: dict[str, Any] | None = {"url": upload}
+        elif sign is not None:
+            upload_config = {"sign": sign}
+        else:
+            upload_config = None
+        config: dict[str, Any] = {"upload": upload_config}
         if self.snapshots is not None:
             snapshot: dict[str, Any] = {"entry": FRAME_PATH, "mode": self.mode}
             if self.mode == "hybrid":

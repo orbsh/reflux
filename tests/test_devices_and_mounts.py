@@ -171,6 +171,27 @@ class TestTheTable(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(body), {"where": "/status", "queried": {"x": ["1"]}})
 
+    def test_request_query_keeps_long_and_repeated_values(self):
+        app = bare_app()
+
+        @app.mount("/echo")
+        def echo(request):
+            return json.dumps({"queried": request.query})
+
+        with Served(app) as served:
+            code, body = served.get("/echo?key=direct/abc-note.txt&tags=one&tags=two&blank=")
+        self.assertEqual(code, 200)
+        self.assertEqual(
+            json.loads(body),
+            {
+                "queried": {
+                    "key": ["direct/abc-note.txt"],
+                    "tags": ["one", "two"],
+                    "blank": [""],
+                }
+            },
+        )
+
     def test_the_channel_can_be_moved(self):
         app = bare_app()
         app.unmount("/ws")
