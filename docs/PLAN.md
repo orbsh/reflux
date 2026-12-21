@@ -314,6 +314,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 测试：`tests/test_upload.py` 加签名接缝/boot 三态/互斥/端点形状/透传/500/token；新增 `tests/test_s3_upload.py`（假 boto3 测加载、签名答案、key 形状、兼容参数、payload 校验、配置拒绝、互斥）；`tests/test_devices_and_mounts.py` 加 `Request.query` 长/重复值；离线 708 例通过、`gen_sdk.py --check` 通过；`tools/gate_upload.py` 真 Chromium 7 → 11 条（直传签名/PUT、direct record value、签名拒绝、console error）全绿
 - [x] 文档：新增 `docs/adr/0014-upload-can-be-direct-to-object-storage.md`；ADR 0011 的 boot 描述改三态并指向 0014；`docs/DESIGN.md` 上传节改两模式；`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步（含直传配置示例与 gate 注释）；`pyproject.toml` 的 `s3` extra 注释更新
 
+## acc 独立成仓，下游切到 git 依赖（acc v0.3.0，wire v5，2026-12-21，已落地）
+
+- [x] fluxen `8c8cdda`：仓内 `crates/acc` 和 `accrete_macro` 的 `AccWire` 删除，`acc`/`acc_derive` 改钉 `github.com/orbsh/acc`（v0.3.0，`VERSION` 4 → 5）；devtools/decoder 改依赖 acc git 仓并重建 `acc_decoder.wasm`（141 500 B），golden/版本字节 `0x04` → `0x05`
+- [x] reflux：`bindings/acc-py` 的 `acc` 改钉 `github.com/orbsh/acc`（`accrete`/`content` 仍钉 fluxen main `8c8cdda`）；`reflux/acc.py` `VERSION = 5`；`tests/test_acc.py` golden 与空帧/上行字节、`test_snapshots.py`、`test_openalex_extension.py` 的版本字节改 5；`tools/build_acc.py` 重建 `reflux/_acc.so`（1 894 488 B）；全量 708 例通过、`gen_sdk.py --check` 通过
+- [x] 测试：`python3 -m unittest discover -s tests -t .` 708 例通过（`ResourceWarning` 来自测试内 sqlite/tempfile，非失败）
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

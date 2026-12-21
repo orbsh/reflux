@@ -2,9 +2,8 @@
 """Build reflux's PyO3 wire codec (`bindings/acc-py`) beside the package.
 
 The extension is a build product of this checkout, not tracked source: `reflux/_acc.so` is
-compiled from `bindings/acc-py` against fluxen's `acc`/`content` crates (git, branch main) and
-copied into the package so `import reflux.acc` works from a checkout, an editable install and a
-wheel alike. Run after pulling fluxen changes:
+compiled from `bindings/acc-py` against the pinned `acc` crate (github.com/orbsh/acc) and fluxen's
+`accrete`/`content` crates (git, branch main) and copied into the package so `import reflux.acc` works from a checkout, an editable install and a wheel alike. Run after pulling acc/fluxen changes:
 
     python3 tools/build_acc.py            # cargo build --release + copy
     python3 tools/build_acc.py --check    # fail when the .so is missing or older than sources

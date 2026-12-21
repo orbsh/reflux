@@ -31,9 +31,9 @@ __all__ = [
     "looks_like_acc",
 ]
 
-# The frame's first byte is the format version (`crates/acc`: VERSION = 4). Kept as a name for
+# The frame's first byte is the format version (the pinned acc crate: VERSION = 5). Kept as a name for
 # the static transport's content-type choice.
-VERSION = 4
+VERSION = 5
 
 
 class AccError(ValueError):
