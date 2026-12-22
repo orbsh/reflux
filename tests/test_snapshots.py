@@ -73,6 +73,19 @@ class TestPurePolicy(unittest.TestCase):
         _, route = self.route({"query": True, "mod": 100})
         self.assertEqual(pure_policy(route), {"query": True, "mod": 100})
 
+    def test_query_names_are_a_declared_key_contract(self) -> None:
+        _, route = self.route({"query": ["sort", "page"]})
+        self.assertEqual(pure_policy(route), {"query": ("page", "sort"), "mod": None})
+        _, empty = self.route({"query": []})
+        self.assertEqual(pure_policy(empty), {"query": False, "mod": None})
+
+    def test_a_bad_query_contract_is_refused_with_the_route_name(self) -> None:
+        for value in ("sort", 1, [1], [""], ["sort", "sort"], {"sort": True}):
+            _, route = self.route({"query": value})
+            with self.assertRaises(ValueError) as caught:
+                pure_policy(route)
+            self.assertIn("/x", str(caught.exception))
+
     def test_an_unknown_key_is_refused_with_the_route_name(self) -> None:
         _, route = self.route({"queery": True})
         with self.assertRaises(ValueError) as caught:
@@ -153,6 +166,11 @@ class TestStorageSeams(unittest.TestCase):
             query_key({"tag": ["a", "b"], "q": ["1"]}),
             (("q", ("1",)), ("tag", ("a", "b"))),
         )
+        self.assertEqual(
+            query_key({"sort": ["asc"], "utm": ["x"]}, names=("sort",)),
+            (("sort", ("asc",)),),
+        )
+        self.assertEqual(query_key({"utm": ["x"]}, names=("sort",)), ())
 
     def test_the_cap_evicts_the_oldest_and_lookup_refreshes(self) -> None:
         index = MemoryRouteIndex(max_entries=2)
@@ -297,6 +315,34 @@ class TestMaterialization(unittest.TestCase):
         self.assertEqual(run_sync(app.snapshots.resolve("/list", {"sort": ["asc"]})), asc)
         self.assertIn("sorted asc", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(asc)), ensure_ascii=False))
         self.assertIn("sorted desc", json.dumps(acc_codec.decode_frame(app.snapshots.blobs.get(desc)), ensure_ascii=False))
+
+    def test_declared_query_names_key_the_page_and_undeclared_params_do_not(self) -> None:
+        app = fresh_app()
+        calls: list[tuple[str, ...]] = []
+
+        @app.page("/list", pure={"query": ["sort"]})
+        def listing(ctx, match):
+            calls.append(tuple(ctx.query.get("utm", [])))
+            picked = ctx.query.get("sort", ["asc"])[0]
+            return h.frame(h.text(f"sorted {picked}"))
+
+        asc = run_sync(app.snapshots.resolve("/list", {"sort": ["asc"], "utm": ["1"]}))
+        self.assertEqual(len(calls), 2)  # materialize + birth check
+        again = run_sync(app.snapshots.resolve("/list", {"utm": ["2"], "sort": ["asc"]}))
+        self.assertEqual(again, asc)
+        self.assertEqual(len(calls), 2)  # the undeclared utm did not make a new key
+        self.assertEqual(calls[0], ("1",))  # the handler still sees the whole request query
+
+        desc = run_sync(app.snapshots.resolve("/list", {"sort": ["desc"]}))
+        self.assertNotEqual(desc, asc)
+        self.assertEqual(len(calls), 4)
+
+        plain = run_sync(app.snapshots.resolve("/list"))
+        self.assertEqual(len(calls), 6)  # no declared parameter is still its own key
+        self.assertIsNotNone(plain)
+
+        self.assertTrue(app.snapshots.delete("/list", {"sort": ["asc"], "utm": ["ignored"]}))
+        self.assertFalse(app.snapshots.delete("/list", {"sort": ["asc"]}))
 
     def test_the_cap_bounds_the_route_keys(self) -> None:
         app, calls = self.build()

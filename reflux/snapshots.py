@@ -12,8 +12,11 @@ under its own digest as well, and served through a short-cached 302 just like th
     from reflux import App
     app = App(mode="hybrid")           # dynamic by default; "static" serves frames + POST only
 
-A page opts in with route meta (`@app.page(..., pure=True)` or `pure={"query": True, "mod": 100}`
-— the policy knobs are read here, the contract belongs to the page author). A materialization
+A page opts in with route meta (`@app.page(..., pure=True)` or
+`pure={"query": ["page", "sort"], "mod": 100}` — the policy knobs are read here, the contract
+belongs to the page author). `query` may be a list of declared parameter names (only those join
+the cache key), `True` (the whole query string joins the key, the legacy form) or `False`
+(absent; the default). A materialization
 runs the real draw on an anonymous stand-in device, takes the structure frame, checks it at the
 ingest boundary, stores it by content hash and records the route key -> hash in the index.
 
@@ -80,7 +83,25 @@ def _normalize_pure(raw: Any, label: str) -> dict[str, Any] | None:
     unknown = sorted(set(raw) - {"query", "mod"})
     if unknown:
         raise ValueError(f"{label}: unknown pure keys: {unknown}")
-    query = bool(raw.get("query", False))
+    raw_query = raw.get("query", False)
+    if isinstance(raw_query, bool):
+        query: bool | tuple[str, ...] = raw_query
+    elif isinstance(raw_query, (list, tuple)):
+        names: list[str] = []
+        for name in raw_query:
+            if not isinstance(name, str) or not name:
+                raise ValueError(
+                    f"{label}: pure query names must be non-empty strings, got {name!r}"
+                )
+            names.append(name)
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError(f"{label}: duplicate pure query names: {duplicates}")
+        query = tuple(sorted(names)) if names else False
+    else:
+        raise ValueError(
+            f"{label}: pure query must be a bool or a list of parameter names, got {raw_query!r}"
+        )
     mod = raw.get("mod")
     if mod is not None and (not isinstance(mod, int) or isinstance(mod, bool) or mod < 1):
         raise ValueError(f"{label}: pure mod must be a positive integer, got {mod!r}")
@@ -100,18 +121,33 @@ def island_pure_policy(component: Any) -> dict[str, Any] | None:
 def pure_policy(route: Any) -> dict[str, Any] | None:
     """The purity policy declared on a route, or None when the route is not cacheable.
 
-    `pure=True` is the default policy; a dict carries the knobs: `query` (include the query string
-    in the cache key) and `mod` (sample every Nth hit for audit). An invalid declaration is loud
-    and names the route, because a typo silently dropping a page out of the cache is worse.
+    `pure=True` is the default policy; a dict carries the knobs: `query` (which query parameters
+    join the cache key: `False`/absent for none, `True` for the whole query string — the legacy
+    form — or a list of declared parameter names) and `mod` (sample every Nth hit for audit). An
+    invalid declaration is loud and names the route, because a typo silently dropping a page out
+    of the cache is worse.
     """
     meta = getattr(route, "meta", None) or {}
     raw = meta.get("pure")
     return _normalize_pure(raw, f"route {route.path!r}")
 
 
-def query_key(query: dict[str, list[str]]) -> tuple:
-    """A canonical, hashable form of the request's query mapping (repeated keys keep their order)."""
-    return tuple(sorted((str(key), tuple(values)) for key, values in query.items()))
+def query_key(query: dict[str, list[str]], names: tuple[str, ...] | None = None) -> tuple:
+    """A canonical, hashable form of the request's query mapping (repeated keys keep their order).
+
+    With `names`, only those parameter names participate in the key; undeclared parameters are
+    ignored, which is what a declared query contract means for the cache key.
+    """
+    if names is None:
+        pairs = ((str(key), tuple(values)) for key, values in query.items())
+    else:
+        allowed = set(names)
+        pairs = (
+            (str(key), tuple(values))
+            for key, values in query.items()
+            if str(key) in allowed
+        )
+    return tuple(sorted(pairs))
 
 
 def check_codec(codec: str) -> str:
@@ -705,7 +741,13 @@ class SnapshotCache:
         if policy is None:
             return None
         values = tuple(match.params[name] for name in match.route.names)
-        qk = query_key(query) if policy["query"] else None
+        spec = policy["query"]
+        if spec is False:
+            qk = None
+        elif spec is True:
+            qk = query_key(query)
+        else:
+            qk = query_key(query, names=spec)
         return values, qk, policy["mod"]
 
     async def resolve(self, path: str, query: dict[str, list[str]] | None = None) -> str | None:
