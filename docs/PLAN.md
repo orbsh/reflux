@@ -346,6 +346,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `f51bff5`：`stage schema` 导出自己按升序排对象键——acc 的 `serde_json/preserve_order` 经 feature 统一影响全局 `Map`，不排序会让快照 diff 翻转所有字段顺序；新增 `stage::schema::tests::every_object_in_the_export_has_sorted_keys`
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 709 例通过；`tests.test_page` 13/13；`gate_t10` 9/9；`gate_demo` 19/19；`gate_settings` 14/14；`gate_t0` 7/7；`gen_sdk.py --check` 同步；`sdks/rust` `cargo check` 通过
 
+## acc v0.10.3 / wire v10 + fluxen v0.7.11（2026-12-22，已落地）
+
+- [x] acc `416997e`（v0.10.3，wire 10）：`AccTyped` 文档级 fixed/compact 预设、compact 成为默认 profile、`AccWire` 声明层不变
+- [x] fluxen `8469149`（v0.7.11）：`acc`/`acc_derive` 更新到 v0.10.3；`decode_auto` 先按 `acc::VERSION`（`0x0a` 也是换行）尝试 acc 再回退 JSON；devtools 版本字节/golden/`acc_decoder.wasm` 重建（144 169 B）；全 workspace 测试通过
+- [x] reflux：`bindings/acc-py` 的 `acc` 钉 `416997e`（0.10.3）、`accrete`/`content` 钉 fluxen `8469149`（0.7.11）；`reflux/acc.py` `VERSION = 10`，`looks_like_acc` 处理 `0x0a` 与 JSON 换行歧义；golden/版本字节更新；`reflux/_acc.so` 重建（1 937 928 B）；本地 vendor 更新到 fluxen `8469149`（3,285,257 B）；全量 709 例通过、`test_page` 13/13、`gate_t10` 9/9；`gen_sdk.py --check` 因 uvx 环境 `pydantic_core` 导入错误未能执行（schema/profile 未变）
+
 ## 开放问题（待方案/实现）
 
 （暂无；多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

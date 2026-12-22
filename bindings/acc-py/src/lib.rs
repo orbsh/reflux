@@ -137,12 +137,21 @@ fn decode_outflow_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
     value_to_py(py, &value)
 }
 
-/// First significant byte is the acc version byte (JSON is `{`/`[` or whitespace).
+/// First byte is the acc version byte. `acc::VERSION` 10 is `0x0a`, also ASCII newline, so a
+/// JSON payload with a leading newline is told apart by its first non-whitespace byte after it.
 #[pyfunction]
 fn looks_like_acc(raw: &[u8]) -> bool {
-    match raw.iter().position(|b| !b.is_ascii_whitespace()) {
-        Some(i) => raw[i] == acc::VERSION,
-        None => false,
+    if raw.first() != Some(&acc::VERSION) {
+        return false;
+    }
+    let rest = &raw[1..];
+    match rest
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .map(|i| rest[i])
+    {
+        Some(b'[') | Some(b'{') => false,
+        _ => true,
     }
 }
 
