@@ -46,9 +46,9 @@ GOLDEN_ACTIONS = [
 ]
 
 GOLDEN_HEX = (
-    "0a04000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231"
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c7401162108057072696365020473"
-    "6c6f74057072696365021661163116621632"
+    "0b04000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231"
+    "1a2f6368696c6472656e2f302f736f757263652f64656661756c740116210805707269636500170200"
+    "04736c6f741305707269636513010c050201610131050201620132"
 )
 
 
@@ -63,7 +63,7 @@ class TestAccCodec(unittest.TestCase):
         self.assertEqual(decoded, GOLDEN_ACTIONS)
 
     def test_an_empty_action_list_is_version_count_only(self) -> None:
-        self.assertEqual(acc.encode_frame([]), b"\x0a\x00")
+        self.assertEqual(acc.encode_frame([]), b"\x0b\x00")
 
     def test_encode_for_picks_the_wire_the_connection_negotiated(self) -> None:
         self.assertEqual(acc.encode_for("acc", GOLDEN_ACTIONS), bytes.fromhex(GOLDEN_HEX))
@@ -74,8 +74,8 @@ class TestAccCodec(unittest.TestCase):
             acc.encode_for("cbor", GOLDEN_ACTIONS)
 
     def test_the_uplink_outflow_is_decoded_from_its_acc_frame(self) -> None:
-        # Version 10, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
-        frame = bytes.fromhex("0a010268690137590001611202")
+        # Version 11, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
+        frame = bytes.fromhex("0b010268690137590001611202")
         self.assertEqual(
             acc.decode_outflow_frame(frame),
             {"dest": "hi", "id": "7", "data": {"a": 1}},
@@ -90,8 +90,8 @@ class TestAccCodec(unittest.TestCase):
         self.assertEqual(acc.decode_uplink(raw.decode()), {"dest": "go", "data": {"n": 1}})
 
     def test_a_stamp_batch_encodes_as_one_struct_array(self) -> None:
-        # Field names once in the header, then a value list per row: the same field name never
-        # appears twice in the encoded batch.
+        # Field names once in the schema header, then one typed row per parameter map: the same
+        # field name never appears twice in the encoded batch.
         frame = [
             {
                 "action": "stamp",
@@ -108,11 +108,40 @@ class TestAccCodec(unittest.TestCase):
         with self.assertRaises(ValueError):
             acc.encode_frame(ragged)
 
+    def test_an_explicit_stamp_schema_overrides_inference(self) -> None:
+        frame = [
+            {
+                "action": "stamp",
+                "name": "p",
+                "schema": {
+                    "struct": [
+                        {"name": "slot", "type": "str"},
+                        {"name": "amount", "type": "str"},
+                    ]
+                },
+                "data": [{"slot": "a", "amount": "1"}, {"slot": "b", "amount": "2"}],
+            }
+        ]
+        blob = acc.encode_frame(frame)
+        decoded = acc.decode_frame(blob)
+        self.assertEqual(decoded[0]["data"], frame[0]["data"])
+        self.assertNotIn("schema", decoded[0], "the schema is a wire header, not a JSON action field")
+        # Inference from a string first row refuses a later integer cell.
+        mixed = [
+            {
+                "action": "stamp",
+                "name": "p",
+                "data": [{"slot": "a", "amount": "1"}, {"slot": "b", "amount": 2}],
+            }
+        ]
+        with self.assertRaises(ValueError):
+            acc.encode_frame(mixed)
+
     def test_bad_input_is_a_value_error(self) -> None:
         with self.assertRaises(ValueError):
             acc.encode_frame([{"action": "no-such-action"}])
         with self.assertRaises(ValueError):
-            acc.decode_frame(b"\x0a\x01\x07\x00")
+            acc.decode_frame(b"\x0b\x01\x07\x00")
         with self.assertRaises(ValueError):
             acc.decode_uplink(b"\x02")
 

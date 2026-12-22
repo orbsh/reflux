@@ -243,11 +243,11 @@ def patch(
 def tmpl(name: str, data: Any, *, params: Sequence[str] = ()) -> dict:
     """Register a template: a node tree or one action, with `$name` holes, and the names it takes.
 
-    Registration is validation (ADR 0037): every `$name` in `data` must be one of `params` and every
-    param must be used, which the renderer checks when the op lands. A body with an `action` field
-    is an op template (instantiated by a `stamp` action); anything else is a node tree
-    (instantiated by a `stamp` node). `data` may be the tree itself or its JSON text — the text
-    form is what a hand-written frame carries.
+    Node template registration validates holes against `params` in the renderer; an op template
+    (a body with an `action` field) is stored as given and parsed per instance (fluxen ADR 0083).
+    A body with `action` is an op template (instantiated by a `stamp` action); anything else is a
+    node tree (instantiated by a `stamp` node). `data` may be the tree itself or its JSON text —
+    the text form is what a hand-written frame carries.
     """
     if not isinstance(name, str) or not name:
         raise ValueError(f"tmpl: the name must be a non-empty string, got {name!r}")
@@ -264,11 +264,14 @@ def tmpl(name: str, data: Any, *, params: Sequence[str] = ()) -> dict:
     return {"action": "tmpl", "name": name, "params": names, "data": data}
 
 
-def stamp(name: str, data: Any) -> dict:
-    """Instantiate an op template at this position in the action list (fluxen ADR 0037, amended).
+def stamp(name: str, data: Any, *, schema: dict | None = None) -> dict:
+    """Instantiate an op template at this position in the action list (fluxen ADR 0037/0083).
 
     `data` is `one_or_many`: one parameter map expands to one action, a list of maps expands to a
     batch spliced in wire order where the `stamp` sits. `[]` expands to no action.
+
+    `schema` is an optional `Spec::to_value` descriptor for the rows; omitting it lets the Rust
+    encoder infer the schema from the first row (fluxen ADR 0083).
     """
     if not isinstance(name, str) or not name:
         raise ValueError(f"stamp: the name must be a non-empty string, got {name!r}")
@@ -280,8 +283,13 @@ def stamp(name: str, data: Any) -> dict:
             if not one_or_many
             else f"stamp {name!r}: every parameter set must be an object, got {items!r}"
         )
+    if schema is not None and not isinstance(schema, dict):
+        raise ValueError(f"stamp {name!r}: schema is a descriptor object, got {type(schema).__name__}")
     payload = [dict(item) for item in items] if one_or_many else dict(items[0])
-    return {"action": "stamp", "name": name, "data": payload}
+    op: dict[str, Any] = {"action": "stamp", "name": name, "data": payload}
+    if schema is not None:
+        op["schema"] = dict(schema)
+    return op
 
 
 def empty() -> dict:

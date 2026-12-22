@@ -64,6 +64,11 @@ class TestTheFrame(unittest.TestCase):
             ),
             wire.stamp("op1", {"slot": "a", "p": "1"}),
             wire.stamp("op1", [{"slot": "a", "p": "1"}, {"slot": "b", "p": "2"}]),
+            wire.stamp(
+                "op1",
+                {"slot": "c", "p": "3"},
+                schema={"struct": [{"name": "slot", "type": "str"}, {"name": "p", "type": "str"}]},
+            ),
         )
         ingest.check_frame(good)  # returns: nothing to report
         self.assertIsInstance(good, list)
@@ -120,6 +125,11 @@ class TestTheFrame(unittest.TestCase):
                 "stamp's ragged batch",
                 {"action": "stamp", "name": "t", "data": [{"a": 1}, {"b": 2}]},
                 "data[1] names ['b'], not the same fields as data[0] (['a'])",
+            ),
+            (
+                "stamp's schema",
+                {"action": "stamp", "name": "t", "schema": "str", "data": {}},
+                "schema is str, not a descriptor object",
             ),
             ("empty carries nothing", {"action": "empty", "data": 1}, "'data' is not a field"),
         ]

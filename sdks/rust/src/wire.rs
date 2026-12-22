@@ -3,7 +3,7 @@
 //! Fields are the wire's, taken from the renderer's `content` crate: `create` / `set` carry
 //! `SetOp{slot, data?}`, `append` `AppendOp{slot, position, data}`, `move` `MoveOp{slot, id,
 //! position}`, `remove` `RemoveOp{slot, id}`, `patch` `PatchOp{slot, id?, path, op, value}`, `tmpl`
-//! `InfluxTmpl{name, params, data}`, `stamp` `StampOp{name, data}`, and `empty` carries nothing. `inject` and `report` are gone (ADR 0031
+//! `InfluxTmpl{name, params, data}`, `stamp` `StampOp{name, data, schema?}` (the schema rides the wire, ADR fluxen 0083), and `empty` carries nothing. `inject` and `report` are gone (ADR 0031
 //! §2, ADR 0038 §1); `drop` is gone too — a slot's name ends with the empty form of `set` (fluxen
 //! ADR 0067).
 //!

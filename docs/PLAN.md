@@ -359,6 +359,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 验证：`tools/gate_snapshot.py` 13/13 通过；`tools/gen_sdk.py --check` 因 uvx 环境 `pydantic_core` ImportError 未执行成功（schema/profile 未变）
 - [x] 文档：`docs/DESIGN.md` 声明段、`docs/ideas/static-materializer.md`、`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步；ADR 0015 状态改为 Accepted（决定 1 已落地，2–6 待落）
 
+## stamp 自带行 schema / wire v11（fluxen ADR 0083，2026-12-22，已落地）
+
+- [x] acc `f2d4d11`（v0.11.0，wire 11）：`VERSION` 10 → 11；值模型不变，版本字节为 fluxen stamp schema 改动让路
+- [x] fluxen `913900b`：`StampOp` 可带显式 `schema`、缺省从首行推断并在线上编码为 `TypedRecords`；`op_tmpl` 注册不校验；`acc_decoder.wasm` 与 devtools golden 更新；`cargo test --workspace --offline` 全通过
+- [x] reflux：`bindings/acc-py` 的 `acc` 钉 `f2d4d11`（0.11.0）、`accrete`/`content` 钉 fluxen `913900b`；`reflux/acc.py` `VERSION = 11`；`wire.stamp(..., schema=...)` 透传描述符，`ingest` 接受 `schema`；golden/版本字节更新；`reflux/_acc.so` 重建（2 094 760 B）；本地 vendor 更新到 fluxen `913900b`（3,333,455 B）；全量 713 例通过
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

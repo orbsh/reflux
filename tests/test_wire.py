@@ -122,6 +122,17 @@ class TestShapes(unittest.TestCase):
         )
         self.assertEqual(wire.stamp("price", [])["data"], [])
         self.assertEqual(wire.draw(wire.stamp("price", {}))[0]["action"], "stamp")
+        descriptor = {"struct": [{"name": "slot", "type": "str"}, {"name": "price", "type": "str"}]}
+        op = wire.stamp("price", {"slot": "p0", "price": "1"}, schema=descriptor)
+        self.assertEqual(
+            op,
+            {
+                "action": "stamp",
+                "name": "price",
+                "schema": descriptor,
+                "data": {"slot": "p0", "price": "1"},
+            },
+        )
 
     def test_empty_carries_nothing(self) -> None:
         self.assertEqual(wire.empty(), {"action": "empty"})
@@ -172,6 +183,7 @@ class TestRefusals(unittest.TestCase):
             lambda: wire.stamp("", {"a": 1}),
             lambda: wire.stamp("t", "not-a-map"),
             lambda: wire.stamp("t", [1]),
+            lambda: wire.stamp("t", {"a": 1}, schema="str"),
         ):
             with self.assertRaises(ValueError):
                 call()

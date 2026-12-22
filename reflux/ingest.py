@@ -51,7 +51,7 @@ OP_KEYS: dict[str, frozenset[str]] = {
     "remove": frozenset({"action", "slot", "id"}),
     "patch": frozenset({"action", "slot", "id", "path", "op", "value"}),
     "tmpl": frozenset({"action", "name", "params", "data"}),
-    "stamp": frozenset({"action", "name", "data"}),
+    "stamp": frozenset({"action", "name", "schema", "data"}),
     "empty": frozenset({"action"}),
 }
 OP_REQUIRED: dict[str, frozenset[str]] = {
@@ -166,12 +166,18 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
         elif not isinstance(body, (dict, list)):
             _refuse("%s: data is %s, not a node or a list of them", where, type(body).__name__)
     elif action == "stamp":
-        # Op-template instantiation (fluxen ADR 0037, amended): `data` is `one_or_many` — one
-        # parameter map (one action) or a list of them (a batch). A batch instantiates one
-        # template, so its rows are one parameter struct: every row names the same fields
-        # (acc writes them as one struct array, field names once). The expansion happens in
-        # the renderer; the boundary checks only the wire shape.
+        # Op-template instantiation (fluxen ADR 0037/0083): `data` is `one_or_many` — one
+        # parameter map (one action) or a list of them (a batch). An explicit `schema`
+        # descriptor travels through to the encoder; without it the rows are one parameter
+        # struct (every row names the same fields), which the encoder infers from row zero.
+        # The expansion happens in the renderer; the boundary checks only the wire shape.
         _text(op["name"], f"{where}.name")
+        if "schema" in op and not isinstance(op["schema"], dict):
+            _refuse(
+                "%s: schema is %s, not a descriptor object",
+                where,
+                type(op["schema"]).__name__,
+            )
         data = op["data"]
         batch = isinstance(data, list)
         items = data if batch else [data]
@@ -189,7 +195,7 @@ def _op(op: Any, where: str, appended: dict[str, set[str]]) -> None:
                     i,
                     type(item).__name__,
                 )
-            if i and item.keys() != items[0].keys():
+            if "schema" not in op and i and item.keys() != items[0].keys():
                 _refuse(
                     "%s: data[%d] names %s, not the same fields as data[0] (%s) — a batch is one parameter struct",
                     where,
