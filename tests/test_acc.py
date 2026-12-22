@@ -46,7 +46,7 @@ GOLDEN_ACTIONS = [
 ]
 
 GOLDEN_HEX = (
-    "0b04000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231"
+    "04000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231"
     "1a2f6368696c6472656e2f302f736f757263652f64656661756c740116210805707269636500170200"
     "04736c6f741305707269636513010c050201610131050201620132"
 )
@@ -62,8 +62,8 @@ class TestAccCodec(unittest.TestCase):
         # one-or-many, so a single row reads back as the one row it was).
         self.assertEqual(decoded, GOLDEN_ACTIONS)
 
-    def test_an_empty_action_list_is_version_count_only(self) -> None:
-        self.assertEqual(acc.encode_frame([]), b"\x0b\x00")
+    def test_an_empty_action_list_is_count_only(self) -> None:
+        self.assertEqual(acc.encode_frame([]), b"\x00")
 
     def test_encode_for_picks_the_wire_the_connection_negotiated(self) -> None:
         self.assertEqual(acc.encode_for("acc", GOLDEN_ACTIONS), bytes.fromhex(GOLDEN_HEX))
@@ -74,8 +74,8 @@ class TestAccCodec(unittest.TestCase):
             acc.encode_for("cbor", GOLDEN_ACTIONS)
 
     def test_the_uplink_outflow_is_decoded_from_its_acc_frame(self) -> None:
-        # Version 11, presence bits 1 (id present), "hi", id "7", data {"a": 1}.
-        frame = bytes.fromhex("0b010268690137590001611202")
+        # Presence bits 1 (id present), "hi", id "7", data {"a": 1}; no version byte (ADR 0084).
+        frame = bytes.fromhex("010268690137590001611202")
         self.assertEqual(
             acc.decode_outflow_frame(frame),
             {"dest": "hi", "id": "7", "data": {"a": 1}},
@@ -141,7 +141,7 @@ class TestAccCodec(unittest.TestCase):
         with self.assertRaises(ValueError):
             acc.encode_frame([{"action": "no-such-action"}])
         with self.assertRaises(ValueError):
-            acc.decode_frame(b"\x0b\x01\x07\x00")
+            acc.decode_frame(b"\x01\x07\x00")
         with self.assertRaises(ValueError):
             acc.decode_uplink(b"\x02")
 

@@ -112,7 +112,7 @@ fn encode_frame<'py>(py: Python<'py>, actions: &Bound<'py, PyAny>) -> PyResult<B
     let bytes = py.detach(|| {
         let ops: Vec<content::Content<accrete::Accrete>> =
             serde_json::from_value(value).map_err(|e| err(format!("acc action list: {e}")))?;
-        acc::encode_frame(&ops).map_err(err)
+        content::codec::encode_acc(&ops).map_err(err)
     })?;
     Ok(PyBytes::new(py, &bytes))
 }
@@ -121,7 +121,8 @@ fn encode_frame<'py>(py: Python<'py>, actions: &Bound<'py, PyAny>) -> PyResult<B
 #[pyfunction]
 fn decode_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
     let value = py.detach(|| {
-        let ops: Vec<content::Content<accrete::Accrete>> = acc::decode_frame(raw).map_err(err)?;
+        let ops: Vec<content::Content<accrete::Accrete>> =
+            content::codec::decode_acc(raw).map_err(err)?;
         serde_json::to_value(&ops).map_err(err)
     })?;
     value_to_py(py, &value)
@@ -131,28 +132,24 @@ fn decode_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
 #[pyfunction]
 fn decode_outflow_frame(py: Python<'_>, raw: &[u8]) -> PyResult<Py<PyAny>> {
     let value = py.detach(|| {
-        let out: content::Outflow = acc::decode_frame(raw).map_err(err)?;
+        let out: content::Outflow = content::codec::decode_acc(raw).map_err(err)?;
         serde_json::to_value(&out).map_err(err)
     })?;
     value_to_py(py, &value)
 }
 
-/// First byte is the acc version byte. A JSON payload can never start with it, so the byte is
-/// enough; the JSON sniff after it is kept for a caller that passed a leading-whitespace text blob
-/// whose first byte happens to equal the version (no longer true at VERSION 11, harmless guard).
+/// A fluxen binary frame is raw acc (ADR 0084: no version byte). A JSON payload starts with
+/// `{`/`[` after optional whitespace; anything else is treated as acc.
 #[pyfunction]
 fn looks_like_acc(raw: &[u8]) -> bool {
-    if raw.first() != Some(&acc::VERSION) {
-        return false;
-    }
-    let rest = &raw[1..];
-    match rest
+    match raw
         .iter()
         .position(|b| !b.is_ascii_whitespace())
-        .map(|i| rest[i])
+        .map(|i| raw[i])
     {
         Some(b'[') | Some(b'{') => false,
-        _ => true,
+        Some(_) => true,
+        None => false,
     }
 }
 

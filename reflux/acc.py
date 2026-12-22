@@ -5,13 +5,13 @@ the same encoder the renderer wasm and prism use, so there is no second implemen
 schema, the presence bitmaps or the packed headers to keep in sync. This module is only the
 Python-facing shape:
 
-* `encode_frame(actions)` — one action list of Python dicts → the `acc` binary frame;
+* `encode_frame(actions)` — one action list of Python dicts → the raw `acc` binary frame (no version byte);
 * `decode_frame(bytes)` — the inverse (the symmetric peer of the encoder; gates use it);
 * `decode_outflow_frame(bytes)` / `decode_uplink(raw)` — the renderer's uplink `Outflow`;
 * `encode_for(codec, actions)` — acc bytes or JSON text, chosen by the connection's codec.
 
 The heavy conversion lives in Rust (`bindings/acc-py/src/lib.rs`): a Python frame is turned into
-`Vec<Content<Accrete>>` and handed to `acc::encode_frame`.
+`Vec<Content<Accrete>>` and handed to `content::codec::encode_acc`.
 """
 
 from __future__ import annotations
@@ -31,9 +31,8 @@ __all__ = [
     "looks_like_acc",
 ]
 
-# The frame's first byte is the format version (the pinned acc crate: VERSION = 11). Kept as a name for
-# the static transport's content-type choice.
-VERSION = 11
+# Fluxen's action-wire protocol version (fluxen ADR 0084). Frames carry no version byte.
+PROTOCOL_VERSION = 11
 
 
 class AccError(ValueError):
@@ -41,7 +40,7 @@ class AccError(ValueError):
 
 
 def encode_frame(actions: list[dict]) -> bytes:
-    """Encode one action list as the `acc` binary frame: `[VERSION][varint count][action…]`."""
+    """Encode one action list as the raw `acc` binary frame (no version byte)."""
     if not isinstance(actions, (list, tuple)):
         raise AccError(f"a frame is an action list, got {type(actions).__name__}")
     try:
@@ -67,7 +66,7 @@ def decode_outflow_frame(raw: bytes) -> dict[str, Any]:
 
 
 def looks_like_acc(raw: bytes) -> bool:
-    """First significant byte is the acc version byte (JSON starts `{`/`[` or whitespace)."""
+    """Whether a binary frame is acc (JSON starts `{`/`[` after optional whitespace)."""
     return _acc.looks_like_acc(bytes(raw))
 
 
@@ -83,8 +82,8 @@ def encode_for(codec: str, actions: list[dict]) -> bytes | str:
 def decode_uplink(raw: bytes | str) -> dict:
     """Decode one uplink frame — the renderer's `Outflow` — auto-detected by shape.
 
-    Text frames are JSON; binary frames are an acc frame (version byte) or JSON bytes from a
-    static transport. Rust decides on the first byte and converts the result to a Python dict.
+    Text frames are JSON; binary frames are raw acc (ADR 0084) or JSON bytes from a static
+    transport. Rust decides on the first significant byte and converts the result to a Python dict.
     """
     if isinstance(raw, (bytes, bytearray)):
         try:
