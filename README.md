@@ -317,8 +317,10 @@ One app, selected at startup with `App(mode=...)`:
 | `hybrid` | cached structure frame over HTTP, then WebSocket | WebSocket | route declares `pure` |
 | `static` | cached structure frame over HTTP | POST `/_reflux/uplink/<path>[?query]` | every route `pure`, named `@app.on` landings, no auth; `/ws` answers 404 |
 
-`@app.page(..., pure=True)` (or `pure={"query": True, "mod": 100}`) declares the structure frame
-cacheable. `App(mode="hybrid", cache_dir=…)` materializes the structure frame (`create` shell +
+`@app.page(..., pure=True)` (or `pure={"query": ["page", "sort"], "mod": 100}`) declares the structure frame
+cacheable; `query` is `False`/absent (no query in the key), a list of declared parameter names (only those
+join the key; undeclared parameters do not) or `True` (the whole query string joins the key — the legacy
+form). `App(mode="hybrid", cache_dir=…)` materializes the structure frame (`create` shell +
 `set routes`) of every `@pure` route and serves it content-addressed — `GET /_reflux/frame/<path>[?query]`
 (short cache, 302) redirects to the blob URL — and the page runtime fetches it before opening the
 socket; `hello` carries `snapshot: <hash>` so the socket sends only the dynamic seeds. In-app
@@ -496,8 +498,9 @@ bucket CORS, auth, troubleshooting): `extensions/s3_upload/README.md`.
 
 ### Invalidation without purging
 
-`app.snapshots.delete("/goods/1")` drops the route-key entry (with a query when the route declares
-`pure={"query": True}`); `app.snapshots.delete_route("/goods/{gid}")` drops every parameter key for a
+`app.snapshots.delete("/goods/1")` drops the route-key entry (with a query when the route declares a query
+key: `pure={"query": [...]}` matches by the declared names, `pure={"query": True}` by the whole query
+string); `app.snapshots.delete_route("/goods/{gid}")` drops every parameter key for a
 route pattern and clears its audit state; `app.snapshots.clear()` drops every entry. Only the mutable
 index is touched — blobs stay in place. The next request materializes the page again, and changed
 content hashes to a new URL; CDNs never need a purge, and an already-cached 302 points at the old

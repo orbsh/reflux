@@ -352,8 +352,15 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `8469149`（v0.7.11）：`acc`/`acc_derive` 更新到 v0.10.3；`decode_auto` 先按 `acc::VERSION`（`0x0a` 也是换行）尝试 acc 再回退 JSON；devtools 版本字节/golden/`acc_decoder.wasm` 重建（144 169 B）；全 workspace 测试通过
 - [x] reflux：`bindings/acc-py` 的 `acc` 钉 `416997e`（0.10.3）、`accrete`/`content` 钉 fluxen `8469149`（0.7.11）；`reflux/acc.py` `VERSION = 10`，`looks_like_acc` 处理 `0x0a` 与 JSON 换行歧义；golden/版本字节更新；`reflux/_acc.so` 重建（1 937 928 B）；本地 vendor 更新到 fluxen `8469149`（3,285,257 B）；全量 709 例通过、`test_page` 13/13、`gate_t10` 9/9；`gen_sdk.py --check` 因 uvx 环境 `pydantic_core` 导入错误未能执行（schema/profile 未变）
 
+## 缓存键声明式 query（ADR 0015 决定 1，2026-12-22，已落地）
+
+- [x] `reflux/snapshots.py`：`_normalize_pure` 接受 `query` 为 bool 或参数名列表（非空字符串、不可重复、空列表等同 `False`、名字排序存储），`pure_policy` 文档同步；`query_key(query, names=None)` 只取声明名；`SnapshotCache._key` 按策略派生键（`False` → `None`，`True` → 整串 query，名字元组 → 声明名）；`delete(path, query?)` 走同一 `_key`，多带未声明参数仍命中同一条目
+- [x] 测试：`tests/test_snapshots.py` 新增 3 例（策略校验与坏 query 拒绝、`query_key(names=…)`、集成：未声明 utm 不产生新键、handler 仍读完整 query、无声明参数成独立键、delete 按声明名匹配）；全量 712 例通过
+- [x] 验证：`tools/gate_snapshot.py` 13/13 通过；`tools/gen_sdk.py --check` 因 uvx 环境 `pydantic_core` ImportError 未执行成功（schema/profile 未变）
+- [x] 文档：`docs/DESIGN.md` 声明段、`docs/ideas/static-materializer.md`、`README{,.zh-CN}.md`、`llms{,.zh-CN}.txt` 同步；ADR 0015 状态改为 Accepted（决定 1 已落地，2–6 待落）
+
 ## 开放问题（待方案/实现）
 
-- [ ] 缓存键准入：query 声明为键契约、物化预算、未准入的键不物化 — ADR 0015（Proposed），未落地
+- [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地
 
 （多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）

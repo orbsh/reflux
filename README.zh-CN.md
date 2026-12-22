@@ -288,7 +288,9 @@ S3/OSS 的签名接缝（见下）。
 | `hybrid` | HTTP 缓存结构帧，随后 WebSocket | WebSocket | 路由声明 `pure` |
 | `static` | HTTP 缓存结构帧 | POST `/_reflux/uplink/<path>[?query]` | 每个路由 `pure`、落点是命名 `@app.on`、禁认证；`/ws` 回 404 |
 
-`@app.page(..., pure=True)`（或 `pure={"query": True, "mod": 100}`）声明结构帧可缓存。
+`@app.page(..., pure=True)`（或 `pure={"query": ["page", "sort"], "mod": 100}`）声明结构帧可缓存。
+`query` 取 `False`/缺省（query 不进键）、参数名列表（只有列出的参数进键，未列出的不进键）或
+`True`（整串 query 进键，旧语义保留、不推荐）。
 `App(mode="hybrid", cache_dir=…)` 为每个 `@pure` 路由物化结构帧（`create` 外壳 + `set routes`）并按
 内容寻址伺服——`GET /_reflux/frame/<path>[?query]`（短缓存 302）重定向到 blob URL——页面 runtime
 在开 socket 前取它；`hello` 带 `snapshot: <hash>`，所以 socket 只发送动态种子帧。混合模式页内导航
@@ -449,8 +451,8 @@ presigned PUT 会把 `Content-Type` 签进去，所以桶要配页面来源的 C
 
 ### 不需要 purge 的失效
 
-`app.snapshots.delete("/goods/1")` 删一条路由键条目（路由声明了 `pure={"query": True}` 时可带
-query）；`app.snapshots.delete_route("/goods/{gid}")` 删一个路由模式下的所有参数键并清掉它的审计
+`app.snapshots.delete("/goods/1")` 删一条路由键条目（路由声明了 query 键时带 query：
+`pure={"query": [...]}` 按声明名匹配，`pure={"query": True}` 按整串 query 匹配）；`app.snapshots.delete_route("/goods/{gid}")` 删一个路由模式下的所有参数键并清掉它的审计
 状态；`app.snapshots.clear()` 删掉所有条目。只动可变索引——blob 留在原处。下一个请求重新物化
 页面，变化的内容得到新 URL；CDN 永远不需要 purge，已缓存的 302 最多在 30 秒 TTL 内指向旧的不可变
 blob。路由索引在每实例内存里；多实例部署共享桶/CDN（每个实例把同一 pure 页面哈希到同一个键，
