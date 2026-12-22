@@ -53,9 +53,12 @@ class WsChannel:
         while True:
             message = await self.ws.receive()
             if message.type is WSMsgType.TEXT:
-                # Outer protocol control (handshake/ping): in acc mode text is never business;
-                # in json mode a decimal version payload is stripped before the action layer.
-                if message.data.isdigit():
+                # Outer protocol control (handshake/ping): business JSON is an object (`{`);
+                # anything else is stripped and answered with the one-byte pong `0`.
+                if not message.data.lstrip().startswith("{"):
+                    send = getattr(self.ws, "send_str", None)
+                    if send is not None:
+                        await send("0")
                     continue
                 return message.data
             if message.type is WSMsgType.BINARY:
