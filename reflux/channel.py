@@ -50,25 +50,17 @@ class WsChannel:
         self.closed = False
 
     async def recv(self) -> bytes | str | None:
-        while True:
-            message = await self.ws.receive()
-            if message.type is WSMsgType.TEXT:
-                # Outer protocol control (handshake/ping): business JSON is an object (`{`);
-                # anything else is stripped and answered with the one-byte pong `0`.
-                if not message.data.lstrip().startswith("{"):
-                    send = getattr(self.ws, "send_str", None)
-                    if send is not None:
-                        await send("0")
-                    continue
-                return message.data
-            if message.type is WSMsgType.BINARY:
-                # The default wire is acc binary; a JSON client over a binary frame still decodes
-                # through `acc.decode_uplink` (it looks at the first significant byte), so both arrive raw.
-                return message.data
-            if message.type in (WSMsgType.PING, WSMsgType.PONG):
-                return ""
-            self.closed = True
-            return None
+        message = await self.ws.receive()
+        if message.type is WSMsgType.TEXT:
+            return message.data
+        if message.type is WSMsgType.BINARY:
+            # The default wire is acc binary; a JSON client over a binary frame still decodes
+            # through `acc.decode_uplink` (it looks at the first significant byte), so both arrive raw.
+            return message.data
+        if message.type in (WSMsgType.PING, WSMsgType.PONG):
+            return ""
+        self.closed = True
+        return None
 
     def __aiter__(self) -> WsChannel:
         return self
