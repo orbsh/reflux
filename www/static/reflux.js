@@ -532,12 +532,77 @@ function staticTransport(config) {
 export const BOOT = {
   codec: "acc",
   path: "/ws",
-  hooks: {
-    // 握手挂在连接的门口，不挂在"页面启动"上：重连是另一次握手，服务端那时是另一个人
-    // （它不认识旧的 socket），所以每一新连接都要重新说我们在哪、我们是谁（ADR 0047）。
-    open: (ui) => ui.send("reflux:hello", where()),
-  },
 };
+
+// 实时（dynamic）模式的传输：socket 由宿主自己的 runtime 拥有（fluxen 自 v0.7.13 起不再内置 socket）。
+// 每次连接打开都重新说一次 hello——重连是另一次握手，服务端那时不认识旧的 socket。
+function socketTransport() {
+  let sink = null;
+  let ui = null;
+  let socket = null;
+  let ready = false;
+  let helloed = false;
+  let retry = 500;
+  let retryTimer = null;
+  const backlog = [];
+
+  function sayHello() {
+    if (!ready || !ui || helloed) return;
+    helloed = true;
+    ui.send("reflux:hello", where());
+  }
+
+  function connect() {
+    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(`${scheme}//${location.host}${BOOT.path}?codec=${BOOT.codec}`);
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("open", () => {
+      ready = true;
+      helloed = false;
+      retry = 500;
+      while (backlog.length) socket.send(backlog.shift());
+      sayHello();
+    });
+    socket.addEventListener("message", (event) => {
+      if (!sink) return;
+      if (typeof event.data === "string") sink(new TextEncoder().encode(event.data));
+      else if (event.data instanceof ArrayBuffer) sink(new Uint8Array(event.data));
+      else if (event.data instanceof Blob) event.data.arrayBuffer().then((buf) => sink(new Uint8Array(buf)));
+    });
+    socket.addEventListener("close", () => {
+      ready = false;
+      helloed = false;
+      if (retryTimer !== null) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        connect();
+      }, retry);
+      retry = Math.min(retry * 2, 10000);
+    });
+    socket.addEventListener("error", () => {});
+  }
+
+  return {
+    subscribe(push) {
+      sink = push;
+      connect();
+    },
+    emit(bytes) {
+      const data = new Uint8Array(bytes);
+      if (ready && socket && socket.readyState === WebSocket.OPEN) socket.send(data);
+      else if (backlog.length < 256) backlog.push(data);
+    },
+    attach(handle) {
+      ui = handle;
+      sayHello();
+    },
+    close() {
+      if (socket) socket.close();
+    },
+  };
+}
+
+let socketLink = null;
 
 // An upload field's bytes go to the app's upload seam (fluxen ADR 0074): one multipart POST, with
 // progress and abort, resolving to the JSON value that becomes the record's `value`. The page only
@@ -684,7 +749,7 @@ function signedUploadAdapter(signUrl) {
 
 /** The boot options for `mount()`: read the host's config once, then decide the upload hook. */
 export async function bootOptions() {
-  const boot = { ...BOOT, hooks: { ...BOOT.hooks } };
+  const boot = { codec: BOOT.codec, hooks: {} };
   try {
     const response = await fetch(base + "/_reflux/boot", { cache: "no-store" });
     if (response.ok) {
@@ -709,6 +774,10 @@ export async function bootOptions() {
   } catch {
     /* no boot config reachable (a bare static server): mount without the upload hook */
   }
+  if (!boot.transport) {
+    socketLink = socketTransport();
+    boot.transport = socketLink;
+  }
   return boot;
 }
 
@@ -717,7 +786,8 @@ export function start(ui) {
     throw new Error("reflux runtime: start(ui) needs the handle mount() returns");
   }
   if (hybridTransport) hybridTransport.attach(ui);
-  // hello 已经在 `BOOT.hooks.open` 里说了（每次连接一次，内置 socket 路径）；混合模式走钩子传输，
+  if (socketLink) socketLink.attach(ui);
+  // hello 由传输在 WS open 时经这只句柄发出（每次连接一次）；混合模式走钩子传输，
   // 由 `snapshotTransport` 在 WS open 时发 hello。这里只管页面自己的事。
   // 静态模式没有 socket 可谈导航：链接交给浏览器整页加载，不装下面的两个监听。
   if (!snapshotStatic) {

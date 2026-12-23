@@ -191,11 +191,17 @@ def unpack(blob: bytes, rev: str) -> dict:
         if not p.exists():
             die(f"the bundle promised {rel} but did not carry it")
         files[rel] = {"sha256": sha256(p), "size": p.stat().st_size}
-    # A bundle with a new hash leaves the previous pair behind; a stale `ui_leptos-*.wasm` in the vendor
-    # tree is 3 MB nobody loads and a second answer to "which renderer is this".
-    for stale in VENDOR.glob("ui_leptos-*"):
-        if stale.name not in files:
+    # Whatever an older bundle left behind — the previous hashed pair, or a stylesheet this one no
+    # longer ships (`assets/custom.css` until fluxen v0.7.13) — is nobody's answer to "which renderer
+    # is this" and is dropped, leaving only what `versions.json` pins plus the manifest itself.
+    wanted = set(files)
+    for stale in VENDOR.rglob("*"):
+        if not stale.is_file():
+            continue
+        rel = stale.relative_to(VENDOR).as_posix()
+        if rel != "versions.json" and rel not in wanted:
             stale.unlink()
+            print(f"vendor: dropped stale {rel}")
     manifest = write_versions(rev, files, shipped.get("entry", {}))
     total = sum(m["size"] for m in manifest["files"].values())
     print(f"fetched {rev}: {manifest['entry'].get('js')} + {len(files) - 1} more, {total:,} B")
