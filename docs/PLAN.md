@@ -382,6 +382,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] 文档：`docs/DESIGN.md` 快照缓存「客户端」条与 `www/index.html` 注释改到新形状；README 双语 vendor 安装文件数改为三个（JS glues、wasm、`core.css`）
 - [x] 验证：离线 718 例通过；`tools/gate*.py` 全部 17 个 gate 通过（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings——新 vendored bundle 的挂载、握手、深链、上传、快照混合模式与 interval/tree 都正常）
 
+## 渲染器 v0.7.14（日期时间 picker；入口页自装 transport）— 2026-12-23
+
+- [x] `tools/vendor.py fetch --tag v0.7.14` 装到 `rev c102a1c`（CI 构建字节）：`ui_leptos-67600744c3f27ea1.js` 70 362 B、`ui_leptos-67600744c3f27ea1_bg.wasm` 3 227 151 B、`core.css` 103 950 B，共 3 401 463 B；vendor 树只留这三件（旧哈希对已清）
+- [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.7.14 的导出（sha256 `5c49e271…`，72 296 B，新增 `DateTimeLang` / `DateTimePrecision` 两个 `$defs` 与 `PickerStated5`），`gen_sdk.py` 重生成 `reflux/sdk/types.py`（周知新 picker kind，`builders.py` 不变），`schema/README.md` 更新快照信息
+- [x] 验证：`gen_sdk.py --check` 同步；离线 718 例通过；`tests.test_page` 18/18；17 个 gate 全部 exit 0（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings）
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

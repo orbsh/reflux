@@ -4,8 +4,8 @@
 
     cd ~/world/fluxen && cargo run -q -p stage -- schema
 
-- snapshot: 2026-11-19, sha256 `c4d17e282c65552ab127cbea3b48729e8fb37766e3eeb11eb1178480358a7ce4`, 49 888 B
-- shape: draft 2020-12, root `oneOf` of 15 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 44 `$defs`
+- snapshot: 2026-12-23, sha256 `5c49e2719635a70f150f498e70f72c49d28a8b8b1132ad8ecdc5164bd4debb6d`, 72 296 B
+- shape: draft 2020-12, root `oneOf` of 15 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 46 `$defs` (added `DateTimeLang`, `DateTimePrecision` and `PickerStated5`) — the datetime picker kind of fluxen v0.7.14
 - vocabulary: ADR 0034/0035 — one box carries cargo, so `group`, `grab` and `dock` are gone: a frame is
   `draggable` (its cargo is its own subtree), a landing is `accept` + `sink` (a drop that cannot emit is
   a load error), and `style` is the surface `group` had. `template` became `stamp`. `tiles` gained an

@@ -186,6 +186,24 @@
       },
       "type": "object"
     },
+    "DateTimeLang": {
+      "description": "The language a `datetime` picker draws its words in (ADR 0085). Chinese is the default: the\nweekday row, the month title and the placeholders are chrome the page does not supply.",
+      "enum": [
+        "zh",
+        "en"
+      ],
+      "type": "string"
+    },
+    "DateTimePrecision": {
+      "description": "How fine a `datetime` picker is (ADR 0085). `date` is the coarsest (a day), `second` the finest\n(a full RFC 3339 timestamp); the precision decides which wheels the time panel shows and which\nparts of the value the control writes.",
+      "enum": [
+        "date",
+        "hour",
+        "minute",
+        "second"
+      ],
+      "type": "string"
+    },
     "Debounce": {
       "additionalProperties": false,
       "description": "`{debounce: ms}` — the change reaches the loom once the field has been quiet that long, carrying the\nlast value. The right shape for a search box: the reader stops, the frame leaves.",
@@ -1227,6 +1245,31 @@
           "properties": {
             "type": {
               "const": "color",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date-time field (ADR 0085): the value is RFC 3339 text, one string for a point or a\n`[start, end]` pair for a range. `lang` chooses the calendar's words, `precision` decides\nhow finely it is written (coarsest `date`, finest `second`), and `range` draws two panels\nside by side instead of one.",
+          "properties": {
+            "lang": {
+              "$ref": "#/$defs/DateTimeLang",
+              "default": "zh"
+            },
+            "precision": {
+              "$ref": "#/$defs/DateTimePrecision",
+              "default": "second"
+            },
+            "range": {
+              "default": false,
+              "type": "boolean"
+            },
+            "type": {
+              "const": "datetime",
               "type": "string"
             }
           },

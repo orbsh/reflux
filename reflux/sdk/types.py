@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -45,6 +45,18 @@ class ClassAttr(BaseModel):
         description="The container's own layout direction (same field as FrameAttr; ADR 0010 defect fix:\npreviously only Case knew about horizontal, so the col class of select/rack could not be\noverridden by its own attrs — the parent case's horizontal only governed the parent div).",
     )
     selector: str | None = None
+
+
+class DateTimeLang(Enum):
+    zh = 'zh'
+    en = 'en'
+
+
+class DateTimePrecision(Enum):
+    date = 'date'
+    hour = 'hour'
+    minute = 'minute'
+    second = 'second'
 
 
 class Debounce(BaseModel):
@@ -203,11 +215,18 @@ class PickerStated2(BaseModel):
 
 
 class PickerStated3(BaseModel):
+    lang: DateTimeLang | None = DateTimeLang('zh')
+    precision: DateTimePrecision | None = DateTimePrecision('second')
+    range: bool | None = False
+    type: Literal['datetime']
+
+
+class PickerStated4(BaseModel):
     candidates: list[str] | None = None
     type: Literal['text']
 
 
-class PickerStated4(BaseModel):
+class PickerStated5(BaseModel):
     labels: list[str] = Field(
         ...,
         description='`[off, on]` — the two words the switch shows, in the order it reads them.',
@@ -218,11 +237,13 @@ class PickerStated4(BaseModel):
 
 
 class PickerStated(
-    RootModel[PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4]
+    RootModel[
+        PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4 | PickerStated5
+    ]
 ):
-    root: PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4 = Field(
-        ..., description='The picker kinds that declare their domain.'
-    )
+    root: (
+        PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4 | PickerStated5
+    ) = Field(..., description='The picker kinds that declare their domain.')
 
 
 class ResetMode(Enum):
@@ -733,6 +754,7 @@ PickerStated1.model_rebuild()
 PickerStated2.model_rebuild()
 PickerStated3.model_rebuild()
 PickerStated4.model_rebuild()
+PickerStated5.model_rebuild()
 Sink.model_rebuild()
 SizeAttr.model_rebuild()
 Source.model_rebuild()
