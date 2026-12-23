@@ -380,7 +380,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `www/static/reflux.js`：fluxen v0.7.13 删除了内置 transport 与 `hooks.open`，`mount()` 只收 `{codec, config, hooks, transport}`；`bootOptions()` 改为组装 `{codec, hooks:{upload?}, transport}`，dynamic 模式新增 `socketTransport()`（宿主自己的 WebSocket、重连带退避、每次 open 经 `ui.send` 发 `reflux:hello`，`attach(ui)` 补说未说的 hello）；hybrid/static 的 `snapshotTransport`/`staticTransport` 形状不变；`BOOT` 只剩 `codec`/`path`，`hooks.open` 删除
 - [x] `tools/gate_ingest.py`：开着合法 JSON 帧的 gate 忘了在 URL 上写 `?codec=json`（服务端默认 `acc`），一字修掉
 - [x] 文档：`docs/DESIGN.md` 快照缓存「客户端」条与 `www/index.html` 注释改到新形状；README 双语 vendor 安装文件数改为三个（JS glues、wasm、`core.css`）
-- [x] 验证：离线 718 例通过；`gate_t0/t2/t3/t4/t6/t7/t8/t9`、`gate_demo`、`gate_chat`、`gate_ingest`、`gate_upload`、`gate_snapshot`、`gate_settings` 全部通过（新的 vendored bundle 挂载、握手、深链、上传、快照混合模式正常）
+- [x] 验证：离线 718 例通过；`tools/gate*.py` 全部 17 个 gate 通过（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings——新 vendored bundle 的挂载、握手、深链、上传、快照混合模式与 interval/tree 都正常）
 
 ## 开放问题（待方案/实现）
 
