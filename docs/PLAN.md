@@ -394,6 +394,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.8.2 的导出（sha256 `22937435…`，72 809 B，`TextAttr` 新增 `tail`，`Input.children` 说明改为带洞模板），`gen_sdk.py` 重生成 `reflux/sdk/types.py`、`builders.py` 与 `sdks/rust/src/types.rs`（`text()` 新增 `tail` 参数），`gen_sdk.py --check` 同步；`schema/README.md` 更新快照信息
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
+## 渲染器 v0.8.3（锚定菜单不再重绘触发器；复合输入框按钮进盒）— 2026-12-23
+
+- [x] `tools/vendor.py fetch --tag v0.8.3` 装到 `rev ff1a62e`（CI 构建字节）：`ui_leptos-bb093117e71da432.js` 70 768 B、`ui_leptos-bb093117e71da432_bg.wasm` 3 223 091 B、`core.css` 110 592 B，共 3 404 451 B；vendor 树只留这三件
+- [x] schema：`sync_schema.py` 报告 in sync（sha256 `22937435…`，72 809 B，无变化；本次发布只有 panel 修复、24 示例与 loom 文档）
+- [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地
