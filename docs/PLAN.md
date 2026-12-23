@@ -388,6 +388,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.7.14 的导出（sha256 `5c49e271…`，72 296 B，新增 `DateTimeLang` / `DateTimePrecision` 两个 `$defs` 与 `PickerStated5`），`gen_sdk.py` 重生成 `reflux/sdk/types.py`（周知新 picker kind，`builders.py` 不变），`schema/README.md` 更新快照信息
 - [x] 验证：`gen_sdk.py --check` 同步；离线 718 例通过；`tests.test_page` 18/18；17 个 gate 全部 exit 0（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings）
 
+## 渲染器 v0.8.2（输入框带洞模板；英文日期标题适配）— 2026-12-23
+
+- [x] `tools/vendor.py fetch --tag v0.8.2` 装到 `rev c630818`（CI 构建字节）：`ui_leptos-ad5629cfef1a8f9f.js` 70 768 B、`ui_leptos-ad5629cfef1a8f9f_bg.wasm` 3 239 112 B、`core.css` 110 592 B，共 3 420 472 B；vendor 树只留这三件（旧哈希对已清）
+- [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.8.2 的导出（sha256 `22937435…`，72 809 B，`TextAttr` 新增 `tail`，`Input.children` 说明改为带洞模板），`gen_sdk.py` 重生成 `reflux/sdk/types.py`、`builders.py` 与 `sdks/rust/src/types.rs`（`text()` 新增 `tail` 参数），`gen_sdk.py --check` 同步；`schema/README.md` 更新快照信息
+- [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

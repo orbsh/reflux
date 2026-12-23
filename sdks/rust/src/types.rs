@@ -895,7 +895,7 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>
 }
 
 /// Build a `text` node (the wire type `text`).
-pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
+pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, selector: Option<&str>, tail: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -912,6 +912,9 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
+    }
+    if let Some(v) = tail {
+        put(&mut attrs, "tail", s(v));
     }
     let source = read(source, value);
     let mut node = Map::new();

@@ -299,12 +299,13 @@ def text(
     classes: list[str] | str | None = None,
     format: str | None = None,
     selector: str | None = None,
+    tail: str | None = None,
     source: Any = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Text:
     """Build a `text` node (the wire type `text`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, selector=selector), variant, 'text')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, selector=selector, tail=tail), variant, 'text')
     source = as_source(source, default=value)
     return parse(drop_none(type='text', attrs=attrs, source=source, id=id), Text)
 

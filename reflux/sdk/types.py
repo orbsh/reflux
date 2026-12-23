@@ -328,6 +328,10 @@ class TextAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     format: str | None = None
     selector: str | None = None
+    tail: str | None = Field(
+        None,
+        description='Streaming tail indicator while text grows (block caret, etc.); omitted when absent.',
+    )
 
 
 class Throttle(BaseModel):
@@ -597,7 +601,7 @@ class Input(BaseModel):
     attrs: ClassAttr | None = None
     children: list[Accrete] | None = Field(
         None,
-        description="Inline content drawn inside the field's box, before the editable element (ADR 0082): tags,\nchips, a prefix glyph. Content, not the value — `source`/`tag` still own the value and\nchildren take no part in packing or reset. A tag list that arrives at runtime is a\nslot-bound `tiles` or `frame` child.",
+        description="The field's internal layout template (ADR 0082, revised 2026-12-23): layout content, not\nthe value. A nested `input` node is the hole where the real editable control is placed\n(a position token; its own field properties are ignored, and its `attrs.class` lands on\nthe control's root). No hole = children draw before the editable element (implicit\ntrailing hole); more than one hole is an error and draws nothing. Content, not the value:\n`source`/`tag` still own the value and children take no part in packing or reset. A tag\nlist that arrives at runtime is a slot-bound `tiles` or `frame` child.",
     )
     emit: Emit | None = Field(
         None,
