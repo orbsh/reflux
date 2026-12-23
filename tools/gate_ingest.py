@@ -133,7 +133,7 @@ def main() -> int:
     port = free_port()
     server = APP.make_server(port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    ws = Ws(f"ws://127.0.0.1:{port}/ws")
+    ws = Ws(f"ws://127.0.0.1:{port}/ws?codec=json")
 
     deadline = time.monotonic() + 5.0
     while not APP.live() and time.monotonic() < deadline:
