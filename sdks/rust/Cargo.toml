@@ -1,6 +1,6 @@
 [package]
 name = "reflux-sdk"
-version = "0.6.8"
+version = "0.6.9"
 edition = "2021"
 publish = false
 description = "The minimal producer SDK for reflux in Rust: build accrete nodes and the frames that carry them."
