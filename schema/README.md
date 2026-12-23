@@ -4,8 +4,8 @@
 
     cd ~/world/fluxen && cargo run -q -p stage -- schema
 
-- snapshot: 2026-12-23, sha256 `229374355ced6c614ea50d4702dae6fb7b610e32ed27d317852ab12de62591c9`, 72 809 B
-- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 57 `$defs` (fluxen v0.8.2 adds `TextAttr.tail`; `Input.children` now documents the layout-template hole)
+- snapshot: 2026-12-23, sha256 `b3de4f36bc477a9fb15850b5b946738cfd524288af8cbbbc9d8283ac969c9439`, 73 697 B
+- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 58 `$defs` (adds `NewlineModifier`; `Input.newline` selects `ctrl` / `alt` / `shift` as the newline modifier for a multiline field; earlier fluxen v0.8.2 added `TextAttr.tail` and documented `Input.children` as the layout-template hole)
 - vocabulary: ADR 0034/0035 — one box carries cargo, so `group`, `grab` and `dock` are gone: a frame is
   `draggable` (its cargo is its own subtree), a landing is `accept` + `sink` (a drop that cannot emit is
   a load error), and `style` is the surface `group` had. `template` became `stamp`. `tiles` gained an

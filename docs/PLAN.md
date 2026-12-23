@@ -400,6 +400,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] schema：`sync_schema.py` 报告 in sync（sha256 `22937435…`，72 809 B，无变化；本次发布只有 panel 修复、24 示例与 loom 文档）
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
+## 多行输入换行修饰键（newline）— 2026-12-23
+
+- [x] fluxen `9d56e43`/`7b23341` 新增 `Input.newline: ctrl | alt | shift`（缺席时 Enter 始终插入换行；指定修饰键后该键 + Enter 换行、普通 Enter 提交；Chromium 中 Ctrl/Alt+Enter 没有原生换行，渲染器用 `setRangeText` 手动插入并派发 `input`）；`sync_schema.py --write` 接受新导出（sha256 `b3de4f36…`，73 697 B，58 个 `$defs`，新增 `NewlineModifier`），`gen_sdk.py` 重生成 `types.py` / `builders.py` / `sdks/rust/src/types.rs`（`h.input(newline=...)`），`gen_sdk.py --check` 同步；vendor 重建到 `7b23341`；718 个 unittest 通过
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

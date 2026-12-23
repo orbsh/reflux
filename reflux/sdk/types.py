@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "NewlineModifier", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -155,6 +155,12 @@ class LinkAttr(BaseModel):
         description='The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current="page"`).',
     )
     selector: str | None = None
+
+
+class NewlineModifier(Enum):
+    ctrl = 'ctrl'
+    alt = 'alt'
+    shift = 'shift'
 
 
 class PanelPlace(Enum):
@@ -614,6 +620,10 @@ class Input(BaseModel):
     )
     multiline: bool | None = Field(
         None, description='Multi-line is a layout of the field, not a different node.'
+    )
+    newline: NewlineModifier | None = Field(
+        None,
+        description="Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = Enter\nalways inserts a newline (send with a button or a change); a named modifier leaves plain\nEnter for the enclosing loom's `enter` exit. Ignored on single-line fields.",
     )
     placeholder: Source | None = Field(
         None,

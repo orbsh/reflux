@@ -607,6 +607,17 @@
           "description": "Multi-line is a layout of the field, not a different node.",
           "type": "boolean"
         },
+        "newline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewlineModifier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = Enter\nalways inserts a newline (send with a button or a change); a named modifier leaves plain\nEnter for the enclosing loom's `enter` exit. Ignored on single-line fields."
+        },
         "placeholder": {
           "anyOf": [
             {
@@ -817,6 +828,15 @@
         }
       },
       "type": "object"
+    },
+    "NewlineModifier": {
+      "description": "Which modifier, paired with Enter, inserts a newline in a multiline `input` (ADR 0032). With no\nmodifier named, Enter always inserts a newline; with one named, that modifier + Enter inserts\nit and plain Enter reaches the enclosing loom's `enter` exit.",
+      "enum": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "type": "string"
     },
     "Panel": {
       "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging\nthe trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel\nfollows that slot (non-empty = on screen), absent, a local switch does. The five cells on these\ntwo axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport\nwith a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a\ncomposed autocomplete floats its list. No second enum: the presence of the channel is the axis, so\n\"inline + bound\" is not a combination anyone has to warn about (ADR 0030).\n\n`children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit\nthe trigger: it appears because the slot is non-empty, nobody has to click). With no content\nnothing is drawn at all — omitting a child is a frame error.",
