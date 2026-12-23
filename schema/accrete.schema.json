@@ -262,6 +262,15 @@
       ],
       "description": "How a field's change reaches the loom (ADR 0032 §8). The keystroke updates the field's own copy at\nonce — what this decides is when the *loom* hears about it, which is what `submit: [change]` turns\ninto frames. Closed, and one arm at a time: debounce and throttle answer different questions (wait\nfor quiet, or keep a cadence), and a frame asking for both is asking for a shape nobody wants.\n\nAbsent means `{debounce: 250}`: typing stays instant (the display is the field's own signal), while\na per-keystroke `[change]` submit becomes one frame per pause instead of one frame per letter —\nwithout it a `sends: 1` loom spends its only send on the first character. `{debounce: 0}` is the\nway back to \"every keystroke, at once\"."
     },
+    "EnterModifier": {
+      "description": "The modifier paired with Enter for an `enter` submit trigger (ADR 0032 §5). Absent keeps the\nplain Enter chord; naming one moves that loom's trigger to modifier + Enter, so plain Enter no\nlonger reaches it (and a multiline field keeps its native newline).",
+      "enum": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "type": "string"
+    },
     "Entry": {
       "description": "An entry: a group of named data fields, as one item of a list — each field a child node whose\n`attrs.selector` is the field's name (ADR 0031 §4 — an entry is the item of a `tiles` that has\n`fields`).\n\nA field whose direct children are themselves entries holds a LIST of entries, which a grid draws\nas child rows under the row it belongs to. That is the whole of \"hierarchy instead of spans\": the\ndata already says which row a row belongs to, so the markup does not merge cells to say it again.\n\nAn ENTRY, not a record: `record` implies a row, and a row is a direction word. `tiles` runs its\nitems along whichever axis `dir` names (`row | row-reverse | col | col-reverse`), and on the\nhorizontal one the items flow across a row — where \"record\" (a row's worth) would name the\ncontainer, not the thing. `entry` names the thing itself: what a list holds.",
       "properties": {
@@ -607,17 +616,6 @@
           "description": "Multi-line is a layout of the field, not a different node.",
           "type": "boolean"
         },
-        "newline": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/NewlineModifier"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = Enter\nalways inserts a newline (send with a button or a change); a named modifier leaves plain\nEnter for the enclosing loom's `enter` exit. Ignored on single-line fields."
-        },
         "placeholder": {
           "anyOf": [
             {
@@ -800,6 +798,17 @@
             "null"
           ]
         },
+        "enter_modifier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnterModifier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which modifier must be held with Enter for this loom's `enter` trigger to fire. Absent =\nplain Enter; set = modifier + Enter only, and plain Enter falls through (a multiline input\ninserts its native newline). Ignored when `submit` does not include `enter`."
+        },
         "flatten": {
           "description": "Pull the keys of direct child looms into this loom's own scope (ADR 0072). One level only: a\nchild loom that should flatten its own children says so itself. Keys pulled in must not\ncollide with any other key in the scope.",
           "type": "boolean"
@@ -828,15 +837,6 @@
         }
       },
       "type": "object"
-    },
-    "NewlineModifier": {
-      "description": "Which modifier, paired with Enter, inserts a newline in a multiline `input` (ADR 0032). With no\nmodifier named, Enter always inserts a newline; with one named, that modifier + Enter inserts\nit and plain Enter reaches the enclosing loom's `enter` exit.",
-      "enum": [
-        "ctrl",
-        "alt",
-        "shift"
-      ],
-      "type": "string"
     },
     "Panel": {
       "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging\nthe trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel\nfollows that slot (non-empty = on screen), absent, a local switch does. The five cells on these\ntwo axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport\nwith a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a\ncomposed autocomplete floats its list. No second enum: the presence of the channel is the axis, so\n\"inline + bound\" is not a combination anyone has to warn about (ADR 0030).\n\n`children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit\nthe trigger: it appears because the slot is non-empty, nobody has to click). With no content\nnothing is drawn at all — omitting a child is a frame error.",

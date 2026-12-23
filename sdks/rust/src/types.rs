@@ -378,7 +378,7 @@ pub fn panel(children: &[Value], classes: Option<&[&str]>, direction: Option<Val
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], classes: Option<&[&str]>, flatten: Option<bool>, reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -386,6 +386,9 @@ pub fn loom(children: &[Value], classes: Option<&[&str]>, flatten: Option<bool>,
     }
     if !class_list.is_empty() {
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = enter_modifier {
+        put(&mut attrs, "enter_modifier", v.clone());
     }
     if let Some(v) = flatten {
         put(&mut attrs, "flatten", Value::Bool(v));
@@ -741,7 +744,7 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -778,9 +781,6 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
     }
     if let Some(v) = multiline {
         put(&mut node, "multiline", Value::Bool(v));
-    }
-    if let Some(v) = newline {
-        put(&mut node, "newline", v.clone());
     }
     if let Some(v) = placeholder {
         put(&mut node, "placeholder", v.clone());

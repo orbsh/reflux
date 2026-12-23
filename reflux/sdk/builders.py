@@ -80,6 +80,7 @@ def panel(
 def loom(
     *children: Accrete,
     classes: list[str] | str | None = None,
+    enter_modifier: EnterModifier | str | None = None,
     flatten: bool | None = None,
     reset: ResetMode | str | None = None,
     selector: str | None = None,
@@ -91,7 +92,7 @@ def loom(
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, flatten=flatten, reset=reset, selector=selector, sends=sends, submit=as_set(submit))
+    attrs = drop_none(**{'class': as_classes(classes)}, enter_modifier=enter_modifier, flatten=flatten, reset=reset, selector=selector, sends=sends, submit=as_set(submit))
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, tag=tag), Loom)
@@ -239,7 +240,6 @@ def input(
     emit: Emit | dict[str, Any] | None = None,
     kind: InputKind | str | None = None,
     multiline: bool | None = None,
-    newline: NewlineModifier | str | None = None,
     placeholder: Any = None,
     tag: str | None = None,
     id: str | None = None,
@@ -249,7 +249,7 @@ def input(
     attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, selector=selector)
     source = as_source(source, constants=False)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, emit=emit, kind=kind, multiline=multiline, newline=newline, tag=tag), Input)
+    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, emit=emit, kind=kind, multiline=multiline, tag=tag), Input)
 
 
 def upload(
