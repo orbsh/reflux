@@ -144,7 +144,7 @@ python3 tools/vendor.py build --fluxen ../fluxen       # trunk build a fluxen ch
 python3 tools/vendor.py install --dist ../fluxen/examples/renderer/dist   # adopt an existing build
 ```
 
-`fetch` installs four files — the JS glue, its wasm, `assets/core.css`, `assets/custom.css` — and
+`fetch` installs three files — the JS glue, its wasm, `assets/core.css` — and
 writes `versions.json` with the rev plus a sha256 and size per file. The gates compare against that
 file over HTTP (`gate_t0`), so a stale or hand-edited loom fails as a red gate rather than a page
 that half-loads.

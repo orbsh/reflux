@@ -125,7 +125,7 @@ python3 tools/vendor.py build --fluxen ../fluxen       # trunk 构建 fluxen che
 python3 tools/vendor.py install --dist ../fluxen/examples/renderer/dist   # 采纳已有构建
 ```
 
-`fetch` 安装四个文件——JS 胶水、它的 wasm、`assets/core.css`、`assets/custom.css`——并在
+`fetch` 安装三个文件——JS 胶水、它的 wasm、`assets/core.css`——并在
 `versions.json` 写 rev 以及每个文件的 sha256 和大小。门会通过 HTTP 对照这个文件（`gate_t0`），
 所以过期或被手改的 loom 会表现为红门，而不是半加载的页面。
 

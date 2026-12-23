@@ -28,7 +28,6 @@ business, per fluxen's `scripts/ui_dist.py` header):
     www/static/vendor/fluxen/ui_leptos-<hash>.js
     www/static/vendor/fluxen/ui_leptos-<hash>_bg.wasm
     www/static/vendor/fluxen/assets/core.css
-    www/static/vendor/fluxen/assets/custom.css
 """
 
 from __future__ import annotations
@@ -50,11 +49,12 @@ from typing import NoReturn
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "www" / "static" / "vendor" / "fluxen"
 PREFIX = "vendor/fluxen/"
-CORE = ("assets/core.css", "assets/custom.css")
-# The artifact also carries the renderer's own default page and the optional JS host library. Neither is
-# ours to serve — reflux has its own `www/index.html` and its own boot (ADR 0046/0047) — so both are
-# accepted and ignored, not a failure.
-NOT_OURS = ("index.html", "fluxen-host.js")
+CORE = ("assets/core.css",)
+# The artifact also carries the renderer's own default page, its page stylesheet (`overlay.css`; older
+# bundles called it `custom.css`) and the optional JS host library. None is ours to serve — reflux has
+# its own `www/index.html`, its own `www/static/reflux.css` plus the app's `App(stylesheet=…)` — so
+# all are accepted and ignored, not a failure.
+NOT_OURS = ("index.html", "fluxen-host.js", "assets/overlay.css", "assets/custom.css")
 # Who publishes the bundle. No rev is recorded ahead of time: `fetch` asks for the newest release.
 RELEASE_REPO = "orbsh/fluxen"
 
