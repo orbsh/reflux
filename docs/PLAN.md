@@ -400,9 +400,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] schema：`sync_schema.py` 报告 in sync（sha256 `22937435…`，72 809 B，无变化；本次发布只有 panel 修复、24 示例与 loom 文档）
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
-## Enter 触发和弦（enter_modifier）— 2026-12-23
+## Enter 两侧和弦旋钮（Input.newline / LoomAttr.enter_modifier）— 2026-12-23
 
-- [x] fluxen `5542ce6` 把 Enter 语义统一到 loom 触发器和弦：去掉 `Input.newline`，新增 `LoomAttr.enter_modifier: ctrl | alt | shift`（缺省普通 Enter；设置后该修饰键 + Enter 才触发，普通 Enter 落入浏览器默认——多行 textarea 换行）；input 只把和弦交给最近匹配的 `enter` 触发器，只有被消费的 Enter 才 `preventDefault`，不再需要“字段无 tag / 外层无 enter”的兜底规则。`sync_schema.py --write` 接受新导出（sha256 `576e3676…`，73 708 B，58 个 `$defs`，`NewlineModifier` → `EnterModifier`），`gen_sdk.py` 重生成 `types.py` / `builders.py` / `sdks/rust/src/types.rs`，`gen_sdk.py --check` 同步；`bindings/acc-py` 重绑 fluxen 并重建 `_acc.so`；vendor 重建到 `5542ce6`；fluxen `cargo test --workspace` 通过；reSKILL 去掉 `newline="shift"` 后 Enter 提交、Shift+Enter 换行
+- [x] fluxen `a2a2ab4` 让同一 Enter 键在两侧各有一个修饰键旋钮：`Input.newline: ctrl | alt | shift` 是多行字段的换行和弦（字段先消费并原地插入 `\n`，不到达 loom；Chromium 的 Ctrl/Alt+Enter 没有原生换行，渲染器用 `setRangeText` 插入并派发 `input`）；`LoomAttr.enter_modifier: ctrl | alt | shift` 是 loom `enter` 触发器的提交和弦（缺省普通 Enter；设置后普通 Enter 不到达该 loom）。输入框先查自己的 `newline`，两侧同和弦时字段换行优先（如 `enter_modifier: ctrl` 得到 Ctrl+Enter 提交 / 普通 Enter 换行；`newline: ctrl` 配默认 loom 得到 Enter 提交 / Ctrl+Enter 换行）；其余落入浏览器默认——多行 textarea 换行，无兜底规则。`sync_schema.py --write` 接受新导出（sha256 `1b1539da…`，74 240 B，58 个 `$defs`），`gen_sdk.py` 重生成 `types.py` / `builders.py` / `sdks/rust/src/types.rs`，`gen_sdk.py --check` 同步；`bindings/acc-py` 重绑 fluxen 并重建 `_acc.so`；vendor 重建到 `a2a2ab4`；fluxen `cargo test --workspace` 通过
 
 ## 开放问题（待方案/实现）
 

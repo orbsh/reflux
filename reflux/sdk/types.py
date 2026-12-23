@@ -625,6 +625,10 @@ class Input(BaseModel):
     multiline: bool | None = Field(
         None, description='Multi-line is a layout of the field, not a different node.'
     )
+    newline: EnterModifier | None = Field(
+        None,
+        description="Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = the\nbrowser's native Enter newline. Set = only that chord inserts a newline (the field inserts\nit in place and stops there); other chords fall through to the nearest loom's `enter`\ntrigger. Ignored on single-line fields.",
+    )
     placeholder: Source | None = Field(
         None,
         description='Second value: the placeholder text (literal or slot) — the channel\n`textarea` used to carry on its own type.',

@@ -4,8 +4,8 @@
 
     cd ~/world/fluxen && cargo run -q -p stage -- schema
 
-- snapshot: 2026-12-23, sha256 `576e3676ba5a659328c709a8c9dbb956f7e5f0908b2399ceadfa0d6ead5cf24a`, 73 708 B
-- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 58 `$defs` (`LoomAttr.enter_modifier` picks `ctrl` / `alt` / `shift` for the loom's `enter` trigger; `EnterModifier`; earlier fluxen v0.8.2 added `TextAttr.tail` and documented `Input.children` as the layout-template hole)
+- snapshot: 2026-12-23, sha256 `1b1539da324ead6724924f892457e802cfc97c1b6818afff66c417b149d65a90`, 74 240 B
+- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 58 `$defs` (`Input.newline` and `LoomAttr.enter_modifier` both use `EnterModifier` = `ctrl` / `alt` / `shift`: the field's newline chord and the loom's submit chord; earlier fluxen v0.8.2 added `TextAttr.tail` and documented `Input.children` as the layout-template hole)
 - vocabulary: ADR 0034/0035 — one box carries cargo, so `group`, `grab` and `dock` are gone: a frame is
   `draggable` (its cargo is its own subtree), a landing is `accept` + `sink` (a drop that cannot emit is
   a load error), and `style` is the surface `group` had. `template` became `stamp`. `tiles` gained an

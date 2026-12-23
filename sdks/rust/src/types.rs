@@ -744,7 +744,7 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -781,6 +781,9 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
     }
     if let Some(v) = multiline {
         put(&mut node, "multiline", Value::Bool(v));
+    }
+    if let Some(v) = newline {
+        put(&mut node, "newline", v.clone());
     }
     if let Some(v) = placeholder {
         put(&mut node, "placeholder", v.clone());
