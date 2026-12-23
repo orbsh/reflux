@@ -333,7 +333,7 @@ SDK 的职责只有三件：
 
 钉死版本、自托管，由伺服应用的那个进程一并伺服：
 
-- `index.html`：静态，由库提供，不由应用作者提供。伺服进程把**页面路径**（没有扩展名、也不是一个真实文件）也交给它——深链与刷新靠这条：客户端先起来，再问生产者那条路径是什么页面（见「路由」）。有扩展名的路径仍按文件处理，缺文件就是 404，绝不回一坨 HTML 冒充模块。
+- `index.html`：静态，由库提供，不由应用作者提供。伺服进程把**页面路径**（没有扩展名、也不是一个真实文件）也交给它——深链与刷新靠这条：客户端先起来，再问生产者那条路径是什么页面（见「路由」）。有扩展名的路径仍按文件处理，缺文件就是 404，绝不回一坨 HTML 冒充模块。应用声明了自己的样式表时，伺服时在 `</head>` 前插进一条 `<link rel="stylesheet" href="/_reflux/app.css">`（ADR 0017），文件本身不动。
 - SolidJS 的 ESM（core / web / store / h）按钉死版本 vendored，用**原生 import map** 加载。
 - 一份 `VERSIONS`，记下锁定的上游版本与升版流程。
 
@@ -388,7 +388,7 @@ apply(frame):                       // frame 就是动作数组（壳时代还�
 - 变体走两条通道，壳都不写内联样式：**枚举 → data 属性 → 层里改指一个令牌**
   （`[data-tone="danger"] { --rx-role: var(--rx-tone-danger) }`，组件读 `--rx-role`，于是「角色」只声明一次，
   这是 fluxen `.accent.border` 那个写法的同构）；**数据值 → 自定义属性**（进度条读 `--rx-value`）。
-- `custom` 层占着位、没有文件：宿主侧的样式逃生门仍是开放问题，层位先留好——将来那一步不必重开这个文件的层序。
+- `custom` 层占着位、没有文件：宿主侧的样式逃生门在今天的 reflux 是**应用样式表**（ADR 0017：`App(stylesheet=…)`，伺服在 `/_reflux/app.css`，链进页面并在 `core.css` 之后）；这条层位记录的是退休壳的形状。
 
 ### 导航
 
@@ -507,6 +507,10 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 通道换个路径
 - 用户路由拿到只读的 `Request`：`method`、`path`、`query`（重复键保留全部值）、`headers`（键已小写）、`peer`、`body`、`user`（`X-Reflux-Token` 头对照 `app.tokens` 解析，匿名时 `None`）。答回去可以是 `Response`、`(status, body)` 或正文本身；`None` 是 404；处理器抛异常 = 500 且服务器继续服务——业务的缺陷是业务的。
 - **表项可以是目录**：`app.mount("/assets/chart", path)` 把那棵目录树挂上去，服务器按文件逐个发（前缀匹配长的那条优先）。页面的模块与模型是文件而不是路由——图表模块、3D 模块、`.glb` 都走这一条，页面因此不必把它们塞进一个 callable 里自己解析。
 - 这一层刻意薄：reflux 不是 HTTP 框架。要模板、中间件栈、静态站点，把请求交给真正的服务器；这里只留「同源的一个路径，几个函数」。
+
+### 应用样式表（ADR 0017）
+
+`App(stylesheet=…)` 让应用声明一份自己的 CSS：框架把它伺服在 `/_reflux/app.css`（`APP_CSS_PATH`），并在伺服 `index.html` 时把 `<link rel="stylesheet" href="/_reflux/app.css">` 插到 `</head>` 之前——排在 `core.css` 与 `reflux.css` 之后，所以同层的规则后出现者胜，不用 `!important`。没声明就没有链接、也 404 这条路径；文件不存在在 `make_server` 时即报（与目录挂载同一条）。页面文件不动，根路径与深链回落走同一条注入路径；目录挂载自己的 `index.html` 不注入。下游的 reSKILL 把这一项放进 `[reflux] stylesheet`。
 
 ### 上传（`upload` 字段与两条接缝）
 

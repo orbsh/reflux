@@ -365,6 +365,15 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `913900b`：`StampOp` 可带显式 `schema`、缺省从首行推断并在线上编码为 `TypedRecords`；`op_tmpl` 注册不校验；`acc_decoder.wasm` 与 devtools golden 更新；`cargo test --workspace --offline` 全通过
 - [x] reflux：`bindings/acc-py` 的 `acc` 钉 `f2d4d11`（0.11.0）、`accrete`/`content` 钉 fluxen `913900b`；`reflux/acc.py` `VERSION = 11`；`wire.stamp(..., schema=...)` 透传描述符，`ingest` 接受 `schema`；golden/版本字节更新；`reflux/_acc.so` 重建（2 094 760 B）；本地 vendor 更新到 fluxen `913900b`（3,333,455 B）；全量 713 例通过
 
+## 宿主样式表接缝（ADR 0017，2026-12-23，已落地）
+
+- [x] `reflux/protocol.py`：`APP_CSS_PATH = "/_reflux/app.css"`（框架路径，导出进 `__all__`）
+- [x] `reflux/application.py`：`App(stylesheet=…)`（`create_app(**settings)` 透传）——文件路径，构造时 `resolve()`；`make_server` 对不存在的文件抛 `FileNotFoundError`（与目录挂载同一条启动检查）
+- [x] `reflux/server.py`：`/_reflux/app.css` 按 `text/css` 发文件（未声明 404、非 GET/HEAD 405）；`_serve_index` 在伺服 `index.html` 时（根路径与深链回落同一条路）于 `</head>` 前插 `<link rel="stylesheet" href="/_reflux/app.css">`，排在 `core.css`/`reflux.css` 之后；目录挂载自己的 `index.html` 不注入
+- [x] 测试：`tests/test_page.py::TestAppStylesheet` 5 例（链接在 core.css 之后、根路径与深链、`text/css` 原样伺服、链接只一处、缺失文件启动拒、未声明无链接且 404）
+- [x] 下游：reSKILL `RefluxConfig.stylesheet`（`[reflux] stylesheet`）→ `build_app` 透传；company-skills `overlay.css` + `config.toml` 声明 + `tests/test_overlay.py` 3 例
+- [x] 文档：新增 `docs/adr/0017-host-stylesheet.md`；`docs/DESIGN.md`「资产与加载」与「样式」的开放问题改终态、HTTP 侧加「应用样式表」小节；`README{,.zh-CN}.md` 同步
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

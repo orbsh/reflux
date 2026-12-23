@@ -295,6 +295,12 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # move the channel
 answers 500 and the server keeps serving. This layer is deliberately thin — reflux is not an HTTP
 framework, and anything bigger belongs behind a real server.
 
+An app that wants its own stylesheet declares the file — `create_app(stylesheet="overlay.css")` —
+and the framework serves it at `/_reflux/app.css` and links it into the page just before `</head>`,
+after `core.css` and `reflux.css`: a rule written in the same `@layer` wins by order, so an app can
+override the renderer without owning or copying the page (ADR 0017). No declaration, no link and no
+route; a missing file fails at startup.
+
 Uploads (`h.upload(tag=…)`) use the same table, in one of two mutually exclusive modes
 (ADR 0074, ADR 0014). Either register an async seam with `@app.hooks.reflux.upload`
 (`(request, file: UploadFile) -> JSON value | Response`) and the framework mounts `/_reflux/upload`

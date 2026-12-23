@@ -165,5 +165,72 @@ class TestMounts(unittest.TestCase):
         caught.exception.close()
 
 
+class TestAppStylesheet(unittest.TestCase):
+    """The app's own stylesheet (ADR 0017): one file, served and linked after the renderer's."""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        self.temp = tempfile.TemporaryDirectory(prefix="reflux-appcss-")
+        self.css = Path(self.temp.name) / "overlay.css"
+        self.css.write_text("@layer semantic { :root { --primary: red; } }\n", encoding="utf-8")
+        self.app = create_app(stylesheet=self.css)
+        self.server = self.app.make_server(0)
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.app.stop()
+        self.temp.cleanup()
+
+    def get(self, path: str) -> tuple[int, str]:
+        with urllib.request.urlopen(self.base + path, timeout=5) as res:
+            return res.status, res.read().decode("utf-8", "replace")
+
+    def test_the_page_links_it_after_core_css(self) -> None:
+        for path in (PAGE, "/blog/a/post"):
+            status, body = self.get(path)
+            self.assertEqual(status, 200, path)
+            core = body.index("/static/vendor/fluxen/assets/core.css")
+            link = body.index(f'<link rel="stylesheet" href="/_reflux/app.css">')
+            self.assertLess(core, link, f"{path}: the app's link comes after core.css")
+
+    def test_the_file_is_served_at_the_framework_path(self) -> None:
+        with urllib.request.urlopen(self.base + "/_reflux/app.css", timeout=5) as res:
+            self.assertEqual(res.status, 200)
+            self.assertEqual(res.headers.get_content_type(), "text/css")
+            self.assertEqual(res.read(), self.css.read_bytes())
+
+    def test_the_link_tag_appears_once(self) -> None:
+        _, body = self.get(PAGE)
+        self.assertEqual(body.count("/_reflux/app.css"), 1)
+
+    def test_a_missing_file_is_refused_at_startup(self) -> None:
+        gone = Path(self.temp.name) / "nope.css"
+        with self.assertRaises(FileNotFoundError):
+            create_app(stylesheet=gone).make_server(0)
+
+    def test_no_declaration_means_no_link_and_no_route(self) -> None:
+        plain = create_app()
+        server = plain.make_server(0)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(base + PAGE, timeout=5) as res:
+                body = res.read().decode("utf-8", "replace")
+            self.assertNotIn("/_reflux/app.css", body)
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(base + "/_reflux/app.css", timeout=5)
+            self.assertEqual(caught.exception.code, 404)
+            caught.exception.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            plain.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

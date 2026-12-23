@@ -20,6 +20,7 @@ import base64
 import hashlib
 
 __all__ = [
+    "APP_CSS_PATH",
     "AUTH_SLOT",
     "AUTH_VERBS",
     "BOOT_PATH",
@@ -128,6 +129,11 @@ AUTH_VERBS = (LOGIN, SIGNUP, LOGOUT)
 UPLOAD_PATH = "/_reflux/upload"
 UPLOAD_SIGN_PATH = "/_reflux/upload/sign"
 BOOT_PATH = "/_reflux/boot"
+
+# The application's own stylesheet (ADR 0017): an app that declares one gets it linked into the
+# library's page after core.css, served from this framework path. Same rule as the upload endpoint
+# when no app declares one: absent, not permissive.
+APP_CSS_PATH = "/_reflux/app.css"
 
 # Snapshot cache paths (the frame entry and the immutable blob tree). Framework paths, like the
 # upload endpoint: the frame entry maps a page address to its structure frame and redirects to the

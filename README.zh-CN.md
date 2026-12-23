@@ -267,6 +267,11 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 `X-Reflux-Token` 对照 `app.tokens` 解析，匿名时为 None）；抛异常的路由答 500，服务器继续服务。
 这一层故意很薄——reflux 不是 HTTP 框架，更大的东西属于真正的服务器。
 
+要自己的样式表的应用声明那个文件——`create_app(stylesheet="overlay.css")`——框架把它伺服装在
+`/_reflux/app.css`，并链进页面 `</head>` 之前、`core.css` 与 `reflux.css` 之后：写在同一个
+`@layer` 里的规则按先后胜出，所以应用覆盖渲染器不用接管或复制页面（ADR 0017）。不声明就没有
+链接、也没有这条路由；文件不存在在启动时报错。
+
 上传（`h.upload(tag=…)`）用同一张表，两种模式互斥（ADR 0074、ADR 0014）：用
 `@app.hooks.reflux.upload` 注册异步接缝（`(request, file: UploadFile) -> JSON value | Response`），
 框架把 `/_reflux/upload` 挂到 `UPLOAD` 哨兵后面、解析 multipart body，并把端点路径交给页面的

@@ -33,6 +33,7 @@ from aiohttp import web
 
 from . import ingest
 from .protocol import (
+    APP_CSS_PATH,
     BOOT_PATH,
     CACHE_PATH,
     FRAGMENT_PATH,
@@ -184,6 +185,27 @@ async def _serve_file(path: Path, status: int = 200) -> web.Response:
     )
 
 
+async def _serve_index(path: Path, app: Any) -> web.Response:
+    """The library's page, plus the app's stylesheet link when the app declared one (ADR 0017).
+
+    Injected at serve time, before `</head>`: after `core.css` and `reflux.css`, so the app's rules
+    sit later in the same cascade. A document without `</head>` is served as-is — the page is the
+    library's and always has one; an app-supplied one that does not cannot be linked.
+    """
+    payload = await asyncio.to_thread(path.read_bytes)
+    stylesheet = getattr(app, "stylesheet", None) if app is not None else None
+    if stylesheet is not None:
+        tag = f'  <link rel="stylesheet" href="{APP_CSS_PATH}">\n'.encode("utf-8")
+        marker = b"</head>"
+        if marker in payload:
+            payload = payload.replace(marker, tag + marker, 1)
+    return web.Response(
+        status=200,
+        body=payload,
+        content_type=_content_type(path),
+    )
+
+
 def _split_type(content_type: str) -> tuple[str, str | None]:
     """`"text/plain; charset=utf-8"` → `("text/plain", "utf-8")`.
 
@@ -238,6 +260,16 @@ def build_application(
             if request.method not in ("GET", "HEAD"):
                 return web.Response(status=405, text="the boot config is a GET")
             return web.json_response(app.boot() if app is not None else {"upload": None})
+
+        if page == APP_CSS_PATH:
+            # The app's own stylesheet (ADR 0017). A framework path: the file is declared by the
+            # app (`App(stylesheet=…)`), served here, and linked into the library's page.
+            stylesheet = getattr(app, "stylesheet", None) if app is not None else None
+            if stylesheet is None:
+                return web.Response(status=404, text="no stylesheet declared")
+            if request.method not in ("GET", "HEAD"):
+                return web.Response(status=405, text="the stylesheet is a GET")
+            return await _serve_file(stylesheet)
 
         snapshots = getattr(app, "snapshots", None) if app is not None else None
         raw_path = request.rel_url.raw_path
@@ -390,7 +422,7 @@ def build_application(
             index = root / "index.html"
             if not index.is_file():
                 return web.Response(status=404, text="nothing mounted here")
-            return await _serve_file(index)
+            return await _serve_index(index, app if prefix == "/" else None)
         if not target.is_file():
             # A missing module must never come back as HTML, or the browser fails unreadably.
             return web.Response(status=404, text="not found")
