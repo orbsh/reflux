@@ -425,3 +425,11 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `tools/vendor.py`：`SHEETS = ("assets/trait.css", "assets/component.css")`（原 `CORE`）；`www/index.html` 链接改为 `/static/vendor/fluxen/assets/trait.css` → `component.css` → `reflux.css`；README 双语、`tests/test_page.py`、docs 与注释全量替换；渲染器包重装 `install --dist ../fluxen/crates/ui_leptos/dist --rev 6231fbf`
 - [x] 同包带入的 fluxen ADR 0094（`Field.valign`、`TilesAttr.rules`、协议 12）一起同步：`tools/sync_schema.py --write`（schema 增 `Field.valign`/`TilesAttr.rules`/`$defs Rule`）→ `tools/gen_sdk.py`（Python/Rust SDK 增 `tiles(..., rules, ...)`）→ `sdks/rust/src/bin/frames.rs` 调用补参数 → `cargo update -p accrete -p content`（acc-py 锁到 6231fbf）+ `tools/build_acc.py` 重建 `reflux/_acc.so`（旧的会按旧比特图编码 tiles，新 wasm 解不出，gate_t3 空页）
 - [x] 验证：`python3 tools/gen_sdk.py --check` 通过；`python3 -m unittest discover -s tests -t .` 720 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（t3 在重建 `_acc.so` 后通过）
+
+
+## 渲染器 v0.8.10（表格规则线统一颜色；外框与表头下沿双倍宽）— 2026-12-24
+
+- [x] fluxen `fac745d`（tag `v0.8.10`）：`tiles` 表格规则线统一用 `--tile-rule-color: var(--fg)`，外框与表头叶子层界线用普通线宽的两倍（`--tile-rule-strong`），内部规则保持普通宽度；无 wire/schema 变化
+- [x] `tools/vendor.py fetch --tag v0.8.10` 装到 `rev fac745d`：`ui_leptos-e698d1afe584e6e1.js` 71 901 B、`ui_leptos-e698d1afe584e6e1_bg.wasm` 3 370 475 B、`trait.css` 64 741 B、`component.css` 55 748 B，共 3 562 865 B；vendor 树只留这四件
+- [x] schema/SDK 无变化：`tools/sync_schema.py` in sync（74 757 B）；`tools/gen_sdk.py --check` 通过；`gate_demo.py` 的边框即时生效检查改为期望外框 `2px`
+- [x] 验证：`python3 -m unittest discover -s tests -t .` 721 例通过；`tools/gate_t0.py` 7/7；`tools/gate_demo.py` 21/21

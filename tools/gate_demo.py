@@ -428,14 +428,14 @@ def browser_phase() -> list[tuple[str, bool, str]]:
             border = wait_for(
                 lambda: cdp.eval(
                     "(() => {const v = getComputedStyle(document.getElementById('review-table')).borderTopWidth;"
-                    " return v === '1px' ? v : null;})()"
+                    " return v === '2px' ? v : null;})()"
                 ),
                 timeout=5,
             )
             checks.append(
                 (
                     "a border checkbox changes the table at once",
-                    border == "1px",
+                    border == "2px",
                     f"borderTop={border!r}",
                 )
             )
