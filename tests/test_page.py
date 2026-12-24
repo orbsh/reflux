@@ -217,6 +217,27 @@ class TestAppStylesheet(unittest.TestCase):
         _, body = self.get(PAGE)
         self.assertEqual(body.count("/_reflux/app.css"), 1)
 
+    def test_a_sequence_is_served_in_order_at_the_one_path(self) -> None:
+        second = Path(self.temp.name) / "reskill.css"
+        second.write_text("/* product */\n@layer reflux { .x { color: red; } }\n", encoding="utf-8")
+        app = create_app(stylesheet=[self.css, second])
+        server = app.make_server(0)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(base + "/_reflux/app.css", timeout=5) as res:
+                self.assertEqual(res.headers.get_content_type(), "text/css")
+                self.assertEqual(res.read(), self.css.read_bytes() + b"\n" + second.read_bytes())
+        finally:
+            server.shutdown()
+            server.server_close()
+            app.stop()
+
+    def test_a_missing_file_in_a_sequence_is_refused_at_startup(self) -> None:
+        gone = Path(self.temp.name) / "nope.css"
+        with self.assertRaises(FileNotFoundError):
+            create_app(stylesheet=[self.css, gone]).make_server(0)
+
     def test_a_missing_file_is_refused_at_startup(self) -> None:
         gone = Path(self.temp.name) / "nope.css"
         with self.assertRaises(FileNotFoundError):

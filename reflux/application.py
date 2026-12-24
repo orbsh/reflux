@@ -63,7 +63,7 @@ import json
 import secrets
 import threading
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -780,7 +780,7 @@ class App:
         cache_codec: str = "acc",
         audit_interval: float = 300.0,
         audit_disable_after: int = 3,
-        stylesheet: str | Path | None = None,
+        stylesheet: str | Path | Sequence[str | Path] | None = None,
     ) -> None:
         if mode not in ("dynamic", "hybrid", "static"):
             raise ValueError(
@@ -793,11 +793,20 @@ class App:
         # One page tree, served at the origin root; its assets come from `root/static` under
         # `/static/` when that directory exists (a produced site may have none).
         self.root = Path(root) if root is not None else PAGE_ROOT
-        # The application's own stylesheet (ADR 0017): the framework serves the file at
-        # `APP_CSS_PATH` and links it into the page after the renderer's sheets, so an app can
-        # override the renderer at the same layer (later in the same layer wins) without owning
-        # the page. Absent = the page is the library's, alone.
-        self.stylesheet = Path(stylesheet).expanduser().resolve() if stylesheet is not None else None
+        # The application's own stylesheets (ADR 0017): the framework serves them in order at
+        # `APP_CSS_PATH` and links that one path into the page after the renderer's sheets, so an
+        # app can override the renderer at the same layer (later in the same layer wins) without
+        # owning the page. A sequence lets a product (reSKILL's reskill.css) and a deployment
+        # (overlay.css) keep separate owners while sharing the one link. Absent = the page is the
+        # library's, alone.
+        if stylesheet is None:
+            self.stylesheets: tuple[Path, ...] = ()
+        elif isinstance(stylesheet, (str, Path)):
+            self.stylesheets = (Path(stylesheet).expanduser().resolve(),)
+        else:
+            self.stylesheets = tuple(Path(item).expanduser().resolve() for item in stylesheet)
+        # Kept for callers that spoke the old single-file shape; a sequence has no one path.
+        self.stylesheet = self.stylesheets[0] if len(self.stylesheets) == 1 else None
         self.max_upload = int(max_upload)  # body cap for the upload route (aiohttp client_max_size)
         self.dests = Registry(self.context)
         self.declared: set[str] = set()  # every name the app has used: slots, dests, host events
@@ -1767,8 +1776,9 @@ class App:
             self._validate_static()
         if self.snapshots is not None:
             self.snapshots.validate_routes()
-        if self.stylesheet is not None and not self.stylesheet.is_file():
-            raise FileNotFoundError(f"stylesheet is not a file: {self.stylesheet}")
+        for sheet in self.stylesheets:
+            if not sheet.is_file():
+                raise FileNotFoundError(f"stylesheet is not a file: {sheet}")
         mounts: dict[str, str | Path] = {"/": self.root}
         static = self.root / "static"
         if static.is_dir():

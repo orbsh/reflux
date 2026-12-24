@@ -185,6 +185,15 @@ async def _serve_file(path: Path, status: int = 200) -> web.Response:
     )
 
 
+def _app_stylesheets(app: Any) -> tuple[Path, ...]:
+    """The declared stylesheet files, oldest-compatible with a single-path app object."""
+    sheets = getattr(app, "stylesheets", None) if app is not None else None
+    if sheets is not None:
+        return tuple(sheets)
+    single = getattr(app, "stylesheet", None) if app is not None else None
+    return () if single is None else (single,)
+
+
 async def _serve_index(path: Path, app: Any) -> web.Response:
     """The library's page, plus the app's stylesheet link when the app declared one (ADR 0017).
 
@@ -193,8 +202,7 @@ async def _serve_index(path: Path, app: Any) -> web.Response:
     library's and always has one; an app-supplied one that does not cannot be linked.
     """
     payload = await asyncio.to_thread(path.read_bytes)
-    stylesheet = getattr(app, "stylesheet", None) if app is not None else None
-    if stylesheet is not None:
+    if _app_stylesheets(app):
         tag = f'  <link rel="stylesheet" href="{APP_CSS_PATH}">\n'.encode("utf-8")
         marker = b"</head>"
         if marker in payload:
@@ -262,14 +270,19 @@ def build_application(
             return web.json_response(app.boot() if app is not None else {"upload": None})
 
         if page == APP_CSS_PATH:
-            # The app's own stylesheet (ADR 0017). A framework path: the file is declared by the
-            # app (`App(stylesheet=…)`), served here, and linked into the library's page.
-            stylesheet = getattr(app, "stylesheet", None) if app is not None else None
-            if stylesheet is None:
+            # The app's own stylesheets (ADR 0017). A framework path: the files are declared by the
+            # app (`App(stylesheet=…)`), served here in order, and linked into the library's page.
+            sheets = _app_stylesheets(app)
+            if not sheets:
                 return web.Response(status=404, text="no stylesheet declared")
             if request.method not in ("GET", "HEAD"):
                 return web.Response(status=405, text="the stylesheet is a GET")
-            return await _serve_file(stylesheet)
+            if len(sheets) == 1:
+                return await _serve_file(sheets[0])
+            payload = b"\n".join(
+                [await asyncio.to_thread(sheet.read_bytes) for sheet in sheets]
+            )
+            return web.Response(status=200, body=payload, content_type="text/css")
 
         snapshots = getattr(app, "snapshots", None) if app is not None else None
         raw_path = request.rel_url.raw_path
