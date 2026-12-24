@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 # Fluxen's action-wire protocol version (fluxen ADR 0084). Frames carry no version byte.
-PROTOCOL_VERSION = 11
+PROTOCOL_VERSION = 13
 
 
 class AccError(ValueError):

@@ -62,6 +62,23 @@ class TestAccCodec(unittest.TestCase):
         # one-or-many, so a single row reads back as the one row it was).
         self.assertEqual(decoded, GOLDEN_ACTIONS)
 
+    def test_a_tiles_wall_keeps_min_column_through_the_acc_codec(self) -> None:
+        # ADR 0096: the optional field must survive reflux's encoder → renderer decoder; a
+        # binding built against an older fluxen drops it and the wall silently reads as a flex list.
+        frame = [
+            {
+                "action": "create",
+                "slot": "",
+                "data": {
+                    "type": "tiles",
+                    "attrs": {"class": ["gap"], "min_column": "180px"},
+                    "children": [{"type": "text", "source": {"default": "card"}}],
+                },
+            }
+        ]
+        decoded = acc.decode_frame(acc.encode_frame(frame))
+        self.assertEqual(decoded[0]["data"]["attrs"]["min_column"], "180px")
+
     def test_an_empty_action_list_is_count_only(self) -> None:
         self.assertEqual(acc.encode_frame([]), b"\x00")
 

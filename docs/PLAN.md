@@ -438,4 +438,6 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] fluxen `a218d40`（ADR 0096）：`TilesAttr.min_column` 一维卡片墙；协议 12 → 13；`tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev a218d40` 把本地构建的 release dist 装进 vendor（未打 tag，本地跟随）
 - [x] `tools/sync_schema.py --write`：schema 快照更新（`TilesAttr` +`min_column`，75 356 B，sha256 `b0d67ee…`）；`tools/gen_sdk.py` 重生成 Python/Rust SDK（`h.tiles(..., min_column=...)`）
-- [x] 验证：`tools/sync_schema.py` in sync、`tools/gen_sdk.py --check` 通过；全量单测与 `gate_t0` 通过
+- [x] `bindings/acc-py` 的 `accrete`/`content` 从 fluxen `6231fbf` 刷到 `ec12f49`（含 ADR 0096 的 `TilesAttr.min_column`），`tools/build_acc.py` 重建 `reflux/_acc.so`（2 189 680 B）；`reflux/acc.py` `PROTOCOL_VERSION` 11 → 13；旧 `.so` 编码时丢掉 `min_column`，墙在渲染器里退化成 `flex col` 单列
+- [x] `tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev a218d40` 重装 15:04 的 release dist（`ui_leptos-2d6b39f2476dfe00_bg.wasm`）；此前 14:07 的 dist 早于 `a218d40` 提交
+- [x] 验证：`tools/sync_schema.py` in sync、`tools/gen_sdk.py --check` 通过；`test_acc` 新增 wall `min_column` 过编码器测试；全量单测与 `gate_t0` 通过
