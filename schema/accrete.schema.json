@@ -1735,6 +1735,13 @@
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
         },
+        "min_column": {
+          "description": "Minimum column width for the one-dimensional wall arrangement (ADR 0096), a CSS length.\nPresent on a `tiles` without `fields` lays the items in equal-width columns that fill the\nrow: `repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`. It stays a one-dimensional\nlist (`d1`); `fields` is a different data shape and wins by being refused with this field\nat load. The wall flows row-major, so `dir` may be absent or `row`, and `wrap` may be\nabsent or `wrap`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "rules": {
           "description": "Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of\n`outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in\nphysical screen orientation; the order is not significant. Only meaningful with `fields`\n(the two-dimensional mode); on a one-dimensional list it draws nothing.",
           "items": {

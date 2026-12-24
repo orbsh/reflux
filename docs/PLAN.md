@@ -433,3 +433,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `tools/vendor.py fetch --tag v0.8.10` 装到 `rev fac745d`：`ui_leptos-e698d1afe584e6e1.js` 71 901 B、`ui_leptos-e698d1afe584e6e1_bg.wasm` 3 370 475 B、`trait.css` 64 741 B、`component.css` 55 748 B，共 3 562 865 B；vendor 树只留这四件
 - [x] schema/SDK 无变化：`tools/sync_schema.py` in sync（74 757 B）；`tools/gen_sdk.py --check` 通过；`gate_demo.py` 的边框即时生效检查改为期望外框 `2px`
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 721 例通过；`tools/gate_t0.py` 7/7；`tools/gate_demo.py` 21/21
+
+## 渲染器 wall mode（`min_column`）— 2026-12-24
+
+- [x] fluxen `a218d40`（ADR 0096）：`TilesAttr.min_column` 一维卡片墙；协议 12 → 13；`tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev a218d40` 把本地构建的 release dist 装进 vendor（未打 tag，本地跟随）
+- [x] `tools/sync_schema.py --write`：schema 快照更新（`TilesAttr` +`min_column`，75 356 B，sha256 `b0d67ee…`）；`tools/gen_sdk.py` 重生成 Python/Rust SDK（`h.tiles(..., min_column=...)`）
+- [x] 验证：`tools/sync_schema.py` in sync、`tools/gen_sdk.py --check` 通过；全量单测与 `gate_t0` 通过
