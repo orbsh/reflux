@@ -441,3 +441,11 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `bindings/acc-py` 的 `accrete`/`content` 从 fluxen `6231fbf` 刷到 `ec12f49`（含 ADR 0096 的 `TilesAttr.min_column`），`tools/build_acc.py` 重建 `reflux/_acc.so`（2 189 680 B）；`reflux/acc.py` `PROTOCOL_VERSION` 11 → 13；旧 `.so` 编码时丢掉 `min_column`，墙在渲染器里退化成 `flex col` 单列
 - [x] `tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev a218d40` 重装 15:04 的 release dist（`ui_leptos-2d6b39f2476dfe00_bg.wasm`）；此前 14:07 的 dist 早于 `a218d40` 提交
 - [x] 验证：`tools/sync_schema.py` in sync、`tools/gen_sdk.py --check` 通过；`test_acc` 新增 wall `min_column` 过编码器测试；全量单测与 `gate_t0` 通过
+
+## 两轴相对位置（ADR 0097）— 2026-12-24
+
+- [x] fluxen `ff85217`（ADR 0097）：`Direction` 替换为两轴 `Spot`（`h: left|center|right`、`v: top|center|bottom`，线上 `{h, v}`）；`FrameAttr.direction` 支持 anchor body 九宫格、`FrameAttr.head_pos` 贴 inline 边框、`PickerAttr.direction` 控制折叠菜单弹出位置（向上 `{h: left, v: top}`，箭头翻转）；协议 13 → 14；DevTools `acc_decoder.wasm` 重建；新增 `33.popup-menu.yaml` 与 `docs/loom.md` 经典案例
+- [x] reflux schema/SDK：`tools/sync_schema.py --write`（`Direction` 退场，新增 `Spot`/`SpotH`/`SpotV`；`FrameAttr +head_pos`，`PickerAttr +direction`）；`tools/gen_sdk.py` 重生成 Python/Rust SDK（`h.frame(..., head_pos=...)`、`h.picker(..., direction=...)`）；`tools/vocabulary.py` 处理 JSON-Schema 布尔片段
+- [x] `bindings/acc-py` 重建 `reflux/_acc.so`（fluxen `ff85217`）；`reflux/acc.py` `PROTOCOL_VERSION` 13 → 14；`tests/test_acc.py` golden 按 acc::Value 新字段顺序更新
+- [x] vendor 安装 `install --dist ../fluxen/crates/ui_leptos/dist --rev ff85217`（`ui_leptos-09c387f30dc78cac.js`、`ui_leptos-09c387f30dc78cac_bg.wasm`、trait.css、component.css）
+- [x] 验证：`gen_sdk.py --check`、`build_acc.py --check` 同步；全量 724 例通过；Chromium 探针确认 picker 向上/向下菜单 `position-area` 与箭头、inline `head_pos` 贴在上下边框、anchor `data-pos` 输出；`stage tojson 33.popup-menu.yaml` 通过；fluxen `cargo test --workspace` 通过

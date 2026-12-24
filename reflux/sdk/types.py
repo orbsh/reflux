@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "FrameAttr", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -71,13 +71,6 @@ class Dir(Enum):
     row_reverse = 'row-reverse'
     col = 'col'
     col_reverse = 'col-reverse'
-
-
-class Direction(Enum):
-    U = 'U'
-    D = 'D'
-    L = 'L'
-    R = 'R'
 
 
 class Draggable(BaseModel):
@@ -154,27 +147,6 @@ class LinkAttr(BaseModel):
 class Payload(BaseModel):
     value: Any | None = None
     type: Literal['payload'] = 'payload'
-
-
-class PickerAttr(BaseModel):
-    class_: list[str] | None = Field(None, alias='class')
-    dir: Dir | None = Field(
-        None,
-        description='Which way the options run: `row` is a row of buttons, `col` (the default) a list. It lays out both\nthe standing form and what a fold opens.',
-    )
-    expand: bool | None = Field(
-        None,
-        description="Whether the options fold away behind the current choice (`true`) or stand in the page as they are\n(the default). Open and closed is the renderer's own state — it never travels.",
-    )
-    multiple: bool | None = Field(
-        None,
-        description='Whether more than one option may be chosen. A single choice is one key; several are a list of them,\nwhich is what the field then packs.',
-    )
-    pill: bool | None = Field(
-        None,
-        description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
-    )
-    selector: str | None = None
 
 
 class PickerBare(Enum):
@@ -283,6 +255,18 @@ class Source(BaseModel):
     )
     scope: Scope = 'remote'
     slot: str | None = None
+
+
+class SpotH(Enum):
+    left = 'left'
+    center = 'center'
+    right = 'right'
+
+
+class SpotV(Enum):
+    top = 'top'
+    center = 'center'
+    bottom = 'bottom'
 
 
 class Stamp(BaseModel):
@@ -438,44 +422,6 @@ class Emit(RootModel[Debounce | Throttle]):
     )
 
 
-class FrameAttr(BaseModel):
-    accept: Accept | None = Field(
-        None,
-        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
-    )
-    class_: list[str] | None = Field(None, alias='class')
-    direction: Direction | None = Field(
-        None,
-        description='`viewport` only: which edge the body hugs. Absent = `L` (the drawer).',
-    )
-    dismiss: bool | None = Field(
-        None,
-        description='A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false\nfor a bound modal (which closes by clearing its slot).',
-    )
-    draggable: Draggable | None = Field(
-        None,
-        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
-    )
-    grid: dict[str, Any] | None = None
-    horizontal: bool | None = None
-    place: Place | None = Field(
-        None, description='Where the body sits (ADR 0089). Absent = `inline`.'
-    )
-    selector: str | None = None
-    style: dict[str, Any] | None = Field(
-        None,
-        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
-    )
-    width: str | None = Field(
-        None,
-        description="`viewport` only: the body's width. Absent = whatever the class says.",
-    )
-    left: str | None = None
-    right: str | None = None
-    top: str | None = None
-    bottom: str | None = None
-
-
 class Image(BaseModel):
     attrs: ImageAttr | None = None
     id: str | None = None
@@ -527,6 +473,11 @@ class PickerKind(RootModel[PickerBare | PickerStated]):
     )
 
 
+class Spot(BaseModel):
+    h: SpotH
+    v: SpotV
+
+
 class Text(BaseModel):
     attrs: TextAttr | None = None
     id: str | None = None
@@ -569,6 +520,73 @@ class TilesAttr(BaseModel):
         None,
         description='What happens when the items no longer fit on one line (ADR 0035). Default `wrap`, because\na card wall is the shape that has no other spelling. `wrap-reverse` also puts the FIELDS on\nthe other side of the item axis: the header row below the entries, or the header column on\nthe right — the fields axis is the line axis, so reversing the lines reverses where they land.',
     )
+
+
+class FrameAttr(BaseModel):
+    accept: Accept | None = Field(
+        None,
+        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    direction: Spot | None = Field(
+        None,
+        description='Where the body sits relative to the head (`place: anchor`) or which edge it hugs\n(`place: viewport`, the drawer). Absent = `{h: left, v: bottom}` for anchor and\n`{h: left, v: center}` for a drawer (ADR 0097).',
+    )
+    dismiss: bool | None = Field(
+        None,
+        description='A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false\nfor a bound modal (which closes by clearing its slot).',
+    )
+    draggable: Draggable | None = Field(
+        None,
+        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
+    )
+    grid: Any | None = None
+    head_pos: Spot | None = Field(
+        None,
+        description='`inline` only: where the head sits on the body border (`{h: left, v: top}` = top-left\ncorner). Absent = the head stays in normal flow before the body (ADR 0097).',
+    )
+    horizontal: bool | None = None
+    place: Place | None = Field(
+        None, description='Where the body sits (ADR 0089). Absent = `inline`.'
+    )
+    selector: str | None = None
+    style: dict[str, Any] | None = Field(
+        None,
+        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
+    )
+    width: str | None = Field(
+        None,
+        description="`viewport` only: the body's width. Absent = whatever the class says.",
+    )
+    left: str | None = None
+    right: str | None = None
+    top: str | None = None
+    bottom: str | None = None
+
+
+class PickerAttr(BaseModel):
+    class_: list[str] | None = Field(None, alias='class')
+    dir: Dir | None = Field(
+        None,
+        description='Which way the options run: `row` is a row of buttons, `col` (the default) a list. It lays out both\nthe standing form and what a fold opens.',
+    )
+    direction: Spot | None = Field(
+        None,
+        description='Where the folded menu opens relative to the trigger (ADR 0097): `{h: left, v: bottom}` is\nbelow and start-aligned (the default); `{h: left, v: top}` opens above.',
+    )
+    expand: bool | None = Field(
+        None,
+        description="Whether the options fold away behind the current choice (`true`) or stand in the page as they are\n(the default). Open and closed is the renderer's own state — it never travels.",
+    )
+    multiple: bool | None = Field(
+        None,
+        description='Whether more than one option may be chosen. A single choice is one key; several are a list of them,\nwhich is what the field then packs.',
+    )
+    pill: bool | None = Field(
+        None,
+        description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
+    )
+    selector: str | None = None
 
 
 class Button(BaseModel):
@@ -798,7 +816,6 @@ Header.model_rebuild()
 ImageAttr.model_rebuild()
 LinkAttr.model_rebuild()
 Payload.model_rebuild()
-PickerAttr.model_rebuild()
 PickerStated1.model_rebuild()
 PickerStated2.model_rebuild()
 PickerStated3.model_rebuild()
@@ -816,12 +833,14 @@ ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
-FrameAttr.model_rebuild()
 Image.model_rebuild()
 LoomAttr.model_rebuild()
 Path.model_rebuild()
+Spot.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
+FrameAttr.model_rebuild()
+PickerAttr.model_rebuild()
 Button.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()

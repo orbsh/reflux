@@ -13,10 +13,11 @@ def frame(
     *children: Accrete,
     accept: Accept | dict[str, Any] | None = None,
     classes: list[str] | str | None = None,
-    direction: Direction | str | None = None,
+    direction: Spot | dict[str, Any] | None = None,
     dismiss: bool | None = None,
     draggable: Draggable | dict[str, Any] | None = None,
-    grid: dict[str, Any] | None = None,
+    grid: Any = None,
+    head_pos: Spot | dict[str, Any] | None = None,
     horizontal: bool | None = None,
     place: Place | str | None = None,
     selector: str | None = None,
@@ -33,7 +34,7 @@ def frame(
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, horizontal=horizontal, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     open = as_open(open)
@@ -269,6 +270,7 @@ def picker(
     *,
     classes: list[str] | str | None = None,
     dir: Dir | str | None = None,
+    direction: Spot | dict[str, Any] | None = None,
     expand: bool | None = None,
     multiple: bool | None = None,
     pill: bool | None = None,
@@ -282,7 +284,7 @@ def picker(
     id: str | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, expand=expand, multiple=multiple, pill=pill, selector=selector)
+    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, expand=expand, multiple=multiple, pill=pill, selector=selector)
     source = as_source(source)
     options = as_source(options)
     return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, items=items, kind=kind, tag=tag), Picker)

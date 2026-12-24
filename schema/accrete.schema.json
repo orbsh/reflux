@@ -229,15 +229,6 @@
       ],
       "type": "string"
     },
-    "Direction": {
-      "enum": [
-        "U",
-        "D",
-        "L",
-        "R"
-      ],
-      "type": "string"
-    },
     "Draggable": {
       "additionalProperties": false,
       "description": "The tag of a draggable box's cargo (ADR 0034). Absent = untagged: a target that\nnames no tag takes it, a target that names one does not.",
@@ -526,13 +517,13 @@
         "direction": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Direction"
+              "$ref": "#/$defs/Spot"
             },
             {
               "type": "null"
             }
           ],
-          "description": "`viewport` only: which edge the body hugs. Absent = `L` (the drawer)."
+          "description": "Where the body sits relative to the head (`place: anchor`) or which edge it hugs\n(`place: viewport`, the drawer). Absent = `{h: left, v: bottom}` for anchor and\n`{h: left, v: center}` for a drawer (ADR 0097)."
         },
         "dismiss": {
           "description": "A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false\nfor a bound modal (which closes by clearing its slot).",
@@ -552,12 +543,17 @@
           ],
           "description": "This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it."
         },
-        "grid": {
-          "additionalProperties": true,
-          "type": [
-            "object",
-            "null"
-          ]
+        "grid": true,
+        "head_pos": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`inline` only: where the head sits on the body border (`{h: left, v: top}` = top-left\ncorner). Absent = the head stays in normal flow before the body (ADR 0097)."
         },
         "horizontal": {
           "type": [
@@ -1139,6 +1135,17 @@
           ],
           "description": "Which way the options run: `row` is a row of buttons, `col` (the default) a list. It lays out both\nthe standing form and what a fold opens."
         },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the folded menu opens relative to the trigger (ADR 0097): `{h: left, v: bottom}` is\nbelow and start-aligned (the default); `{h: left, v: top}` opens above."
+        },
         "expand": {
           "description": "Whether the options fold away behind the current choice (`true`) or stand in the page as they are\n(the default). Open and closed is the renderer's own state — it never travels.",
           "type": [
@@ -1447,6 +1454,40 @@
         }
       },
       "type": "object"
+    },
+    "Spot": {
+      "description": "A two-axis relative placement (ADR 0097): one choice on each axis. The nine combinations are the\nfour corners, the four edge centres and the centre. The wire shape names both axes\n(`{h: left, v: top}`); there is no `U|D|L|R` spelling.",
+      "properties": {
+        "h": {
+          "$ref": "#/$defs/SpotH"
+        },
+        "v": {
+          "$ref": "#/$defs/SpotV"
+        }
+      },
+      "required": [
+        "h",
+        "v"
+      ],
+      "type": "object"
+    },
+    "SpotH": {
+      "description": "One axis of a two-axis spot: where a thing sits on the horizontal axis (ADR 0097).",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ],
+      "type": "string"
+    },
+    "SpotV": {
+      "description": "One axis of a two-axis spot: where a thing sits on the vertical axis (ADR 0097).",
+      "enum": [
+        "top",
+        "center",
+        "bottom"
+      ],
+      "type": "string"
     },
     "Stamp": {
       "description": "A registered template, instantiated by name (ADR 0006). Renamed from `Template`\n(ADR 0034); the definition side is unchanged.",

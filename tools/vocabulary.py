@@ -150,6 +150,8 @@ def annotation(fragment: dict) -> str:
 
 
 def literal(fragment: dict) -> str | None:
+    if not isinstance(fragment, dict):
+        return None
     return repr(fragment["default"]) if "default" in fragment else None
 
 
@@ -350,6 +352,9 @@ def keyword_type(fragment: dict, defs: dict) -> tuple[str, str]:
     A bare-or-list string domain (`submit`) is exposed as what a caller actually passes, not as
     the codegen's `RootModel` wrapper.
     """
+    if isinstance(fragment, bool):
+        # A boolean JSON-Schema fragment (`true` = any value, `false` = nothing) has no keys.
+        return "Any", "json"
     if is_string_set(fragment, defs):
         return "list[str] | str | None", "strlist"
     annotation_text = annotation(fragment)

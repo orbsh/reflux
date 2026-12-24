@@ -232,7 +232,7 @@ const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
 const SINK_ORDER: &[&str] = &["dest", "path", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, place: Option<&str>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, place: Option<&str>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -258,6 +258,9 @@ pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>
     }
     if let Some(v) = grid {
         put(&mut attrs, "grid", v.clone());
+    }
+    if let Some(v) = head_pos {
+        put(&mut attrs, "head_pos", v.clone());
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
@@ -829,7 +832,7 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Opti
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -840,6 +843,9 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>
     }
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
+    }
+    if let Some(v) = direction {
+        put(&mut attrs, "direction", v.clone());
     }
     if let Some(v) = expand {
         put(&mut attrs, "expand", Value::Bool(v));

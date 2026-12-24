@@ -4,8 +4,8 @@
 
     cd ~/world/fluxen && cargo run -q -p stage -- schema
 
-- snapshot: 2026-12-24, sha256 `b0d67ee13a4f9cac0cb947b4720b73601e0ddea55fc2bc78e612c88b323971bd`, 75 356 B
-- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 58 `$defs` (`Input.newline` and `LoomAttr.enter_modifier` both use `EnterModifier` = `ctrl` / `alt` / `shift`: the field's newline chord and the loom's submit chord; earlier fluxen v0.8.2 added `TextAttr.tail` and documented `Input.children` as the layout-template hole)
+- snapshot: 2026-12-24, sha256 `d8f0d300008a6e84b6e59121e0536f75393671f96abda9739a6759767c14719c`, 76 969 B
+- shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 61 `$defs` (`Input.newline` and `LoomAttr.enter_modifier` both use `EnterModifier` = `ctrl` / `alt` / `shift`; fluxen v0.8.11 added `TilesAttr.min_column`; ADR 0097 replaced `Direction` with the two-axis `Spot` (`SpotH`/`SpotV`) and added `FrameAttr.head_pos` and `PickerAttr.direction`; `acc::Value` fields use boolean/object schema fragments)
 - vocabulary: ADR 0034/0035 — one box carries cargo, so `group`, `grab` and `dock` are gone: a frame is
   `draggable` (its cargo is its own subtree), a landing is `accept` + `sink` (a drop that cannot emit is
   a load error), and `style` is the surface `group` had. `template` became `stamp`. `tiles` gained an

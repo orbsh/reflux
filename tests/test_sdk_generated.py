@@ -40,6 +40,8 @@ DEFS = SCHEMA["$defs"]
 
 def fill(node: dict):
     """A minimal value for a schema fragment: enough to satisfy `required`, nothing more."""
+    if isinstance(node, bool):
+        return None
     if "$ref" in node:
         return fill(DEFS[node["$ref"].rsplit("/", 1)[1]])
     for key in ("anyOf", "oneOf"):
@@ -256,7 +258,7 @@ class ProfileTest(unittest.TestCase):
                         if attr not in params:
                             continue
                         with self.subTest(type=const, attr=attr):
-                            self.assertEqual(params[attr].default, attr_schema.get("default", None))
+                            self.assertEqual(params[attr].default, attr_schema.get("default", None) if isinstance(attr_schema, dict) else None)
 
     def test_a_constant_is_a_source_default(self):
         """`text("hi")` and `text(source="hi")` are the same node — a constant is not a channel."""
