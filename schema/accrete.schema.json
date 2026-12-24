@@ -86,7 +86,7 @@
       "type": "object"
     },
     "Align": {
-      "description": "Where a cell's content sits inside its field. `start` is what a text cell already does, so it is\nthe default and stays off the wire.",
+      "description": "Where a cell's content sits inside its field (ADR 0094): `align` horizontally, `valign`\nvertically. `start` is what a text cell already does horizontally and `center` is what a row\nalready does vertically; both defaults stay off the wire.",
       "enum": [
         "start",
         "center",
@@ -315,7 +315,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Where the field's content sits horizontally inside its cell (ADR 0094): inside the cell\nbox, which always fills the field's track. Absent = `start`. Header leaf cells follow it."
         },
         "key": {
           "type": "string"
@@ -336,6 +337,17 @@
             "string",
             "null"
           ]
+        },
+        "valign": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Align"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the field's content sits vertically inside its cell (ADR 0094). Absent = `center`,\nwhich is what a row already did. Header leaf cells follow it."
         },
         "width": {
           "description": "A CSS track size (`12rem`, `minmax(0, 2fr)`); absent is `minmax(0, 1fr)`.",
@@ -1338,6 +1350,16 @@
       ],
       "type": "string"
     },
+    "Rule": {
+      "description": "One straight rule a two-dimensional `tiles` draws (ADR 0094). The four words name the four\nindependent places a table has — an outer edge and an inner separator on each axis:\n`outer-horizontal` is the top and bottom edge, `outer-vertical` the left and right edge,\n`inner-horizontal` the boundary between adjacent rows, `inner-vertical` the boundary between\nadjacent fields. They describe what the reader sees, not the model's axes: under `dir: row*`\nthe table is transposed, so horizontal rules separate field rows and vertical rules separate\nentry columns. The four words combine freely (any subset, sixteen combinations).",
+      "enum": [
+        "outer-horizontal",
+        "outer-vertical",
+        "inner-horizontal",
+        "inner-vertical"
+      ],
+      "type": "string"
+    },
     "Scope": {
       "description": "Where a value is authoritative (ADR 0031 §1). The store is chosen by this\nfield, not by a separate variant: `local` lives in the page's own value\nplane, `remote` on the side that owns the session, `both` assigns locally\nand mirrors the change up.",
       "enum": [
@@ -1712,6 +1734,16 @@
             }
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
+        },
+        "rules": {
+          "description": "Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of\n`outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in\nphysical screen orientation; the order is not significant. Only meaningful with `fields`\n(the two-dimensional mode); on a one-dimensional list it draws nothing.",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "selector": {
           "type": [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Settings gate — core.css's settable token surface over a real browser, and the server remembering it.
+"""Settings gate — trait.css's settable token surface over a real browser, and the server remembering it.
 
 The unit tests (`tests/test_settings.py`) own the server's half: unpacking the group, the whitelist, the
 ranges, the throttled write, and the three tables agreeing. What only a browser can answer is the half
@@ -284,7 +284,7 @@ def main() -> int:
                 (
                     "a length out of range is refused and the stylesheet shows through",
                     dropped == "10px",
-                    f"--round={dropped!r} for 99.5 (core.css default 10px)",
+                    f"--round={dropped!r} for 99.5 (trait.css default 10px)",
                 )
             )
 
@@ -344,7 +344,7 @@ def main() -> int:
             faced = wait_for(lambda: '"Courier New"' in custom(cdp, "font-family"))
             # the token reaches the drawing's type: a heading reads `var(--font-size)`, while `html`
             # keeps the stylesheet's own value — that difference IS the per-region mirror
-            # a probe of the drawing's own type rule: `core.css` sizes `.heading-3` from `var(--font-size)`,
+            # a probe of the drawing's own type rule: `trait.css` sizes `.heading-3` from `var(--font-size)`,
             # so a heading created inside the region answers with the region's token, not the stylesheet's
             heading = (
                 cdp.eval(

@@ -38,7 +38,7 @@
 - [x] 地址叫 `slot`，`event` 只留给名字 — fluxen ADR 0022 — 2026-10-29
 - [x] 上行目标叫 `dest` — fluxen ADR 0023 — 2026-10-29
 - [x] 渲染器包不入库：一个 pin、一个装它的工具、一条发布流水线 — 2026-10-30
-- [x] 渲染器跟到 fluxen `92f0a7f`：`Sink{dest}`（ADR 0039）与 `kind` 都在包里了；`main.css` 改名 `core.css`（`vendor.py` 的清单、`www/index.html`、文档一起改）；`prune` 改成整棵 vendor 树扫一遍，改名留下的旧样式表不再躺在那儿被误读 — 2026-11-25
+- [x] 渲染器跟到 fluxen `92f0a7f`：`Sink{dest}`（ADR 0039）与 `kind` 都在包里了；`main.css` 改名 `trait.css`（`vendor.py` 的清单、`www/index.html`、文档一起改）；`prune` 改成整棵 vendor 树扫一遍，改名留下的旧样式表不再躺在那儿被误读 — 2026-11-25
 - [x] 按钮不再有出口（fluxen ADR 0039 §2a）：`Button` 去掉 `sink`，它就是它所在 `loom` 的确认键，按下提交那个组；SDK 的 `button()` 不再收 `sink`，闭包落点搬到持有出口的 `loom` 上（示例、测试、T10 的 Rust 帧、`types_fixture` 同步）— 2026-11-25
 - [x] 渲染器钉到 `6882ce4`：`Button.sink` 删掉之后重打、发了 `renderer-6882ce4`，`tools/vendor.py fetch` 端到端跑通，本地 vendor 树与发布件逐字节一致 — 2026-11-25
 - [x] `renderer-92f0a7f` 的 release 资产已发布，`tools/vendor.py fetch` 端到端跑通（装的是发布件，本地 vendor 树与它逐字节一致）— 2026-11-25
@@ -81,7 +81,7 @@
 
 ## 设置页（ADR 0001，2026-11-25/27，已落地；控件的最后一半仍在上游）
 
-决定在 `docs/adr/0001-page-options-and-the-settings-page.md`（§2 值怎么走、§3–4 `TOKENS` 表与它的边界、§5 持久化、§8 导出面——就是 core.css `@layer options` 的十三个叶子、`tokens` 层的派生/成对在 `DERIVED` 里逐条说明、§9 颜色字段）。
+决定在 `docs/adr/0001-page-options-and-the-settings-page.md`（§2 值怎么走、§3–4 `TOKENS` 表与它的边界、§5 持久化、§8 导出面——就是 trait.css `@layer options` 的十三个叶子、`tokens` 层的派生/成对在 `DERIVED` 里逐条说明、§9 颜色字段）。
 
 - [x] 一页、一个组：`demo_settings.py` 按 `TOKENS` 表生成三段——调色板（六个颜色）、形式（两个圆角、边框宽、线型）、字（焦点环宽、字号、字体栈）——加 `sketch`；出口 `sink=Sink(dest="__CONFIG__", scope="both", path="/")`、`submit=["change"]`、`reset="keep"`；`demo_app.py` 注册 `/settings` 路由、第七个导航项与 `on_go` 的一行。槽里放"无形状"的 `frame`（`source.default` 是 fluxen 读成员的地方）
 - [x] 上行与持久化：`on_config` → `Store.apply`（`flatten` 拆包、白名单、值域：颜色 `L C H`、长度 0–64、线型五个词、`sketch` 只收 bool）、`save_soon` 节流（`loop.call_later`）、`flush` 原子写（`.tmp` + `replace`）、`--settings <path>`（缺省 `./.demo-settings.json`，入 `.gitignore`）、启动 `load()`；外框每台设备第一次被画时写进槽（`seed`），新连接第一帧即生效
@@ -117,7 +117,7 @@
 ## 复核与门的现状（2026-11-27）
 
 - [x] 全量 443 例、`tools/gen_sdk.py --check` 在同步态；十三道门全绿（t0 7／t2 12／t3 16／t4 10／t6 8／t7 4／t8 5／t10 9／ingest 12／chat 12／demo 19／settings 14）；`probe_counter` 通过。这一组是 2026-11-27 修完 `gate_chat` 与登出（见下一条）之后复跑的数——那七条从 `5fae42d` 起就是红的（门还在发 `{text: {data: …}}` 的旧包装，`48e2004` 改回裸值），所以「十二道门全绿」此前只对当时跑过的那几道成立。**一条红**：`tests/test_packaging.py` 要求 `versions.json` 的 rev 是一个干净的哈希，本地包记的是 `e9515ea-dirty`（本地构建），发布件不会有这个后缀
-- [x] 渲染器本地包是 fluxen `e9515ea` 的本地构建（`versions.json` 记 `e9515ea-dirty`）：core.css 分成 `@layer options`（十三个宿主可换的叶子，含 `--focus-width`／`--font-size`／`--font-family`）与 `tokens`（成对端点与派生，含新增的 `--wash`／`--ring`／`--ink`／`--gloss`／两条阴影）——设置页按这张新面重排（见上节）。四个文件与清单逐字节一致；上一件发布件是 `42f28d4`（见变更记录）
+- [x] 渲染器本地包是 fluxen `e9515ea` 的本地构建（`versions.json` 记 `e9515ea-dirty`）：trait.css 分成 `@layer options`（十三个宿主可换的叶子，含 `--focus-width`／`--font-size`／`--font-family`）与 `tokens`（成对端点与派生，含新增的 `--wash`／`--ring`／`--ink`／`--gloss`／两条阴影）——设置页按这张新面重排（见上节）。四个文件与清单逐字节一致；上一件发布件是 `42f28d4`（见变更记录）
 - [x] `gate_t9` 17/17：此前两项红（#11 退出不撤销、#14 后退的帧带着 `token`）是**本仓的 bug**，不是渲染器的。`_logout` 里写的是 `self.auth.screen(...)`，而参考应用的认证接缝是 `@app.hooks.login_request()` —— 这类应用根本没有 `Auth` 对象，`self.auth` 是 None，于是处理器抛 `AttributeError`；派发层把它记进日志、什么都不发：token 行删了，空标记与重画都没到浏览器，页面停在旧状态。修法是抽一个 `_surface(ctx, state)`（hook → `Auth.view` → 框架自己的 `default_view`），开门与登出共用同一个解析；`tests/test_auth.py` 新增一例（登出必须把面放回来、且处理器不抛）。**此前记的「渲染器在 auth 子树换面时 panic」是误判**：`gate_t9` 的零 console error 一项一直绿，控制台里从来没有那条 panic；vendor 不用动
 
 ## CI 的收尾：pin 退役了，工作流没跟（2026-12-02）
@@ -147,7 +147,7 @@
 ## 登录面是模态层（2026-12-15，已落地）
 
 登录面曾被放进 shell 的 grid 行里：打开就把 header 与 body 往下推。槽只是地址，摆在哪里是外壳的事；
-模态层应当是 renderer 已有的 `panel(place="viewport", shown=slot)` 那一格（全屏固定层 + `core.css` 的
+模态层应当是 renderer 已有的 `panel(place="viewport", shown=slot)` 那一格（全屏固定层 + `trait.css` 的
 `.layer::before` 遮罩，槽非空即显示，清空即关闭），不是布局里的一行。
 
 - [x] reflux：`AUTH_SLOT` 只装登录面本身，凭据标记另立保留槽 `TOKEN_SLOT`（`reflux:token`，`protocol.py`）。`_attempt` 登录成功同帧清空 `auth` 并写 `TOKEN_SLOT` 的新标记；`_logout` 放回登录面并写空标记。两棵参考应用的 shell 加一个 `display: contents` 的读槽 frame。`tests/test_auth.py` 的登录/登出断言改为检查清空 op 与标记槽；571 例绿
@@ -162,7 +162,7 @@ token lane 被裁决为多余的第二份词表：fluxen 的 class 本身是语�
 - [x] `profile/profile.json`：`hidden_attrs` 改为 `["style"]`；`kwarg_renames.class = "classes"`；`tokens` 保留为可选预设；`link` 不加 tokens（靠 `classes=` 组合悬停边线与角色色）
 - [x] 生成器与 SDK：`tools/vocabulary.py` 的 class 字段统一为 strlist（Python `as_classes`，Rust `strlist`）；`gen_sdk.py` 为每个有 class 字段的类型生成 `classes=`（`list[str] | str | None`，空白拆分，空值不写）；`closed.py` 只查 class 为字符串列表，`hidden_attrs` 减掉 style，`token_values` 删除；`frame` 不再有 `style=`；任何节点（含 `addon` 自由袋）的 `attrs.style` 被拒 `style is host-owned; use classes`；`reflux/sdk/{builders,types,profile}.py` 重新生成，`gen_sdk --check` 通过
 - [x] Rust SDK：`types.rs` 各构造器加 `classes: Option<&[&str]>`，`frame` 删 `style`；`frames.rs`/`markers.rs` 按新签名重排并与参考应用迁移后的类对齐（`rx-row-cargo`、`rx-row-remove`、`span-all`、`rx-dropzone`、`rx-login-press`、`rx-demo-routes`、`rx-contents`、`rx-demo-shell`）；`cargo build --offline` 通过，`gate_t10` 9/9
-- [x] 宿主 CSS：`www/static/reflux.css` 的 `@layer reflux` 增加 `.rx-swatch-*`（token 色样）与 `.rx-demo-*`／`.rx-row-*`／`.rx-dropzone`／`.rx-login-press` 等宿主类；示例 page/demo_app/demo_settings 的内联 style 全部迁到这些类；`@layer reflux` 在 core.css 的 `semantic, reset, components, utilities, custom` 之后，层内最强
+- [x] 宿主 CSS：`www/static/reflux.css` 的 `@layer reflux` 增加 `.rx-swatch-*`（token 色样）与 `.rx-demo-*`／`.rx-row-*`／`.rx-dropzone`／`.rx-login-press` 等宿主类；示例 page/demo_app/demo_settings 的内联 style 全部迁到这些类；`@layer reflux` 在 trait.css 的 `semantic, reset, components, utilities, custom` 之后，层内最强
 - [x] 示例与测试：en/zh 两棵示例树清掉内联 style；`test_ingest.py` 改测 class 形状与 style 拒收（含 addon）；`test_sdk_generated.py` 钉住 classes、style 不可传、预设与显式类合并、hidden_attrs；`test_wire.py`/`types_fixture.py`/`test_demo_page.py`/`gate_demo.py` 的 style 断言改为 class；离线套件 574 例绿；门 t0/t2/t3/t4/t6/t7/t8/t9/ingest/chat/settings/demo 全通过
 - [x] 文档：`docs/adr/0010-class-is-open-and-style-is-host-owned.md`；`docs/DESIGN.md`（I3、组件词表、choice 理由、Why Not、开放问题）、`docs/HANDOFF.md` 同步终态
 
@@ -249,7 +249,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 ## frame 挂载闪烁设置（2026-12-19，已落地）
 
-- [x] fluxen `1c187ff`（随后 `24dda47` 只改 ADR 文案；vendored `versions.json` rev `24dda47`）：`.is-fade-in-and-out` 改读语义令牌 `--frame-fade-duration: 600ms` / `--frame-fade-easing: ease`（motion 块四个叶子，语义基础 31 / 派生 17），`animation-timing-function` 替换无效的 `transition-timing-function`，reduced motion 下 `animation: none`；reflux 渲染器包已本地构建安装（`versions.json` rev `24dda47`，core.css sha256 与 fluxen assets 一致）
+- [x] fluxen `1c187ff`（随后 `24dda47` 只改 ADR 文案；vendored `versions.json` rev `24dda47`）：`.is-fade-in-and-out` 改读语义令牌 `--frame-fade-duration: 600ms` / `--frame-fade-easing: ease`（motion 块四个叶子，语义基础 31 / 派生 17），`animation-timing-function` 替换无效的 `transition-timing-function`，reduced motion 下 `animation: none`；reflux 渲染器包已本地构建安装（`versions.json` rev `24dda47`，trait.css sha256 与 fluxen assets 一致）
 - [x] reflux 设置面：`www/static/reflux.js` `TOKENS`、`examples/{zh,en}/demo_settings.py` 的 `TOKENS`/`MOTION`/`LABELS`/`CORE` 加 `frame-fade-duration`（duration）与 `frame-fade-easing`（easing），动效组标题与说明同步；`tests/test_settings.py` 加校验用例；`tools/gate_settings.py` 真 Chromium 14/14（controls=32 expected=32，原有检查全绿）；`docs/DESIGN.md`/`HANDOFF.md` 计数同步
 - [x] reSKILL 设置扩展 `src/reskill/extensions/settings/page.py` 同步 31 叶 / 动效组 4 项与中文标签，`tests/test_settings_page.py` 加字段形态用例（28 例通过）
 
@@ -369,34 +369,34 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] `reflux/protocol.py`：`APP_CSS_PATH = "/_reflux/app.css"`（框架路径，导出进 `__all__`）
 - [x] `reflux/application.py`：`App(stylesheet=…)`（`create_app(**settings)` 透传）——文件路径，构造时 `resolve()`；`make_server` 对不存在的文件抛 `FileNotFoundError`（与目录挂载同一条启动检查）
-- [x] `reflux/server.py`：`/_reflux/app.css` 按 `text/css` 发文件（未声明 404、非 GET/HEAD 405）；`_serve_index` 在伺服 `index.html` 时（根路径与深链回落同一条路）于 `</head>` 前插 `<link rel="stylesheet" href="/_reflux/app.css">`，排在 `core.css`/`reflux.css` 之后；目录挂载自己的 `index.html` 不注入
-- [x] 测试：`tests/test_page.py::TestAppStylesheet` 5 例（链接在 core.css 之后、根路径与深链、`text/css` 原样伺服、链接只一处、缺失文件启动拒、未声明无链接且 404）
+- [x] `reflux/server.py`：`/_reflux/app.css` 按 `text/css` 发文件（未声明 404、非 GET/HEAD 405）；`_serve_index` 在伺服 `index.html` 时（根路径与深链回落同一条路）于 `</head>` 前插 `<link rel="stylesheet" href="/_reflux/app.css">`，排在 `trait.css`/`reflux.css` 之后；目录挂载自己的 `index.html` 不注入
+- [x] 测试：`tests/test_page.py::TestAppStylesheet` 5 例（链接在 trait.css 之后、根路径与深链、`text/css` 原样伺服、链接只一处、缺失文件启动拒、未声明无链接且 404）
 - [x] 下游：reSKILL `RefluxConfig.stylesheet`（`[reflux] stylesheet`）→ `build_app` 透传；company-skills `overlay.css` + `config.toml` 声明 + `tests/test_overlay.py` 3 例
 - [x] 文档：新增 `docs/adr/0017-host-stylesheet.md`；`docs/DESIGN.md`「资产与加载」与「样式」的开放问题改终态、HTTP 侧加「应用样式表」小节；`README{,.zh-CN}.md` 同步
 
 ## 渲染器 v0.7.13（custom.css 退场；socket 归宿主）— 2026-12-23
 
-- [x] `tools/vendor.py`：`CORE = ("assets/core.css",)`，`assets/overlay.css` 与旧名 `assets/custom.css` 进 `NOT_OURS`（fluxen 自己的页面样式表，reflux 用自己的 `reflux.css` + `App(stylesheet=…)`）；`unpack` 清理不在 `versions.json` 里的旧文件，旧 `custom.css` 被删掉；`fetch --tag v0.7.13` 装到 `rev 16700b3`（`ui_leptos-521561774acb4afd.js` 69 424 B、`ui_leptos-521561774acb4afd_bg.wasm` 3 119 953 B、`core.css` 99 887 B，共 3 289 264 B）
+- [x] `tools/vendor.py`：`CORE = ("assets/trait.css",)`，`assets/overlay.css` 与旧名 `assets/custom.css` 进 `NOT_OURS`（fluxen 自己的页面样式表，reflux 用自己的 `reflux.css` + `App(stylesheet=…)`）；`unpack` 清理不在 `versions.json` 里的旧文件，旧 `custom.css` 被删掉；`fetch --tag v0.7.13` 装到 `rev 16700b3`（`ui_leptos-521561774acb4afd.js` 69 424 B、`ui_leptos-521561774acb4afd_bg.wasm` 3 119 953 B、`trait.css` 99 887 B，共 3 289 264 B）
 - [x] `www/static/reflux.js`：fluxen v0.7.13 删除了内置 transport 与 `hooks.open`，`mount()` 只收 `{codec, config, hooks, transport}`；`bootOptions()` 改为组装 `{codec, hooks:{upload?}, transport}`，dynamic 模式新增 `socketTransport()`（宿主自己的 WebSocket、重连带退避、每次 open 经 `ui.send` 发 `reflux:hello`，`attach(ui)` 补说未说的 hello）；hybrid/static 的 `snapshotTransport`/`staticTransport` 形状不变；`BOOT` 只剩 `codec`/`path`，`hooks.open` 删除
 - [x] `tools/gate_ingest.py`：开着合法 JSON 帧的 gate 忘了在 URL 上写 `?codec=json`（服务端默认 `acc`），一字修掉
-- [x] 文档：`docs/DESIGN.md` 快照缓存「客户端」条与 `www/index.html` 注释改到新形状；README 双语 vendor 安装文件数改为三个（JS glues、wasm、`core.css`）
+- [x] 文档：`docs/DESIGN.md` 快照缓存「客户端」条与 `www/index.html` 注释改到新形状；README 双语 vendor 安装文件数改为三个（JS glues、wasm、`trait.css`）
 - [x] 验证：离线 718 例通过；`tools/gate*.py` 全部 17 个 gate 通过（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings——新 vendored bundle 的挂载、握手、深链、上传、快照混合模式与 interval/tree 都正常）
 
 ## 渲染器 v0.7.14（日期时间 picker；入口页自装 transport）— 2026-12-23
 
-- [x] `tools/vendor.py fetch --tag v0.7.14` 装到 `rev c102a1c`（CI 构建字节）：`ui_leptos-67600744c3f27ea1.js` 70 362 B、`ui_leptos-67600744c3f27ea1_bg.wasm` 3 227 151 B、`core.css` 103 950 B，共 3 401 463 B；vendor 树只留这三件（旧哈希对已清）
+- [x] `tools/vendor.py fetch --tag v0.7.14` 装到 `rev c102a1c`（CI 构建字节）：`ui_leptos-67600744c3f27ea1.js` 70 362 B、`ui_leptos-67600744c3f27ea1_bg.wasm` 3 227 151 B、`trait.css` 103 950 B，共 3 401 463 B；vendor 树只留这三件（旧哈希对已清）
 - [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.7.14 的导出（sha256 `5c49e271…`，72 296 B，新增 `DateTimeLang` / `DateTimePrecision` 两个 `$defs` 与 `PickerStated5`），`gen_sdk.py` 重生成 `reflux/sdk/types.py`（周知新 picker kind，`builders.py` 不变），`schema/README.md` 更新快照信息
 - [x] 验证：`gen_sdk.py --check` 同步；离线 718 例通过；`tests.test_page` 18/18；17 个 gate 全部 exit 0（t0/t2/t3/t4/t6/t7/t8/t9/t10、interval、tree、demo、chat、ingest、upload、snapshot、settings）
 
 ## 渲染器 v0.8.2（输入框带洞模板；英文日期标题适配）— 2026-12-23
 
-- [x] `tools/vendor.py fetch --tag v0.8.2` 装到 `rev c630818`（CI 构建字节）：`ui_leptos-ad5629cfef1a8f9f.js` 70 768 B、`ui_leptos-ad5629cfef1a8f9f_bg.wasm` 3 239 112 B、`core.css` 110 592 B，共 3 420 472 B；vendor 树只留这三件（旧哈希对已清）
+- [x] `tools/vendor.py fetch --tag v0.8.2` 装到 `rev c630818`（CI 构建字节）：`ui_leptos-ad5629cfef1a8f9f.js` 70 768 B、`ui_leptos-ad5629cfef1a8f9f_bg.wasm` 3 239 112 B、`trait.css` 110 592 B，共 3 420 472 B；vendor 树只留这三件（旧哈希对已清）
 - [x] schema 同步：`sync_schema.py --write` 接受 fluxen v0.8.2 的导出（sha256 `22937435…`，72 809 B，`TextAttr` 新增 `tail`，`Input.children` 说明改为带洞模板），`gen_sdk.py` 重生成 `reflux/sdk/types.py`、`builders.py` 与 `sdks/rust/src/types.rs`（`text()` 新增 `tail` 参数），`gen_sdk.py --check` 同步；`schema/README.md` 更新快照信息
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
 ## 渲染器 v0.8.3（锚定菜单不再重绘触发器；复合输入框按钮进盒）— 2026-12-23
 
-- [x] `tools/vendor.py fetch --tag v0.8.3` 装到 `rev ff1a62e`（CI 构建字节）：`ui_leptos-bb093117e71da432.js` 70 768 B、`ui_leptos-bb093117e71da432_bg.wasm` 3 223 091 B、`core.css` 110 592 B，共 3 404 451 B；vendor 树只留这三件
+- [x] `tools/vendor.py fetch --tag v0.8.3` 装到 `rev ff1a62e`（CI 构建字节）：`ui_leptos-bb093117e71da432.js` 70 768 B、`ui_leptos-bb093117e71da432_bg.wasm` 3 223 091 B、`trait.css` 110 592 B，共 3 404 451 B；vendor 树只留这三件
 - [x] schema：`sync_schema.py` 报告 in sync（sha256 `22937435…`，72 809 B，无变化；本次发布只有 panel 修复、24 示例与 loom 文档）
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 718 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
@@ -404,12 +404,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] fluxen `a2a2ab4` 让同一 Enter 键在两侧各有一个修饰键旋钮：`Input.newline: ctrl | alt | shift` 是多行字段的换行和弦（字段先消费并原地插入 `\n`，不到达 loom；Chromium 的 Ctrl/Alt+Enter 没有原生换行，渲染器用 `setRangeText` 插入并派发 `input`）；`LoomAttr.enter_modifier: ctrl | alt | shift` 是 loom `enter` 触发器的提交和弦（缺省普通 Enter；设置后普通 Enter 不到达该 loom）。输入框先查自己的 `newline`，两侧同和弦时字段换行优先（如 `enter_modifier: ctrl` 得到 Ctrl+Enter 提交 / 普通 Enter 换行；`newline: ctrl` 配默认 loom 得到 Enter 提交 / Ctrl+Enter 换行）；其余落入浏览器默认——多行 textarea 换行，无兜底规则。`sync_schema.py --write` 接受新导出（sha256 `1b1539da…`，74 240 B，58 个 `$defs`），`gen_sdk.py` 重生成 `types.py` / `builders.py` / `sdks/rust/src/types.rs`，`gen_sdk.py --check` 同步；`bindings/acc-py` 重绑 fluxen 并重建 `_acc.so`；vendor 重建到 `a2a2ab4`；fluxen `cargo test --workspace` 通过
 
-## 渲染器 v0.8.8（class 三段区域；core.css / widget.css 两表）— 2026-12-24
+## 渲染器 v0.8.8（class 三段区域；trait.css / component.css 两表）— 2026-12-24
 
-- [x] fluxen `ac83efa`（tag `v0.8.8`）落地 ADR 0093：组件根 class 串改为 `--<wire>-- 组件词 _ trait __ 外部类`，组件专属规则从 `core.css` 拆到新表 `widget.css`（`scripts/ui_dist.py` 的发布清单多出 `assets/widget.css`；无 wire/schema 变化）
-- [x] `tools/vendor.py`：`CORE = ("assets/core.css", "assets/widget.css")`（fetch/unpack/install/tarball 共用）；`www/index.html` 在 core.css 与 reflux.css 之间链入 widget.css；README 双语更新（四个文件、应用样式表位置）；`tests/test_page.py` 新增两表顺序断言
+- [x] fluxen `ac83efa`（tag `v0.8.8`）落地 ADR 0093：组件根 class 串改为 `--<wire>-- 组件词 _ trait __ 外部类`，组件专属规则从 `trait.css` 拆到新表 `component.css`（`scripts/ui_dist.py` 的发布清单多出 `assets/component.css`；无 wire/schema 变化）
+- [x] `tools/vendor.py`：`CORE = ("assets/trait.css", "assets/component.css")`（fetch/unpack/install/tarball 共用）；`www/index.html` 在 trait.css 与 reflux.css 之间链入 component.css；README 双语更新（四个文件、应用样式表位置）；`tests/test_page.py` 新增两表顺序断言
 - [x] 本仓代码对旧类名（`cols` / `is-pill` / `is-checkbox` / `is-slider` / `is-live` / `rough-host` / `stepper` 等）零引用；gate 选择器（`.tiles`、`.tiles-row`、`.tiles-hcell`、`.picker.interval`、`.picker .selected`）在新词表下仍命中
-- [x] 渲染器包重装：`python3 tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev ac83efa`；`versions.json` 记四个文件（js / wasm / core.css / widget.css）
+- [x] 渲染器包重装：`python3 tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev ac83efa`；`versions.json` 记四个文件（js / wasm / trait.css / component.css）
 - [x] `tools/gate_settings.py` 的折叠 picker 选择器改用 `folded` 状态 token（`.picker.folded`）：新词表下每种 picker 根都带 `picker` 基础类，按 `.picker` 的下标计数会落到颜色字段上
 - [x] 验证：`python3 tools/gen_sdk.py --check` 通过；`python3 -m unittest discover -s tests -t .` 720 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
 
@@ -418,3 +418,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地
 
 （多层级片段依赖、片段内动态值声明等后续问题记在 ADR 0012「仍开放的问题」）
+
+## 渲染器样式表改名：trait.css / component.css（fluxen ADR 0095）— 2026-12-24
+
+- [x] fluxen `6231fbf`（ADR 0095）：`assets/core.css` → `assets/trait.css`，`assets/widget.css` → `assets/component.css`；无 wire/schema 变化（`PROTOCOL_VERSION` 仍为 12）
+- [x] `tools/vendor.py`：`SHEETS = ("assets/trait.css", "assets/component.css")`（原 `CORE`）；`www/index.html` 链接改为 `/static/vendor/fluxen/assets/trait.css` → `component.css` → `reflux.css`；README 双语、`tests/test_page.py`、docs 与注释全量替换；渲染器包重装 `install --dist ../fluxen/crates/ui_leptos/dist --rev 6231fbf`
+- [x] 同包带入的 fluxen ADR 0094（`Field.valign`、`TilesAttr.rules`、协议 12）一起同步：`tools/sync_schema.py --write`（schema 增 `Field.valign`/`TilesAttr.rules`/`$defs Rule`）→ `tools/gen_sdk.py`（Python/Rust SDK 增 `tiles(..., rules, ...)`）→ `sdks/rust/src/bin/frames.rs` 调用补参数 → `cargo update -p accrete -p content`（acc-py 锁到 6231fbf）+ `tools/build_acc.py` 重建 `reflux/_acc.so`（旧的会按旧比特图编码 tiles，新 wasm 解不出，gate_t3 空页）
+- [x] 验证：`python3 tools/gen_sdk.py --check` 通过；`python3 -m unittest discover -s tests -t .` 720 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（t3 在重建 `_acc.so` 后通过）

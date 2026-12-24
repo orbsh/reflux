@@ -12,7 +12,7 @@
 - 帧只有一个方言：`reflux/wire.py`（accrete 的九个 action，**一帧就是这份数组**——没有信封）。`ops`／`ui`／
   `node` 随壳删除，**没有翻译层**。
 - fluxen：`main` @ d8dbc0f（下行叫 `slot`、上行叫 `dest`；信封归宿主；字段在 wire 上没有 `sink`、类型在 `kind` 里；`color` 字段与折起的 `picker` 都在这一版）。入口是 `mount(element, options)`，它**返回**这个实例的上行句柄 `{ send }`——`window.fluxen` 已经没有了（fluxen ADR 0062 §5）。
-- 渲染器包是 fluxen `42f28d4` 的发布件，落在 `www/static/vendor/fluxen/`——**这份包不入版本控制**（gitignore），仓里只有装它的 `tools/vendor.py`。装法一行：`python3 tools/vendor.py fetch`（取最新 release；离线用 `build --fluxen <path>`）。当前四个文件：`ui_leptos-581f7e2cb6910aa1.js`（100 548 B）、`ui_leptos-fda8196579f626d2_bg.wasm`（12 720 265 B）、`core.css`（53 298 B）、`custom.css`（6 295 B），共 12 880 406 B；本地树与 `versions.json` 逐字节一致（四个文件逐个比过 sha256 与大小）。
+- 渲染器包是 fluxen `42f28d4` 的发布件，落在 `www/static/vendor/fluxen/`——**这份包不入版本控制**（gitignore），仓里只有装它的 `tools/vendor.py`。装法一行：`python3 tools/vendor.py fetch`（取最新 release；离线用 `build --fluxen <path>`）。当前四个文件：`ui_leptos-581f7e2cb6910aa1.js`（100 548 B）、`ui_leptos-fda8196579f626d2_bg.wasm`（12 720 265 B）、`trait.css`（53 298 B）、`custom.css`（6 295 B），共 12 880 406 B；本地树与 `versions.json` 逐字节一致（四个文件逐个比过 sha256 与大小）。
   `versions.json`（rev + 逐文件 sha256/大小）随包生成；trunk／rustc 版本不同字节就不同，所以以 release 那份为准。发布归 fluxen（它自己的 `v*` release），本仓不再建包、也不再记 pin：`.github/workflows/tests.yml` 每次推 main 都先 `fetch` 最新发布件再跑全量测试与 `gen_sdk --check`。
 - 第二个语言已落地（T10）：`sdks/rust/` 是从**同一份 schema 与 profile** 生成的 Rust SDK（`src/types.rs` 生成，`src/wire.rs` 手写），`gate_t10.py` 断言它建的八帧与 Python **逐字节相等**（9 条：八帧对拍 + 八帧互不相同）。词表只有一份模型（`tools/vocabulary.py`），两个 emitter 只做格式化——「规格是产品」这句现在有可跑的证明。
 - 服务端是 asyncio（ADR 0002，2026-11-25）：aiohttp 承载 HTTP 与通道，一条 loop、一连接读/写两个 task；处理器可
@@ -21,7 +21,7 @@
   `app.start(...)` / `app.stop()`（嵌入与测试：自己拥有 server，可重复停）；`app.http` 是服务期的共享
   `ClientSession`，`@app.startup` / `@app.shutdown` 建与关。手写的 WebSocket 编解码（`accept_key`／`is_upgrade`／
   `upgrade`／`Channel`）随旧传输删除，`channel.py` 只剩 `WsChannel` 这个包装。
-- 设置页已落地（ADR 0001）：`/settings` 导出 core.css 的 `@layer semantic` 基础段——三十一个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
+- 设置页已落地（ADR 0001）：`/settings` 导出 trait.css 的 `@layer semantic` 基础段——三十一个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
   走页面选项槽 `__CONFIG__`——组的出口 `Sink(dest="__CONFIG__", scope="both", path="/")` 让改本地立刻生效、同时上行；
   `www/static/reflux.js` 的 `TOKENS` 表把渲染器镜像的 `data-*` 落到 `:root` 的 `--*`（名字加 `--` 即变量名，闭集 + 按种类校验，
   颜色成员存 `L C H`、由这里合成 `oklch()`；空值或非法值就撤掉那条属性）。十五个颜色都是同一个颜色字段（`color`：一块方片加可复制的 `oklch()` 字面量，悬浮出 L/C/H 三根滑块），其余是数字框、折起来的线型 `picker` 与字体栈文本框（ADR 0001 §9）；派生段逐条列在 `DERIVED` 里、不设（ADR 0001 §8）。服务端 `on_config` 做白名单与值域、节流原子落盘

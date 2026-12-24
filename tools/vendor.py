@@ -27,8 +27,8 @@ business, per fluxen's `scripts/ui_dist.py` header):
     www/static/vendor/fluxen/versions.json
     www/static/vendor/fluxen/ui_leptos-<hash>.js
     www/static/vendor/fluxen/ui_leptos-<hash>_bg.wasm
-    www/static/vendor/fluxen/assets/core.css
-    www/static/vendor/fluxen/assets/widget.css
+    www/static/vendor/fluxen/assets/trait.css
+    www/static/vendor/fluxen/assets/component.css
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from typing import NoReturn
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "www" / "static" / "vendor" / "fluxen"
 PREFIX = "vendor/fluxen/"
-CORE = ("assets/core.css", "assets/widget.css")
+SHEETS = ("assets/trait.css", "assets/component.css")
 # The artifact also carries the renderer's own default page, its page stylesheet (`overlay.css`; older
 # bundles called it `custom.css`) and the optional JS host library. None is ours to serve — reflux has
 # its own `www/index.html`, its own `www/static/reflux.css` plus the app's `App(stylesheet=…)` — so
@@ -103,11 +103,11 @@ def install(dist: pathlib.Path, rev: str) -> dict:
     wasm = sorted(dist.glob("ui_leptos-*_bg.wasm"))
     if len(js) != 1 or len(wasm) != 1:
         die(f"{dist} holds {len(js)} .js and {len(wasm)} .wasm — a release has exactly one of each")
-    wanted = [js[0], wasm[0], *(dist / rel for rel in CORE)]
+    wanted = [js[0], wasm[0], *(dist / rel for rel in SHEETS)]
     for p in wanted:
         if not p.exists():
             die(f"{p} is missing from {dist}")
-    prune({js[0].name, wasm[0].name, *(pathlib.PurePosixPath(rel).name for rel in CORE)})
+    prune({js[0].name, wasm[0].name, *(pathlib.PurePosixPath(rel).name for rel in SHEETS)})
     VENDOR.mkdir(parents=True, exist_ok=True)
     files: dict[str, dict] = {}
     for p in wanted:
@@ -127,7 +127,7 @@ def tarball(out_dir: pathlib.Path, tag: str, rev: str) -> pathlib.Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     name = f"fluxen-renderer-{rev}.tar.gz"
     target = out_dir / name
-    entries = sorted([VENDOR / "versions.json", *VENDOR.glob("ui_leptos-*"), *(VENDOR / rel for rel in CORE)])
+    entries = sorted([VENDOR / "versions.json", *VENDOR.glob("ui_leptos-*"), *(VENDOR / rel for rel in SHEETS)])
     with (
         target.open("wb") as raw,
         gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz,
@@ -171,7 +171,7 @@ def unpack(blob: bytes, rev: str) -> dict:
                 continue  # fluxen's own checksums; `versions.json` re-derives what it pins
             if member.name in NOT_OURS:
                 continue
-            if not (member.name.startswith("ui_leptos-") or member.name in CORE):
+            if not (member.name.startswith("ui_leptos-") or member.name in SHEETS):
                 die(f"unexpected member in the bundle: {member.name}")
             target = (VENDOR / member.name).resolve()
             if VENDOR.resolve() not in target.parents:
@@ -188,7 +188,7 @@ def unpack(blob: bytes, rev: str) -> dict:
     # list from a glob meant the PREVIOUS hashed pair stayed in `versions.json` after an upgrade, and a
     # stale 100 KB of js answered "which renderer is this" a second time.
     files = {}
-    for rel in [*CORE, *[n for n in (entry.get("js"), entry.get("wasm")) if n]]:
+    for rel in [*SHEETS, *[n for n in (entry.get("js"), entry.get("wasm")) if n]]:
         p = VENDOR / rel
         if not p.exists():
             die(f"the bundle promised {rel} but did not carry it")

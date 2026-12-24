@@ -295,7 +295,7 @@ class TestTheUplink(unittest.TestCase):
 
 
 class TestTheTables(unittest.TestCase):
-    """One fact, three readers: the page's fields, the browser's table, and core.css's `:root` block.
+    """One fact, three readers: the page's fields, the browser's table, and trait.css's `:root` block.
 
     These cases are the only thing keeping "every token is either a setting or documented as derived" honest:
     a token added to the stylesheet by a renderer bump shows up as a missing row here, and a member the browser
@@ -303,7 +303,7 @@ class TestTheTables(unittest.TestCase):
     """
 
     def layer_root(self, name: str) -> str:
-        css = (Path(__file__).resolve().parent.parent / "www/static/vendor/fluxen/assets/core.css").read_text(encoding="utf-8")
+        css = (Path(__file__).resolve().parent.parent / "www/static/vendor/fluxen/assets/trait.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)  # the doc comments carry `:root { … }` examples
         start = css.index(f"@layer {name} {{")
         end = css.index("}\n}", start)  # the semantic layer holds two :root blocks

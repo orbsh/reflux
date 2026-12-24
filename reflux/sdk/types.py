@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "FrameAttr", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "FrameAttr", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -94,7 +94,10 @@ class EnterModifier(Enum):
 
 
 class FieldModel(BaseModel):
-    align: Align | None = None
+    align: Align | None = Field(
+        None,
+        description="Where the field's content sits horizontally inside its cell (ADR 0094): inside the cell\nbox, which always fills the field's track. Absent = `start`. Header leaf cells follow it.",
+    )
     key: str
     selectors: list[str] | None = Field(
         None,
@@ -102,6 +105,10 @@ class FieldModel(BaseModel):
     )
     title: str | None = Field(
         None, description="The header text; absent falls back to the key's leaf."
+    )
+    valign: Align | None = Field(
+        None,
+        description="Where the field's content sits vertically inside its cell (ADR 0094). Absent = `center`,\nwhich is what a row already did. Header leaf cells follow it.",
     )
     width: str | None = Field(
         None,
@@ -237,6 +244,13 @@ class ResetMode(Enum):
     keep = 'keep'
     clear = 'clear'
     default = 'default'
+
+
+class Rule(Enum):
+    outer_horizontal = 'outer-horizontal'
+    outer_vertical = 'outer-vertical'
+    inner_horizontal = 'inner-horizontal'
+    inner_vertical = 'inner-vertical'
 
 
 class Sink(BaseModel):
@@ -533,6 +547,10 @@ class TilesAttr(BaseModel):
     header: Header | None = Field(
         None,
         description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
+    )
+    rules: list[Rule] | None = Field(
+        None,
+        description='Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of\n`outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in\nphysical screen orientation; the order is not significant. Only meaningful with `fields`\n(the two-dimensional mode); on a one-dimensional list it draws nothing.',
     )
     selector: str | None = None
     step: Step | None = Field(

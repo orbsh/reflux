@@ -21,7 +21,7 @@
 }
 
 /* 令牌（profile 的 `tokens`）：预设变体名（`variant="heading-1"`）低成这里的 class；
-   生产端也可以直接用 `classes=` 组合 core.css 的语义特质。包在 `@layer reflux` 里：core.css 先声明了
+   生产端也可以直接用 `classes=` 组合 trait.css 的语义特质。包在 `@layer reflux` 里：trait.css 先声明了
    `semantic, reset, components, utilities, custom`，新层名在它之后首次出现 → 排在 `custom`
    之后，层内最强；而 unlayered 会盖掉渲染器**所有**层（连它的布局与组件外观一起推翻），
    不可控。 */

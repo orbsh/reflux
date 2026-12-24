@@ -241,7 +241,7 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 - **默认**：哪个属性值是默认。
 - **藏**：`style` 归宿主——生产端不能写内联样式；外观用 `classes=` 直接组合语义特质，`tokens` 只是可选的命名预设。
 
-**class 与预设的形状**：`classes=` 是每个有 `class` 字段的类型构造器的关键字（Python 保留字，落线时键仍是 `attrs.class`；字符串按空白拆成类名，列表原样收，空值不写）；`profile.json` 的 `tokens` 是可选预设 `类型 → {预设名 → class}`（`text` 的 `heading-1/2/3`、`code`、`muted`、`danger`，`frame` 的 `card`、`message-user`、`message-assistant`，与 `tiles` 的 `chat`、`stack`）。`variant=` 只做预设查找：名字错当场报出整张表；`_parse.token_attrs` 把预设的类放前面、显式 `classes=` 的类接在后面，一起落到 wire 的 `attrs.class` 数组。`closed.py` 只检查 `class` 是字符串列表，名字不查表——语义 class 的组合属于 CSS 特质层，未知名字在样式表里是惰性的。`style` 在 `hidden_attrs` 里：SDK 不生成 `style=` 参数，`closed.problem` 对任何 `attrs.style`（包括 `addon` 的自由 attr 袋）直接拒绝 `style is host-owned; use classes`——设置页色片也改用 `rx-swatch-*` 类，不再写内联背景。样式在 `www/static/reflux.css` 的 `@layer reflux` 里（`core.css` 先声明了 `semantic, reset, components, utilities, custom` 五个层，新层名排在 `custom` 之后 → 层内最强；unlayered 会盖掉渲染器**所有**层，不可控）。角色边框和图片宽高比由渲染器负责（`.is-border` 直接拼宽／线型／颜色，全局 `img` 有 `object-fit: contain`），profile 的表只保留 reflux 自己的文字与宿主类。
+**class 与预设的形状**：`classes=` 是每个有 `class` 字段的类型构造器的关键字（Python 保留字，落线时键仍是 `attrs.class`；字符串按空白拆成类名，列表原样收，空值不写）；`profile.json` 的 `tokens` 是可选预设 `类型 → {预设名 → class}`（`text` 的 `heading-1/2/3`、`code`、`muted`、`danger`，`frame` 的 `card`、`message-user`、`message-assistant`，与 `tiles` 的 `chat`、`stack`）。`variant=` 只做预设查找：名字错当场报出整张表；`_parse.token_attrs` 把预设的类放前面、显式 `classes=` 的类接在后面，一起落到 wire 的 `attrs.class` 数组。`closed.py` 只检查 `class` 是字符串列表，名字不查表——语义 class 的组合属于 CSS 特质层，未知名字在样式表里是惰性的。`style` 在 `hidden_attrs` 里：SDK 不生成 `style=` 参数，`closed.problem` 对任何 `attrs.style`（包括 `addon` 的自由 attr 袋）直接拒绝 `style is host-owned; use classes`——设置页色片也改用 `rx-swatch-*` 类，不再写内联背景。样式在 `www/static/reflux.css` 的 `@layer reflux` 里（`trait.css` 先声明了 `semantic, reset, components, utilities, custom` 五个层，新层名排在 `custom` 之后 → 层内最强；unlayered 会盖掉渲染器**所有**层，不可控）。角色边框和图片宽高比由渲染器负责（`.is-border` 直接拼宽／线型／颜色，全局 `img` 有 `object-fit: contain`），profile 的表只保留 reflux 自己的文字与宿主类。
 
 属性侧的几处落空是**量出来的**，不是口味（见本节末尾的清单）；其中一条最容易被当成故障：`input` 只从 `source` 的 `default` 起手（不订阅槽，输入缓冲之后自己持有），所以 profile 不给它裸值形式的 `source`；字段名走 `tag`，只有 `input`／`picker`（与嵌套的 `loom`）读它——别的类型上写 `tag` 是死键。
 **`scope: local` 与它的 `path`**：`scope` 是读、写两个形状（`Source`／`Sink`）都有的字段（ADR 0031 §1），`local` 读的是**客户端槽**（`vals` 表），而那个槽里装的是页内 emit 写下的 Outflow 形状包装，要显示载荷本身就得再往里一层——`path` 因此也是 `Source` 的随行键（`slot` 与 `path` 本来就在同一个形状里）。写法是 `text(source=Source(slot="chan", scope="local", path="/data"))`；`scope` 在任一通道上都用这个词，没有第二个关键字。`gate_t2` 的 `vals` 表那条检查因此从手写 dict 换成了这个构造器——它证明的从「渲染器接受这个形状」变成「SDK 能造出这个形状、渲染器也接受」。
@@ -259,7 +259,7 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 | switch | 同 checkbox，只差 class 令牌；`label` 降成同级 `text`，`disabled` 那边没有字段、只有 class |
 | heading | `text` + class 令牌（`level` 1–3 是令牌） |
 | badge | `text` + class 令牌（`tone` 五个值是令牌） |
-| code | `text` + `attrs.format = "md"`：GFM 出围栏代码块，样式在 `core.css` 的 `pre`/`code` |
+| code | `text` + `attrs.format = "md"`：GFM 出围栏代码块，样式在 `trait.css` 的 `pre`/`code` |
 | empty | 表达得出来，但落点要核：`frame` 的空槽分支是现成的相反规则（槽非空渲染那个节点、空渲染 `children`），不过它看的是 `data` 表，列表空不空它看不见 |
 | progress | 不进词表：纯展示、无交互，自绘部件走 `addon` 的模块通道 |
 | link | **退场，不补替代**（2026-10-17 裁决）：accrete 没有锚点类型，渲染器也从不导航；词表里能上行事件的只有 `input`／`picker` 与 `loom` 的 `submit`（`textarea` 是 `input(multiline=True)`）。所以 link 这个元素没有了，锚点语义（中键或修饰键新开标签、悬停看地址、右键复制链接）也没有。「点一下就把事件送上去」还剩一扇门——canvas 的模块通道（模块拿到 `host.send`，与 `loom` 的提交同一条上行腿），代价是应用自己写那个 ES 模块。页内导航怎么做见「客户端 runtime」 |
@@ -316,7 +316,7 @@ SDK 的职责只有三件：
 
 - **URL 是它的。** 生产者在树里声明当前路径（见下面的两条约定），runtime 每次渲染后（只读地看 DOM 的变更，不碰节点）把它镜像进地址栏——URL 真的变了才 `pushState`（停在当前路径不堆历史条目）。**下行的地址只有路径**：查询串属于浏览器，标记里带了查询串也按路径处理。`popstate`（后退/前进）与地址栏手输是两件不同的事：前者上行一帧 `reflux:nav`（`data` 是 `{path, query}`），后者是整页加载（重新连接、hello 带上那条地址）。
 - **标题也是它的**：同一个机制，换一个标记。
-- **页面选项上色**：第五件事，而且**只读属性**。渲染器把页面选项的标量成员镜像成挂载区域根上的 `data-<member>`（fluxen ADR 0038 §3），而 CSS 读不到属性值（`attr()` 落不进 `var()`），所以 `www/static/reflux.js` 里有一张 `TOKENS` 表把值落到区域根的 `--*`。表写的是**名字与种类**（`color`／`length`／`number`／`ratio`／`keyword`／`font`／`duration`／`easing`），变量名由名字加 `--` 得到，于是它就是 core.css 的 `@layer semantic` 语义基础段：三十一个宿主可以整体替换的叶子，分四块——主题（十三个颜色角色／对比色）、排版（`fg`／`bg`、字号、字体栈、行距、缩进、留白）、装饰（两个圆角、边框宽、线型、焦点环宽、阴影浓度、模糊）、动效（时长、缓动与 frame 挂载闪烁时长/缓动）（fluxen ADR 0069、0070、0076）；派生段十七个（表面色、弱化文字、水波、焦点环、绝对黑／白、阴影、留白台阶、字号台阶、快/慢动效时长），表外的每一个都在 `DERIVED` 里写了不设的理由，测试要求两段合起来不漏（ADR 0001 §8）。颜色成员存 `L C H` 三元组，`oklch(...)` 只在表里合成一次；值域校验也按种类走，值不合法或为空就把那条属性**撤掉**，把外观交回样式表的缺省，不猜一个近似的（ADR 0001 §3–4、§8）。表是**闭集**：表里没有的成员一概不碰（`sketch` 归渲染器，它按 `data-sketch` 画边框）。它不看帧、不碰 socket——那条边界没有动。**控件**：十五个颜色令牌共用 `color`（一块 16px 方片加可复制的 `oklch()` 字面量，悬浮展开 L/C/H 三根滑块，各带一个数字框）；其余是数字框（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊）、一个折起来的线型和字体栈文本框。基础叶子喂派生值时（`fg`/`bg` → `surface` 等、`pad` → 留白台阶、`shadow-opacity` → `shadow-ink`），`reflux.js` 在区域根上按同一配方重写派生值，清空即撤掉。**挂载闪烁**是 core.css 的公开效果类 `.is-fade-in-and-out`：槽绑定 `frame` 由渲染器自动加，任何容器也可经 `classes=["is-fade-in-and-out"]` 手动加；子节点重建时重播，因此后台任务更新槽绑定的 frame、或替换带该类容器的子节点，都会闪一次提醒变化（Discourse 式后台更新提示），时长与缓动由上面两个令牌控制，设为 `0ms` 可关闭。
+- **页面选项上色**：第五件事，而且**只读属性**。渲染器把页面选项的标量成员镜像成挂载区域根上的 `data-<member>`（fluxen ADR 0038 §3），而 CSS 读不到属性值（`attr()` 落不进 `var()`），所以 `www/static/reflux.js` 里有一张 `TOKENS` 表把值落到区域根的 `--*`。表写的是**名字与种类**（`color`／`length`／`number`／`ratio`／`keyword`／`font`／`duration`／`easing`），变量名由名字加 `--` 得到，于是它就是 trait.css 的 `@layer semantic` 语义基础段：三十一个宿主可以整体替换的叶子，分四块——主题（十三个颜色角色／对比色）、排版（`fg`／`bg`、字号、字体栈、行距、缩进、留白）、装饰（两个圆角、边框宽、线型、焦点环宽、阴影浓度、模糊）、动效（时长、缓动与 frame 挂载闪烁时长/缓动）（fluxen ADR 0069、0070、0076）；派生段十七个（表面色、弱化文字、水波、焦点环、绝对黑／白、阴影、留白台阶、字号台阶、快/慢动效时长），表外的每一个都在 `DERIVED` 里写了不设的理由，测试要求两段合起来不漏（ADR 0001 §8）。颜色成员存 `L C H` 三元组，`oklch(...)` 只在表里合成一次；值域校验也按种类走，值不合法或为空就把那条属性**撤掉**，把外观交回样式表的缺省，不猜一个近似的（ADR 0001 §3–4、§8）。表是**闭集**：表里没有的成员一概不碰（`sketch` 归渲染器，它按 `data-sketch` 画边框）。它不看帧、不碰 socket——那条边界没有动。**控件**：十五个颜色令牌共用 `color`（一块 16px 方片加可复制的 `oklch()` 字面量，悬浮展开 L/C/H 三根滑块，各带一个数字框）；其余是数字框（字号、行距、缩进、留白、圆角、边框宽、焦点环宽、阴影浓度、模糊）、一个折起来的线型和字体栈文本框。基础叶子喂派生值时（`fg`/`bg` → `surface` 等、`pad` → 留白台阶、`shadow-opacity` → `shadow-ink`），`reflux.js` 在区域根上按同一配方重写派生值，清空即撤掉。**挂载闪烁**是 trait.css 的公开效果类 `.is-fade-in-and-out`：槽绑定 `frame` 由渲染器自动加，任何容器也可经 `classes=["is-fade-in-and-out"]` 手动加；子节点重建时重播，因此后台任务更新槽绑定的 frame、或替换带该类容器的子节点，都会闪一次提醒变化（Discourse 式后台更新提示），时长与缓动由上面两个令牌控制，设为 `0ms` 可关闭。
 - **握手**：连上即上行 `reflux:hello`（`data` 是 `{path, query}`，查询串原样来自 `location.search`）——连接那一刻生产者还不知道客户端站在哪条路径上，先发会先出一棵错的树（见「连接与握手」）。它自己不持 socket：上行走渲染器在页面上发布的那个把手（见「实施计划」M1.1），runtime 是它的调用者，不是第二条连接。
 
 **它读树的两条约定**（这是它与渲染器之间唯一的接口）：两个**保留 id** 的节点——`reflux:path`（当前路径）与 `reflux:title`（标题）。`frame` 会把节点 id 落到 DOM 上（`placeholder` 并进来时带过来的行为），所以这两个标记就是普通节点；它们由页面的糖生成——名字与签名还没定，SDK 尚未提供，所以眼下每个应用自己包一个 `page()`（示例：`examples/zh/demo_app.py`），把这条约定只写在一个地方；两个 id 由 reflux 自己的样式表藏起来。标记里写的是**应用路径**（`/b`）——页面挂在源站根上（`<base href="/">`），地址栏与应用路径的换算只在 runtime 里。
@@ -378,9 +378,9 @@ apply(frame):                       // frame 就是动作数组（壳时代还�
 ### 样式
 
 样式是壳的（§组件词表）：生产者只选组件与变体，见不到 class 字符串。落地的形状沿 fluxen 那份样式框架：
-自 fluxen ADR 0093（v0.8.8）起拆成两张表——`assets/core.css` 只放通用 trait（任何页面 HTML 直接写也生效），
-`assets/widget.css` 放组件专属结构/皮肤，按组件自己的类选择；`www/index.html` 依次链 core.css、widget.css、reflux.css。
-（下面几段记的是退休壳的样式框架 `crates/ui-assets/assets/core.css` 与它的层序，仅作历史。）
+自 fluxen ADR 0093（v0.8.8）起拆成两张表——`assets/trait.css` 只放通用 trait（任何页面 HTML 直接写也生效），
+`assets/component.css` 放组件专属结构/皮肤，按组件自己的类选择；`www/index.html` 依次链 trait.css、component.css、reflux.css。
+（下面几段记的是退休壳的样式框架 `crates/ui-assets/assets/trait.css` 与它的层序，仅作历史。）
 
 - `theme` 是令牌层：颜色用 `light-dark()` 随 `color-scheme` 切换；圆角、间距刻度和边框合成
   （`--rx-border` 由宽／线型／色三件合成）都在这里。
@@ -390,7 +390,7 @@ apply(frame):                       // frame 就是动作数组（壳时代还�
 - 变体走两条通道，壳都不写内联样式：**枚举 → data 属性 → 层里改指一个令牌**
   （`[data-tone="danger"] { --rx-role: var(--rx-tone-danger) }`，组件读 `--rx-role`，于是「角色」只声明一次，
   这是 fluxen `.accent.border` 那个写法的同构）；**数据值 → 自定义属性**（进度条读 `--rx-value`）。
-- `custom` 层占着位、没有文件：宿主侧的样式逃生门在今天的 reflux 是**应用样式表**（ADR 0017：`App(stylesheet=…)`，伺服在 `/_reflux/app.css`，链进页面并在 `core.css` 之后）；这条层位记录的是退休壳的形状。
+- `custom` 层占着位、没有文件：宿主侧的样式逃生门在今天的 reflux 是**应用样式表**（ADR 0017：`App(stylesheet=…)`，伺服在 `/_reflux/app.css`，链进页面并在 `trait.css` 之后）；这条层位记录的是退休壳的形状。
 
 ### 导航
 
@@ -512,7 +512,7 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 通道换个路径
 
 ### 应用样式表（ADR 0017）
 
-`App(stylesheet=…)` 让应用声明一份自己的 CSS：框架把它伺服在 `/_reflux/app.css`（`APP_CSS_PATH`），并在伺服 `index.html` 时把 `<link rel="stylesheet" href="/_reflux/app.css">` 插到 `</head>` 之前——排在 `core.css` 与 `reflux.css` 之后，所以同层的规则后出现者胜，不用 `!important`。没声明就没有链接、也 404 这条路径；文件不存在在 `make_server` 时即报（与目录挂载同一条）。页面文件不动，根路径与深链回落走同一条注入路径；目录挂载自己的 `index.html` 不注入。下游的 reSKILL 把这一项放进 `[reflux] stylesheet`。
+`App(stylesheet=…)` 让应用声明一份自己的 CSS：框架把它伺服在 `/_reflux/app.css`（`APP_CSS_PATH`），并在伺服 `index.html` 时把 `<link rel="stylesheet" href="/_reflux/app.css">` 插到 `</head>` 之前——排在 `trait.css` 与 `reflux.css` 之后，所以同层的规则后出现者胜，不用 `!important`。没声明就没有链接、也 404 这条路径；文件不存在在 `make_server` 时即报（与目录挂载同一条）。页面文件不动，根路径与深链回落走同一条注入路径；目录挂载自己的 `index.html` 不注入。下游的 reSKILL 把这一项放进 `[reflux] stylesheet`。
 
 ### 上传（`upload` 字段与两条接缝）
 
@@ -653,7 +653,7 @@ def on_disconnect(device, frame):
 - **壳里放虚拟 DOM**：按构造冗余——操作已经是增量。
 - **细粒度原语（div/span 上行）**：把元素映射、可访问性、本地行为全推给生产者，壳退化成 HTML 解释器，词表也不再可穷举。粗组件正是为免掉这一层存在的；语义 class 的组合是接受的特质层，但不替代组件语义。
 - **运行时组件注册表**（自注册的 widget）：线上永远不是封闭 schema、SDK 无法对着它校验，「壳永不动」也就变得不可证伪。
-- **运行时 CSS 合成（工具类引擎）**：样式决策回到生产者手上、外形漂移、多一个运行时合成器；换成 `core.css` 的语义特质类与 profile 的可选预设，不需要合成器。
+- **运行时 CSS 合成（工具类引擎）**：样式决策回到生产者手上、外形漂移、多一个运行时合成器；换成 `trait.css` 的语义特质类与 profile 的可选预设，不需要合成器。
 - **SDK 手写自己的组件表**：N 个语言 N 份词表，必然漂移（I5）；SDK 由规格生成。
 - **写视图的语法走 `with` 块（栈式 builder）**：它让「当前的父容器」变成隐式状态——一个影子父节点，而且一个「往当前容器追加」的辅助函数就无法返回自己那棵子树了。子节点走位置参数是显式的，组合（`ui.stack(*parts)`）也就不需要任何约定。
 - **给界面写一套文本记法**：多一套要和规格同步的语法，而规格已经是机器可读的那一份；宿主语言本身就是记法（循环、条件、函数都在手边）。

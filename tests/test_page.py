@@ -193,19 +193,19 @@ class TestAppStylesheet(unittest.TestCase):
     def test_the_page_links_both_renderer_sheets_in_order(self) -> None:
         """ADR 0093: the component sheet sits after the trait sheet and before reflux.css."""
         html = INDEX.read_text(encoding="utf-8")
-        core = html.index("/static/vendor/fluxen/assets/core.css")
-        widget = html.index("/static/vendor/fluxen/assets/widget.css")
+        trait = html.index("/static/vendor/fluxen/assets/trait.css")
+        component = html.index("/static/vendor/fluxen/assets/component.css")
         reflux = html.index("/static/reflux.css")
-        self.assertLess(core, widget, "widget.css must come after core.css")
-        self.assertLess(widget, reflux, "widget.css must come before reflux.css")
+        self.assertLess(trait, component, "component.css must come after trait.css")
+        self.assertLess(component, reflux, "component.css must come before reflux.css")
 
     def test_the_page_links_it_after_core_css(self) -> None:
         for path in (PAGE, "/blog/a/post"):
             status, body = self.get(path)
             self.assertEqual(status, 200, path)
-            core = body.index("/static/vendor/fluxen/assets/core.css")
+            trait = body.index("/static/vendor/fluxen/assets/trait.css")
             link = body.index(f'<link rel="stylesheet" href="/_reflux/app.css">')
-            self.assertLess(core, link, f"{path}: the app's link comes after core.css")
+            self.assertLess(trait, link, f"{path}: the app's link comes after trait.css")
 
     def test_the_file_is_served_at_the_framework_path(self) -> None:
         with urllib.request.urlopen(self.base + "/_reflux/app.css", timeout=5) as res:

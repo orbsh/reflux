@@ -18,7 +18,7 @@
  * 表是**闭集**：表里没有的成员一概不碰（`sketch` 归渲染器，它按 `data-sketch` 画边框），值域校验
  * 也在表里，因为 `data-*` 是任何人都能写的面。
  *
- * 表里写的是**名字与种类**，不是"成员 → 变量"的对照：名字去掉 `--` 就是 core.css 的令牌名，映射因此
+ * 表里写的是**名字与种类**，不是"成员 → 变量"的对照：名字去掉 `--` 就是 trait.css 的令牌名，映射因此
  * 是一条规则。颜色成员存的是 `L C H` 三元组，`oklch(...)` 只在这里合成一次 —— 颜色空间是一个决定。
  */
 const PATH_ID = "reflux:path";
@@ -26,7 +26,7 @@ const TITLE_ID = "reflux:title";
 const TOKEN_ID = "reflux:token";
 const TOKEN_KEY = "reflux:token";
 
-// core.css 的 `:root` 令牌面 -> 种类。表是白名单：成员不在表里，就不上色。变量名由成员名加 `--` 得到，
+// trait.css 的 `:root` 令牌面 -> 种类。表是白名单：成员不在表里，就不上色。变量名由成员名加 `--` 得到，
 // 所以没有第二张对照表；加一个令牌是加一行（服务端那张表是同一份事实，测试钉着两边相等）。
 const TOKENS = {
   "primary": "color",
@@ -66,7 +66,7 @@ const KEYWORDS = new Set(["solid", "dashed", "dotted", "double", "none"]);
 const EASING_WORDS = new Set(["linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end"]);
 
 // 区域根只覆写表里的叶子；有些叶子喂着 `:root` 上的派生值，而 `var()` 在声明处代入，
-// 所以某组触发令牌被设置时，把对应派生值按 core.css 的同一配方重写到区域根；清空后撤掉。
+// 所以某组触发令牌被设置时，把对应派生值按 trait.css 的同一配方重写到区域根；清空后撤掉。
 // `sketch` 的 `--surface: var(--bg) !important` 仍胜出。
 const DERIVED_FROM_BASE = [
   {

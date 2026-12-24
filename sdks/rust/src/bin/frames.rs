@@ -221,7 +221,7 @@ fn home() -> Value {
                 None, // sends,
                 Some(&["button"]), None, // source,
                 Some(remote_sink(&add_row_sink)), None, Some("add-row")),
-            tiles(&[], None, None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
+            tiles(&[], None, None, None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
             // The landing point names its event and what it accepts.
             frame(&[text(Some("拖一行到这里归档"), None, None, None, None, None, None, None)], Some(json!({"tag": "row"})), Some(&["rx-dropzone"]), None, None, None, Some(json!({"place-items": "center"})), None, None, None, None, None, None, None, None, None, Some(remote_sink("row.archive")), None, None, Some("archive"), None),
             text(None, None, None, None, None, Some(remote_slot("archived")), Some("archived"), None),

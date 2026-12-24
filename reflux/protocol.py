@@ -131,7 +131,7 @@ UPLOAD_SIGN_PATH = "/_reflux/upload/sign"
 BOOT_PATH = "/_reflux/boot"
 
 # The application's own stylesheet (ADR 0017): an app that declares one gets it linked into the
-# library's page after core.css, served from this framework path. Same rule as the upload endpoint
+# library's page after trait.css, served from this framework path. Same rule as the upload endpoint
 # when no app declares one: absent, not permissive.
 APP_CSS_PATH = "/_reflux/app.css"
 

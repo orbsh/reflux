@@ -1,4 +1,4 @@
-"""The settings page: core.css's token surface written into the page-options slot — instant locally,
+"""The settings page: trait.css's token surface written into the page-options slot — instant locally,
 remembered by the server (ADR 0001).
 
 Page options are fluxen's mechanism, not this page's invention: `#main` carries no `data-config`, so the
@@ -16,7 +16,7 @@ and no verb:
 3. **start from what is stored**: the first time a device is drawn, the shell writes the stored object into
    the slot, so a new connection, a reload or another device begins with the user's choices.
 
-**What is exported is a table, not a field at a time**: `TOKENS` says which `:root` tokens core.css has that
+**What is exported is a table, not a field at a time**: `TOKENS` says which `:root` tokens trait.css has that
 can be set on their own, and what kind each one is. The page generates the controls from it, the validator
 is picked by kind, and the browser table checks by kind too — so the three places share one fact (the name,
 i.e. the variable without `--`, and the kind), and adding a token is one row, not three edits.
@@ -33,7 +33,7 @@ size steps / `motion-fast` / `motion-slow`) are listed in `DERIVED`.
 
 **Colours are `oklch` triples**: a member holds `L C H` (three numbers) and `oklch(...)` is composed exactly
 once, in `reflux.js` — so the colour space is one decision instead of a string in every default. An empty
-value means "not set", which hands the token back to core.css (including its paired `light-dark(a, b)`).
+value means "not set", which hands the token back to trait.css (including its paired `light-dark(a, b)`).
 """
 
 from __future__ import annotations
@@ -583,7 +583,7 @@ def page(ctx: Context, match) -> Accrete:
     return h.frame(
         h.text("Settings", variant="heading-1"),
         h.text(
-            "core.css's semantic layer: four blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur), motion (duration and easing, plus frame mount fade duration and easing); colours are each a swatch with a copyable "
+            "trait.css's semantic layer: four blocks — theme (thirteen colour roles), typography (text and whitespace), decoration (border, shadow, blur), motion (duration and easing, plus frame mount fade duration and easing); colours are each a swatch with a copyable "
             "`oklch()` literal — a hover opens the L / C / H sliders; the rest are number fields (size, line height, "
             "indent, whitespace, radii, border width, focus width, shadow opacity, blur, motion duration, frame mount fade duration), a line style, an easing, or a font stack. What travels is an oklch triple "
             "`L C H` (lightness 0–1, chroma 0–0.4, hue 0–360). A change takes effect locally at once and goes up "

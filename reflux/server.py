@@ -188,7 +188,7 @@ async def _serve_file(path: Path, status: int = 200) -> web.Response:
 async def _serve_index(path: Path, app: Any) -> web.Response:
     """The library's page, plus the app's stylesheet link when the app declared one (ADR 0017).
 
-    Injected at serve time, before `</head>`: after `core.css` and `reflux.css`, so the app's rules
+    Injected at serve time, before `</head>`: after `trait.css` and `reflux.css`, so the app's rules
     sit later in the same cascade. A document without `</head>` is served as-is — the page is the
     library's and always has one; an app-supplied one that does not cannot be linked.
     """
