@@ -40,6 +40,7 @@ pub fn path_marker(path: &str) -> Value {
         None,
         None,
         None,
+        None,
         Some(PATH_ID),
         None,
     )
@@ -49,6 +50,7 @@ pub fn path_marker(path: &str) -> Value {
 pub fn title_marker(title: &str) -> Value {
     frame(
         &[text(Some(title), None, None, None, None, None, None, None)],
+        None,
         None,
         None,
         None,
@@ -95,6 +97,7 @@ pub fn token_marker(token: &str) -> Value {
         None,
         None,
         None,
+        None,
         Some(TOKEN_ID),
         None,
     )
@@ -106,6 +109,7 @@ pub fn page(path: &str, title: &str, children: &[Value]) -> Value {
     nodes.extend_from_slice(children);
     frame(
         &nodes,
+        None,
         None,
         None,
         None,

@@ -449,3 +449,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `bindings/acc-py` 重建 `reflux/_acc.so`（fluxen `ff85217`）；`reflux/acc.py` `PROTOCOL_VERSION` 13 → 14；`tests/test_acc.py` golden 按 acc::Value 新字段顺序更新
 - [x] vendor 安装 `install --dist ../fluxen/crates/ui_leptos/dist --rev ff85217`（`ui_leptos-09c387f30dc78cac.js`、`ui_leptos-09c387f30dc78cac_bg.wasm`、trait.css、component.css）
 - [x] 验证：`gen_sdk.py --check`、`build_acc.py --check` 同步；全量 724 例通过；Chromium 探针确认 picker 向上/向下菜单 `position-area` 与箭头、inline `head_pos` 贴在上下边框、anchor `data-pos` 输出；`stage tojson 33.popup-menu.yaml` 通过；fluxen `cargo test --workspace` 通过
+
+## 渲染器 v0.8.12（两轴位置、紧凑输入、生命周期修复）— 2026-12-24
+
+- [x] fluxen `0aeee9f`（tag `v0.8.12`）：`frame`/`picker` 两轴 `Spot`（ADR 0097，协议 14）、输入框模板盒统一 `0.35em` 内距、FoF 图表 Addon 与示例、loom/text/upload 定时器与异步回调在卸载后不再触碰已释放 reactive 信号；`tools/vendor.py fetch --tag v0.8.12` 装到 `rev 0aeee9f`（CI 构建字节）：`ui_leptos-b24509c3c3a70da6.js` 71 399 B、`ui_leptos-b24509c3c3a70da6_bg.wasm` 3 357 313 B、`trait.css` 65 072 B、`component.css` 59 911 B，共 3 553 695 B；vendor 树只留这四件
+- [x] schema 无漂移：`tools/sync_schema.py` in sync（sha256 `d8f0d300…`，76 969 B）；`tools/gen_sdk.py --check` 同步
+- [x] Rust SDK 示例帧跟新的生成签名对齐（`sdks/rust/src/markers.rs`、`sdks/rust/src/bin/frames.rs` 为 `frame(..., head_pos, ...)` 与 `tiles(..., min_column, ...)` 补 `None`），`tools/gate_t10.py` 9/9 通过（此前自 `e7a03d8` 起编译失败）
+- [x] 验证：`tests.test_page` 21 例通过；17 个 gate 全部 exit 0；`python3 -m unittest discover -s tests -t .` 通过

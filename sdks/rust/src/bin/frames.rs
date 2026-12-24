@@ -109,6 +109,7 @@ fn card(children: &[Value], id: &str) -> Value {
         None,
         None,
         None,
+        None,
         Some(id),
         Some(FrameVariant::Card),
     )
@@ -142,6 +143,7 @@ fn row_node(id: &str, value: &str) -> Value {
             None,
             None,
             None,
+            None,
             Some(remote_sink("row.move")),
             None,
             None, // a row dropped on a row swaps them
@@ -154,6 +156,7 @@ fn row_node(id: &str, value: &str) -> Value {
             Some(&["rx-row-remove"]),
             None,
             None, // classes
+            None,
             None,
             None,
             None,
@@ -221,9 +224,9 @@ fn home() -> Value {
                 None, // sends,
                 Some(&["button"]), None, // source,
                 Some(remote_sink(&add_row_sink)), None, Some("add-row")),
-            tiles(&[], None, None, None, None, None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
+            tiles(&[], None, None, None, None,None,  None, None, None, None, None, Some(remote_slot(ROWS)), None, Some("rows"), None),
             // The landing point names its event and what it accepts.
-            frame(&[text(Some("拖一行到这里归档"), None, None, None, None, None, None, None)], Some(json!({"tag": "row"})), Some(&["rx-dropzone"]), None, None, None, Some(json!({"place-items": "center"})), None, None, None, None, None, None, None, None, None, Some(remote_sink("row.archive")), None, None, Some("archive"), None),
+            frame(&[text(Some("拖一行到这里归档"), None, None, None, None, None, None, None)], Some(json!({"tag": "row"})), Some(&["rx-dropzone"]), None, None, None, Some(json!({"place-items": "center"})),None,  None, None, None, None, None, None, None, None, None, Some(remote_sink("row.archive")), None, None, Some("archive"), None),
             text(None, None, None, None, None, Some(remote_slot("archived")), Some("archived"), None),
         ],
         "card-rows",
@@ -237,8 +240,8 @@ fn home() -> Value {
                     frame(&[
                             input(None, None, None, None, None, None, None, None, None, Some("user"), Some("f-user"), None),
                             input(None, None, None, None, None, field_kind("password"), None, None, None, Some("pass"), Some("f-pass"), None),
-                        ], None, None, None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "8px"})), None, None, None, None, None, None, None, None, None, None, None, None, Some("login-fields"), None),
-                    frame(&[press("登录")], None, Some(&["rx-login-press"]), None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, Some("login-press"), None),
+                        ], None, None, None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "8px"})),None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("login-fields"), None),
+                    frame(&[press("登录")], None, Some(&["rx-login-press"]), None, None, None, None,None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("login-press"), None),
                 ], None, None, None, // flatten,
                 None, // reset,
                 None, // selector,
@@ -246,7 +249,7 @@ fn home() -> Value {
                 Some(&["enter", "button"]), None, // source,
                 Some(remote_sink(LOGIN)), None, Some("login")),
             // The reserved region the framework draws the login surface into.
-            frame(&[], None, None, None, None, None, None, None, None, None, None, None, None, None, None, Some(remote_slot(AUTH_SLOT)), None, None, None, Some("auth-region"), None),
+            frame(&[], None, None, None, None, None, None,None,  None, None, None, None, None, None, None, None, Some(remote_slot(AUTH_SLOT)), None, None, None, Some("auth-region"), None),
             loom(&[press("私密")], None, None, None, // flatten,
                 None, // reset,
                 None, // selector,
@@ -271,12 +274,12 @@ fn home() -> Value {
                 frame(&[
                         text(Some("演示"), None, None, None, None, None, None, Some(TextVariant::Heading1)),
                         text(Some("这个应用只用 SDK 写出来：回声、列表、表单、拖拽，加三条路由。"), None, None, None, None, None, None, Some(TextVariant::Muted)),
-                    ], None, Some(&["span-all"]), None, None, None, Some(json!({"grid-template-rows": "auto auto"})), None, None, None, None, None, None, None, None, None, None, None, None, Some("home-title"), None),
-                frame(&[echo, rows], None, None, None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "16px", "align-content": "start"})), None, None, None, None, None, None, None, None, None, None, None, None, Some("home-left"), None),
+                    ], None, Some(&["span-all"]), None, None, None, Some(json!({"grid-template-rows": "auto auto"})),None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("home-title"), None),
+                frame(&[echo, rows], None, None, None, None, None, Some(json!({"grid-template-rows": "auto auto", "gap": "16px", "align-content": "start"})),None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("home-left"), None),
                 login,
                 // The footnote spans as well: a text node has no style, so a frame carries it.
-                frame(&[text(Some("accrete 没有带 URL 的类型：页面之间靠上面那个表单提交，生产者回一帧新结构加上新的路径标记，runtime 把标记镜像进地址栏。"), None, None, None, None, None, None, Some(TextVariant::Muted))], None, Some(&["span-all"]), None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, Some("home-note"), None),
-            ], None, None, None, None, None, Some(json!({"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px", "align-items": "start"})), None, None, None, None, None, None, None, None, None, None, None, None, Some("home-grid"), None)],
+                frame(&[text(Some("accrete 没有带 URL 的类型：页面之间靠上面那个表单提交，生产者回一帧新结构加上新的路径标记，runtime 把标记镜像进地址栏。"), None, None, None, None, None, None, Some(TextVariant::Muted))], None, Some(&["span-all"]), None, None, None, None,None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("home-note"), None),
+            ], None, None, None, None, None, Some(json!({"grid-template-columns": "minmax(0, 1fr) minmax(280px, 360px)", "gap": "16px", "align-items": "start"})),None,  None, None, None, None, None, None, None, None, None, None, None, None, Some("home-grid"), None)],
     )
 }
 
@@ -381,6 +384,7 @@ fn login_surface() -> Value {
         None,
         None,
         None,
+        None,
     )
 }
 
@@ -423,6 +427,7 @@ fn main() {
                     Some("local-echo"),
                     None,
                 )],
+                None,
                 None,
                 None,
                 None,
