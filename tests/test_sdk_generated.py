@@ -173,7 +173,8 @@ class UnionTest(unittest.TestCase):
         self.assertTrue(sdk.dump(sdk.frame(open=True))["open"])
         self.assertEqual(sdk.dump(sdk.frame(open=sdk.Source(slot="modal")))["open"],
                          {"slot": "modal", "scope": "remote"})
-        self.assertEqual(sdk.dump(sdk.frame(open=Slot("modal")))["open"], {"slot": "modal"})
+        self.assertEqual(sdk.dump(sdk.frame(open=Slot("modal")))["open"],
+                         {"slot": "modal", "scope": "remote"})
 
 
 class ProfileTest(unittest.TestCase):
