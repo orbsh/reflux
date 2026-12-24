@@ -204,10 +204,8 @@ def state(ctx: Context) -> Run:
 # ---- the page -------------------------------------------------------------------------------
 
 # The floating control's box is the host class `rx-demo-playback` in reflux.css; the page only
-# names the class. The page is exactly one window tall, and it says so in the window's own units:
-# `height: 100%` has nothing to resolve against here because a page is mounted into a node the
-# renderer sizes by its content (`#page-root`, `flex: 1 0 auto`). The 97 px is the measured shell
-# around this page — two 16 px paddings, the 12 px gap and the 39 px nav row.
+# names the class. The page fills the routes reader (`height: 100%`); the shell's header and
+# paddings are outside it, so no viewport arithmetic has to repeat their measured heights.
 
 
 def control(label: str) -> Accrete:

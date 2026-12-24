@@ -374,6 +374,19 @@ def browser_phase() -> list[tuple[str, bool, str]]:
             print(f"    base={base}")
             return checks
 
+        # 0 — the walkthrough is exactly the routes reader's height: no stray scrollbar around it.
+        overflow = cdp.eval(
+            "(() => {const el = document.querySelector('.rx-demo-routes');"
+            " if (!el) return null; return {client: el.clientHeight, scroll: el.scrollHeight};})()"
+        )
+        checks.append(
+            (
+                "the walkthrough page fills the routes reader without scrolling it",
+                bool(overflow) and overflow["scroll"] <= overflow["client"],
+                f"routes={overflow}",
+            )
+        )
+
         # 1 — the control is the one thing fixed to the window, at its bottom-right corner.
         corner = cdp.eval(
             "(() => {const el = document.getElementById('demo-playback');"

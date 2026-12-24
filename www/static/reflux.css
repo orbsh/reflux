@@ -208,7 +208,7 @@
   }
 
   .rx-demo-page {
-    height: calc(100vh - 97px);
+    height: 100%;
     min-height: 0;
     box-sizing: border-box;
   }
