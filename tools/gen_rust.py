@@ -292,6 +292,11 @@ def signature(model) -> list[str]:
         if param.lane in ("attrs", "extra", "attrsbag"):
             params.append(f"{param.kwarg}: {rust_type(param.rkind)}")
         elif param.lane in ("channel", "value"):
+            if param.wire == "open":
+                # Frame.open is a mixed union (bool | {toggle} | Source): take any JSON value so a
+                # literal bool, a toggle map, or a Source object all pass through unchanged.
+                params.append(f"{param.kwarg}: Option<Value>")
+                continue
             # One direction of a value: a complete address for that direction, or nothing. A
             # named second value (`options`, `placeholder`, `theme`) is a read.
             kind = "Sink" if param.kwarg == "sink" else "Source"
@@ -386,6 +391,8 @@ def values_block(model) -> list[str]:
         else:
             lines.append(f"    let {channel.name} = emit_read({channel.name});")
     for param in model.values:
+        if param.wire == "open":
+            continue  # mixed literal/toggle/Source value: already a `Value`, no address lowering
         lines.append(f"    let {param.kwarg} = emit_read({param.kwarg});")
     return lines
 

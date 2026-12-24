@@ -28,7 +28,7 @@ def frame(
     source: Any = None,
     sink: Any = None,
     head: Accrete | None = None,
-    open: Open | None = None,
+    open: Any = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Frame:
@@ -36,7 +36,8 @@ def frame(
     attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, horizontal=horizontal, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head, open=open), Frame)
+    open = as_open(open)
+    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, open=open, children=list(children) or None, id=id, head=head), Frame)
 
 
 def addon(

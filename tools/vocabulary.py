@@ -225,19 +225,30 @@ class TypeModel:
 ADDRESSES = ("Source", "Sink")
 
 
-def is_address(fragment: dict) -> bool:
+def is_address(fragment: dict, defs: dict) -> bool:
     """Is this schema fragment a value's address (`Source` / `Sink`), rather than a plain payload?
 
-    A mixed union that merely *contains* a Source arm (Frame.open: bool | ToggleOpen | Source) is not
-    an address channel: its other arms are literals and must pass through unchanged.
+    A mixed union that contains a Source arm (Frame.open: bool | ToggleOpen | Source) still belongs
+    to the value lane: its builder (`as_open`) converts only a Slot/Source and lets literals through.
+    Follow `$ref`s so a named union (`Open`) is read as the arms it expands to.
     """
-    if "$ref" in fragment:
-        return fragment["$ref"].rsplit("/", 1)[-1] in ADDRESSES
-    for key in ("anyOf", "oneOf"):
-        if key in fragment:
-            branches = [b for b in fragment[key] if b.get("type") != "null"]
-            return len(branches) == 1 and is_address(branches[0])
-    return any((sub.get("$ref") or "").rsplit("/", 1)[-1] in ADDRESSES for sub in walk(fragment))
+
+    def check(node: object, seen: frozenset[str] = frozenset()) -> bool:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str):
+                name = ref.rsplit("/", 1)[-1]
+                if name in ADDRESSES:
+                    return True
+                if name in seen:
+                    return False
+                return check(defs.get(name) or {}, seen | {name})
+            return any(check(value, seen) for value in node.values())
+        if isinstance(node, list):
+            return any(check(value, seen) for value in node)
+        return False
+
+    return check(fragment)
 
 
 def _enum_of(fragment: dict, defs: dict) -> list[str] | None:
@@ -432,7 +443,7 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
             # An address-valued field of its own (`options`, `select`, `placeholder`, …) is a named
             # second value: same address-or-value rule as a channel, its own keyword. A read, since
             # only `sink` is a write and it is the channel above (ADR 0039).
-            lane = "value" if is_address(sub) else "extra"
+            lane = "value" if is_address(sub, defs) else "extra"
             ann, kind = ("Any", "json") if lane == "value" else keyword_type(sub, defs)
             param = Param(kw, ann, None if lane == "value" else literal(sub), kind, lane, name)
             (model.values if lane == "value" else model.extras).append(param)

@@ -77,10 +77,7 @@ impl Source {
         if let Some(v) = &self.path {
             fields.push(("path".to_string(), s(v)));
         }
-        fields.push((
-            "scope".to_string(),
-            s(self.scope.as_deref().unwrap_or("remote")),
-        ));
+        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
         if let Some(v) = &self.slot {
             fields.push(("slot".to_string(), s(v)));
         }
@@ -109,10 +106,7 @@ impl Sink {
         if let Some(v) = &self.path {
             fields.push(("path".to_string(), s(v)));
         }
-        fields.push((
-            "scope".to_string(),
-            s(self.scope.as_deref().unwrap_or("remote")),
-        ));
+        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
         ordered_pairs(&fields, SINK_ORDER)
     }
 }
@@ -171,23 +165,8 @@ impl FrameVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
             Self::Card => &["box", "is-card"],
-            Self::MessageUser => &[
-                "nogrow",
-                "as-end",
-                "primary",
-                "box",
-                "is-border",
-                "round",
-                "is-shadow",
-            ],
-            Self::MessageAssistant => &[
-                "nogrow",
-                "as-start",
-                "box",
-                "is-border",
-                "round",
-                "is-shadow",
-            ],
+            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
+            Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
             Self::NavBar => &["pad-x-lg", "primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
@@ -248,33 +227,12 @@ impl TextVariant {
     }
 }
 
+
 const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
 const SINK_ORDER: &[&str] = &["dest", "path", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(
-    children: &[Value],
-    accept: Option<Value>,
-    classes: Option<&[&str]>,
-    direction: Option<Value>,
-    dismiss: Option<bool>,
-    draggable: Option<Value>,
-    grid: Option<Value>,
-    horizontal: Option<bool>,
-    place: Option<&str>,
-    selector: Option<&str>,
-    width: Option<&str>,
-    left: Option<&str>,
-    right: Option<&str>,
-    top: Option<&str>,
-    bottom: Option<&str>,
-    source: Option<Source>,
-    sink: Option<Sink>,
-    head: Option<Value>,
-    open: Option<Value>,
-    id: Option<&str>,
-    variant: Option<FrameVariant>,
-) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, horizontal: Option<bool>, place: Option<&str>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -287,11 +245,7 @@ pub fn frame(
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = direction {
         put(&mut attrs, "direction", v.clone());
@@ -358,16 +312,7 @@ pub fn frame(
 }
 
 /// Build a `addon` node (the wire type `addon`).
-pub fn addon(
-    value: Option<&str>,
-    attrs: Option<Value>,
-    data: Option<Source>,
-    sink: Option<Sink>,
-    options: Option<Value>,
-    tag: Option<&str>,
-    updates: Option<Source>,
-    url: Option<&str>,
-) -> Value {
+pub fn addon(value: Option<&str>, attrs: Option<Value>, data: Option<Source>, sink: Option<Sink>, options: Option<Value>, tag: Option<&str>, updates: Option<Source>, url: Option<&str>) -> Value {
     let data = read(data, value);
     let sink = emit_write(sink);
     let updates = emit_read(updates);
@@ -408,31 +353,14 @@ pub fn payload(value: Option<Value>) -> Value {
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(
-    children: &[Value],
-    classes: Option<&[&str]>,
-    enter_modifier: Option<Value>,
-    flatten: Option<bool>,
-    reset: Option<&str>,
-    selector: Option<&str>,
-    sends: Option<i64>,
-    submit: Option<&[&str]>,
-    source: Option<Source>,
-    sink: Option<Sink>,
-    tag: Option<&str>,
-    id: Option<&str>,
-) -> Value {
+pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = enter_modifier {
         put(&mut attrs, "enter_modifier", v.clone());
@@ -450,11 +378,7 @@ pub fn loom(
         put(&mut attrs, "sends", Value::from(v));
     }
     if let Some(v) = submit {
-        put(
-            &mut attrs,
-            "submit",
-            array(&v.iter().map(|item| s(*item)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "submit", array(&v.iter().map(|item| s(*item)).collect::<Vec<Value>>()));
     }
     let source = emit_read(source);
     let sink = emit_write(sink);
@@ -482,25 +406,14 @@ pub fn loom(
 }
 
 /// Build a `svg` node (the wire type `svg`).
-pub fn svg(
-    children: &[Value],
-    classes: Option<&[&str]>,
-    height: Option<&str>,
-    selector: Option<&str>,
-    width: Option<&str>,
-    id: Option<&str>,
-) -> Value {
+pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, selector: Option<&str>, width: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = height {
         put(&mut attrs, "height", s(v));
@@ -526,25 +439,14 @@ pub fn svg(
 }
 
 /// Build a `path` node (the wire type `path`).
-pub fn path(
-    value: Option<&str>,
-    classes: Option<&[&str]>,
-    horizontal: Option<bool>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    id: Option<&str>,
-) -> Value {
+pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
@@ -568,21 +470,7 @@ pub fn path(
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(
-    children: &[Value],
-    classes: Option<&[&str]>,
-    dir: Option<Value>,
-    fields: Option<Value>,
-    header: Option<Value>,
-    selector: Option<&str>,
-    step: Option<Value>,
-    window: Option<Value>,
-    wrap: Option<Value>,
-    source: Option<Source>,
-    items: Option<Value>,
-    id: Option<&str>,
-    variant: Option<TilesVariant>,
-) -> Value {
+pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, header: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -592,11 +480,7 @@ pub fn tiles(
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
@@ -641,21 +525,7 @@ pub fn tiles(
 }
 
 /// Build a `tree` node (the wire type `tree`).
-pub fn tree(
-    children: &[Value],
-    check: Option<&str>,
-    classes: Option<&[&str]>,
-    collapsed: Option<Value>,
-    deletable: Option<bool>,
-    draggable: Option<bool>,
-    guides: Option<bool>,
-    indent: Option<&str>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    sink: Option<Sink>,
-    items: Option<Value>,
-    id: Option<&str>,
-) -> Value {
+pub fn tree(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, draggable: Option<bool>, guides: Option<bool>, indent: Option<&str>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = check {
         put(&mut attrs, "check", s(v));
@@ -665,11 +535,7 @@ pub fn tree(
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = collapsed {
         put(&mut attrs, "collapsed", v.clone());
@@ -715,24 +581,14 @@ pub fn tree(
 }
 
 /// Build a `entry` node (the wire type `entry`).
-pub fn entry(
-    children: &[Value],
-    classes: Option<&[&str]>,
-    horizontal: Option<bool>,
-    selector: Option<&str>,
-    id: Option<&str>,
-) -> Value {
+pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
@@ -755,26 +611,14 @@ pub fn entry(
 }
 
 /// Build a `button` node (the wire type `button`).
-pub fn button(
-    value: Option<&str>,
-    classes: Option<&[&str]>,
-    oneshot: Option<bool>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    id: Option<&str>,
-    children: Option<&[Value]>,
-) -> Value {
+pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     put(&mut attrs, "oneshot", Value::Bool(oneshot.unwrap_or(false)));
     if let Some(v) = selector {
@@ -801,26 +645,14 @@ pub fn button(
 }
 
 /// Build a `link` node (the wire type `link`).
-pub fn link(
-    value: Option<&str>,
-    classes: Option<&[&str]>,
-    href: Option<&str>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    id: Option<&str>,
-    children: Option<&[Value]>,
-) -> Value {
+pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = href {
         put(&mut attrs, "href", s(v));
@@ -849,28 +681,14 @@ pub fn link(
 }
 
 /// Build a `image` node (the wire type `image`).
-pub fn image(
-    value: Option<&str>,
-    classes: Option<&[&str]>,
-    desc: Option<&str>,
-    height: Option<&str>,
-    selector: Option<&str>,
-    thumb: Option<bool>,
-    width: Option<&str>,
-    source: Option<Source>,
-    id: Option<&str>,
-) -> Value {
+pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, height: Option<&str>, selector: Option<&str>, thumb: Option<bool>, width: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = desc {
         put(&mut attrs, "desc", s(v));
@@ -901,31 +719,14 @@ pub fn image(
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(
-    classes: Option<&[&str]>,
-    horizontal: Option<bool>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    emit: Option<Value>,
-    kind: Option<Value>,
-    multiline: Option<bool>,
-    newline: Option<Value>,
-    placeholder: Option<Source>,
-    tag: Option<&str>,
-    id: Option<&str>,
-    children: Option<&[Value]>,
-) -> Value {
+pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
@@ -973,29 +774,14 @@ pub fn input(
 }
 
 /// Build a `upload` node (the wire type `upload`).
-pub fn upload(
-    classes: Option<&[&str]>,
-    horizontal: Option<bool>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    accept: Option<&str>,
-    multiple: Option<bool>,
-    placeholder: Option<Source>,
-    tag: Option<&str>,
-    id: Option<&str>,
-    children: Option<&[Value]>,
-) -> Value {
+pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, accept: Option<&str>, multiple: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
@@ -1037,32 +823,14 @@ pub fn upload(
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(
-    classes: Option<&[&str]>,
-    dir: Option<Value>,
-    expand: Option<bool>,
-    multiple: Option<bool>,
-    pill: Option<bool>,
-    selector: Option<&str>,
-    source: Option<Source>,
-    emit: Option<Value>,
-    items: Option<Value>,
-    kind: Option<Value>,
-    options: Option<Source>,
-    tag: Option<&str>,
-    id: Option<&str>,
-) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
@@ -1111,16 +879,7 @@ pub fn picker(
 }
 
 /// Build a `text` node (the wire type `text`).
-pub fn text(
-    value: Option<&str>,
-    classes: Option<&[&str]>,
-    format: Option<&str>,
-    selector: Option<&str>,
-    tail: Option<&str>,
-    source: Option<Source>,
-    id: Option<&str>,
-    variant: Option<TextVariant>,
-) -> Value {
+pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, selector: Option<&str>, tail: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -1130,11 +889,7 @@ pub fn text(
         class_list.extend_from_slice(v);
     }
     if !class_list.is_empty() {
-        put(
-            &mut attrs,
-            "class",
-            array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()),
-        );
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     if let Some(v) = format {
         put(&mut attrs, "format", s(v));
