@@ -75,7 +75,7 @@ class VendorHook(BuildHookInterface):
             build_data["force_include"][str(path)] = f"reflux/www/{path.relative_to(PAGES)}"
 
     def _ensure_acc(self) -> None:
-        """Compile the PyO3 wire codec (`bindings/acc-py`) into the wheel's `reflux/_acc.so`.
+        """Compile the PyO3 wire codec (`bindings/acc-py`) into the wheel's `reflux/_acc.*`.
 
         The extension is a build product of this checkout (Rust + fluxen's acc/content crates),
         not tracked source, so a wheel build has to produce it; a healthy build product is reused
@@ -91,8 +91,9 @@ class VendorHook(BuildHookInterface):
             return
         print("vendor: building the acc PyO3 extension for the wheel", file=sys.stderr)
         subprocess.run([sys.executable, str(ROOT / "tools" / "build_acc.py")], check=True, cwd=str(ROOT))
-        if not (ROOT / "reflux" / "_acc.so").is_file():
-            raise SystemExit("vendor: build_acc.py left no reflux/_acc.so")
+        extension = "_acc.pyd" if os.name == "nt" else "_acc.so"
+        if not (ROOT / "reflux" / extension).is_file():
+            raise SystemExit(f"vendor: build_acc.py left no reflux/{extension}")
 
     def _ship(self, path: pathlib.Path) -> bool:
         """Only the renderer goes in with the vendored tree.

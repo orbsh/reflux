@@ -23,5 +23,5 @@ reflux/www/
 .cache/
 
 # PyO3 wire codec build product (tools/build_acc.py)
-reflux/_acc.so
+reflux/_acc.*
 bindings/acc-py/target/
