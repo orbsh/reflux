@@ -124,6 +124,7 @@ def tiles(
     fields: list[Field | dict[str, Any]] | None = None,
     follow: bool | None = None,
     header: Header | dict[str, Any] | None = None,
+    indicator: Indicator | str | None = None,
     min_column: str | None = None,
     overflow: Overflow | str | None = None,
     rules: list[Rule | str] | None = None,
@@ -136,7 +137,7 @@ def tiles(
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, window=window), variant, 'tiles')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, children=list(children) or None, id=id, items=items), Tiles)
 

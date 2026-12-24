@@ -702,6 +702,16 @@
       },
       "type": "object"
     },
+    "Indicator": {
+      "description": "Where a windowed `tiles` paints its built-in pager bars (ADR 0100). Only meaningful when\n`window` is present; absent defaults to `bottom` in the renderer.",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "type": "string"
+    },
     "Input": {
       "additionalProperties": false,
       "description": "A field: one value, one line (or many, with `multiline`) (ADR 0032).\n\nUnknown keys are refused: a field has no `sink` any more, and an old page that still carries one should\nhear about it rather than quietly lose the write.",
@@ -1819,6 +1829,17 @@
             }
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
+        },
+        "indicator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Indicator"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the built-in window indicator sits (ADR 0100): `top` / `bottom` / `left` / `right`.\nAbsent = `bottom` whenever `window` is present; an explicit value without `window` is\nrefused at load. It is a state display, not an input — control stays `step` / timer / slot."
         },
         "min_column": {
           "description": "A `d1`-only parameter of the cross-axis `wrap` (ADR 0096, revised by ADR 0099): equal\ncolumns that fill the row (`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`). It stays a\none-dimensional list (`d1`); `fields` is a different data shape and wins by being refused\nwith this field at load. Valid only with `overflow: wrap` and `dir` absent/`row`.",

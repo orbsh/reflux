@@ -473,7 +473,7 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -496,6 +496,9 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     }
     if let Some(v) = header {
         put(&mut attrs, "header", v.clone());
+    }
+    if let Some(v) = indicator {
+        put(&mut attrs, "indicator", v.clone());
     }
     if let Some(v) = min_column {
         put(&mut attrs, "min_column", s(v));

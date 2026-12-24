@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "InputKind", "LinkAttr", "Overflow1", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow1", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -121,6 +121,13 @@ class ImageAttr(BaseModel):
     selector: str | None = None
     thumb: bool | None = False
     width: str | None = None
+
+
+class Indicator(Enum):
+    top = 'top'
+    bottom = 'bottom'
+    left = 'left'
+    right = 'right'
 
 
 class InputKind(Enum):
@@ -512,6 +519,10 @@ class TilesAttr(BaseModel):
     header: Header | None = Field(
         None,
         description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
+    )
+    indicator: Indicator | None = Field(
+        None,
+        description='Where the built-in window indicator sits (ADR 0100): `top` / `bottom` / `left` / `right`.\nAbsent = `bottom` whenever `window` is present; an explicit value without `window` is\nrefused at load. It is a state display, not an input — control stays `step` / timer / slot.',
     )
     min_column: str | None = Field(
         None,
