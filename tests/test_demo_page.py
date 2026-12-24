@@ -245,13 +245,40 @@ class Script(DemoCase):
         self.assertEqual(len(nodes), 1)
         form = nodes[0]["data"]
         self.assertEqual((form["type"], form["sink"]["dest"], form["attrs"]["submit"]), ("loom", "demo.review", ["enter", "button"]))
-        table = [node for node in walk(form) if node.get("type") == "tiles"][0]
+        tables = ops(frames, "set", "demo.review_table")
+        self.assertEqual(len(tables), 1)
+        table = tables[0]["data"]
         self.assertEqual([field["key"] for field in table["attrs"]["fields"]], ["score", "name", "dept", "avg", "note"])
         self.assertEqual(table["attrs"]["header"]["selector"], "review-head")
+        self.assertEqual(table["attrs"]["rules"], ["inner-horizontal"])
         fields = {node["tag"]: node for node in walk(form) if node.get("type") == "input" and node.get("tag")}
-        self.assertEqual(sorted(fields), ["cj", "sy", "zw"])  # one packed field per row
+        self.assertEqual(sorted(tag for tag in fields if tag in ("cj", "sy", "zw")), ["cj", "sy", "zw"])  # one packed field per row
+        self.assertEqual(
+            sorted(tag for tag in fields if tag not in ("cj", "sy", "zw")),
+            ["inner_horizontal", "inner_vertical", "outer_horizontal", "outer_vertical"],
+        )
         rows = [op["data"]["id"] for op in ops(frames, "append", "demo.review_rows")]
         self.assertEqual(rows, [f"review-{key}" for key, *_ in scene.REVIEW])
+
+    def test_the_border_checkboxes_redraw_the_table_at_once(self):
+        self.run_inline()
+        self.device.frames.clear()
+        demo.on_rules(
+            delivery(self.device),
+            {
+                "dest": "demo.rules",
+                "data": {
+                    "outer_horizontal": True,
+                    "inner_horizontal": False,
+                    "outer_vertical": True,
+                    "inner_vertical": False,
+                },
+            },
+        )
+        sets = ops(self.device.frames, "set", "demo.review_table")
+        self.assertEqual(len(sets), 1)
+        self.assertEqual(sets[0]["data"]["attrs"]["rules"], ["outer-horizontal", "outer-vertical"])
+        self.assertEqual(self.state().rules, {"outer-horizontal", "outer-vertical"})
 
     def test_the_rows_are_cells_by_key(self):
         frames = self.run_inline()

@@ -132,12 +132,13 @@ def install(app: Any) -> None:
 
 # ---- 名字 -----------------------------------------------------------------
 
-# 这一页的四条上行。一个名字既是槽又是上行（ADR 0023）：轨道的 `sink` 就是
+# 这一页的五条上行。一个名字既是槽又是上行（ADR 0023）：轨道的 `sink` 就是
 # `PIN`，而回答它的处理器也注册在同一个名字下。
 TOGGLE = Slot("demo.toggle")
 PIN = Slot("demo.pin")
 SAVE = Slot("demo.save")
 REVIEW = Slot("demo.review")
+RULES = Slot("demo.rules")
 
 
 # 这一页的表就是框架的 `Slots`：名字在用的地方写成字面量（`s / "stream"` 就是 `demo.stream`），
@@ -180,6 +181,7 @@ class Run:
     revealed: set[str] = field(default_factory=lambda: set(scene.GRAPH_SEED))
     trend_updates: set[str] = field(default_factory=set)
     graph_updates: set[str] = field(default_factory=set)
+    rules: set[str] = field(default_factory=lambda: {"inner-horizontal"})  # 表格的直线规则
     resume: threading.Event = field(default_factory=threading.Event)  # 置位 = 剧本可以说话
 
 
@@ -360,12 +362,63 @@ def review_row(key: str, initial: Any, name: str, dept: str, avg: str, note: str
     )
 
 
-def review_form(s: Slots) -> Accrete:
-    """表（行从槽里来）与表单（loom 能打包的那些字段）。
+# 二维 tiles 表格画的四条直线规则（fluxen ADR 0094），按词表固定顺序排。
+# 勾选框的 tag 是连线键，label 是读者看到的字。
+RULE_OPTIONS = (
+    ("outer_horizontal", "outer-horizontal", "外横线"),
+    ("inner_horizontal", "inner-horizontal", "内横线"),
+    ("outer_vertical", "outer-vertical", "外竖线"),
+    ("inner_vertical", "inner-vertical", "内竖线"),
+)
+
+
+def review_table(s: Slots, run: Run) -> Accrete:
+    """复核表：行从槽里来，边框勾选框决定它画哪几条直线规则。"""
+    return h.tiles(
+        fields=REVIEW_FIELDS,
+        header={"selector": "review-head"},
+        source=s / "review_rows",
+        rules=[rule for _, rule, _ in RULE_OPTIONS if rule in run.rules],
+        id="review-table",
+    )
+
+
+def review_rules(s: Slots, run: Run) -> Accrete:
+    """表格下面四个边框开关：任一变化都立刻重画表格。"""
+    boxes = [
+        h.frame(
+            h.text(label, variant="muted"),
+            h.input(
+                tag=tag,
+                kind="bool",
+                source=Source(default=rule in run.rules),
+                id=f"rule-{rule}",
+            ),
+            grid={"grid-template-columns": "1fr auto", "gap": "6px", "align-items": "center"},
+        )
+        for tag, rule, label in RULE_OPTIONS
+    ]
+    return h.loom(
+        h.frame(
+            h.text("表格边框", variant="muted"),
+            *boxes,
+            grid={"grid-template-columns": "auto repeat(4, auto)", "gap": "10px", "align-items": "center"},
+            id="review-rules-row",
+        ),
+        sink=s / "rules",
+        submit=["change"],
+        reset="keep",
+        id="review-rules",
+    )
+
+
+def review_form(s: Slots, run: Run) -> Accrete:
+    """表（行从槽里来）、它的边框开关与表单（loom 能打包的那些字段）。
 
     两半都在这里，因为它们合不成一个：`loom` 靠遍历自己的静态子节点认领字段（`hooks.rs`、`collect`），
     而一行从槽里来，就不在它的字段里。所以表是读数，它下面那三个输入是表单 —— 一次提交带
-    `{zw, cj, sy}`，每行一个值，不管那一行那格是什么类型。
+    `{zw, cj, sy}`，每行一个值，不管那一行那格是什么类型。边框开关是嵌套的 loom：外层 loom 在它那里
+    停下，所以它们的 tag 也不在复核提交里。
     """
     return h.loom(
         # 一个竖盒子：loom 是一行 flex，子节点并排会把散文挤成一列单词（实测）——
@@ -376,12 +429,8 @@ def review_form(s: Slots) -> Accrete:
                 "三种字段各一（数字 / 勾选 / 文本），提交沿 `demo.review` 上行。",
                 format="md",
             ),
-            h.tiles(
-                fields=REVIEW_FIELDS,
-                header={"selector": "review-head"},
-                source=s / "review_rows",
-                id="review-table",
-            ),
+            h.frame(source=s / "review_table", id="review-table-holder"),
+            review_rules(s, run),
             h.frame(
                 *(
                     h.input(
@@ -397,7 +446,7 @@ def review_form(s: Slots) -> Accrete:
                 grid={"grid-template-columns": "repeat(3, minmax(0, 1fr)) auto", "gap": "8px", "align-items": "center"},
                 id="review-fields",
             ),
-            grid={"grid-template-rows": "auto auto auto", "gap": "8px"},
+            grid={"grid-template-rows": "auto auto auto auto", "gap": "8px"},
             id="review-body",
         ),
         sink=s / "review",
@@ -498,8 +547,9 @@ def beat_summary(ctx: Context, run: Run, s: Slots) -> None:
 
 
 def beat_review(ctx: Context, run: Run, s: Slots) -> None:
-    with ctx.turn():  # 表一次到齐：它的 frame 和三行一起
-        (s / "review_form").set(review_form(s))
+    with ctx.turn():  # 表格、它的边框开关和三行一起到达
+        (s / "review_table").set(review_table(s, run))
+        (s / "review_form").set(review_form(s, run))
         for key, _kind, initial, *cells in scene.REVIEW:
             (s / "review_rows").append(review_row(key, initial, *cells))
 
@@ -684,10 +734,19 @@ def on_review(ctx: Context, frame: dict) -> None:
     (s / "echo").set(h.text(f"复核已提交：{packed}"))
 
 
+def on_rules(ctx: Context, frame: dict) -> None:
+    """边框勾选框变了：在槽里重建表节点 —— 行和表单输入不动。"""
+    run = state(ctx)
+    s: Slots = slots_of(ctx)
+    data = fields(frame)
+    run.rules = {rule for tag, rule, _ in RULE_OPTIONS if bool(data.get(tag))}
+    (s / "review_table").set(review_table(s, run))
+
+
 # ---- 一个应用拿这一页做什么 ---------------------------------------------
 
 def register(app: Any) -> None:
-    """把这一页挂到应用上：它的路由，和页面所说的那些名字下的四个处理器。
+    """把这一页挂到应用上：它的路由，和页面所说的那些名字下的五个处理器。
 
     路由是调用式而不是装饰器，因为这个模块不能 import 应用：`python3 -m examples.zh.demo_app` 时
     应用模块是以 `__main__` 跑的。
@@ -697,3 +756,4 @@ def register(app: Any) -> None:
     app.on(PIN, on_pin)
     app.on(SAVE, on_save)
     app.on(REVIEW, on_review)
+    app.on(RULES, on_rules)

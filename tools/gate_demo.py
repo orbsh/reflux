@@ -278,21 +278,27 @@ def socket_phase() -> list[tuple[str, bool, str]]:
                 )
             )
 
-            # 10 — the review: a table whose rows come from a slot, and a form a loom can pack.
+            # 10 — the review: a table whose rows come from a slot, its four border switches, and a form a loom can pack.
             formed = ops(frames, "set", "demo.review_form")
             form = formed[0]["data"] if formed else {}
-            table = next((n for n in nodes(form) if n.get("type") == "tiles"), {})
+            tables = ops(frames, "set", "demo.review_table")
+            table = tables[0]["data"] if tables else {}
             tagged = sorted(n["tag"] for n in nodes(form) if n.get("type") == "input" and n.get("tag"))
+            review_tags = ["cj", "sy", "zw"]
+            rule_tags = ["inner_horizontal", "inner_vertical", "outer_horizontal", "outer_vertical"]
             rows = [op["data"]["id"] for op in ops(frames, "append", "demo.review_rows")]
             checks.append(
                 (
-                    "the review table and its three-field form arrive",
+                    "the review table, its border switches and three-field form arrive",
                     len(formed) == 1
+                    and len(tables) == 1
                     and form.get("sink", {}).get("dest") == "demo.review"
                     and [f["key"] for f in (table.get("attrs") or {}).get("fields") or []] == ["score", "name", "dept", "avg", "note"]
-                    and tagged == ["cj", "sy", "zw"]
+                    and (table.get("attrs") or {}).get("rules") == ["inner-horizontal"]
+                    and [tag for tag in tagged if tag in review_tags] == review_tags
+                    and [tag for tag in tagged if tag not in review_tags] == rule_tags
                     and rows == [f"review-{key}" for key, *_ in scene.REVIEW],
-                    f"fields={len(table.get('attrs', {}).get('fields') or [])} tagged={tagged} rows={len(rows)}",
+                    f"fields={len(table.get('attrs', {}).get('fields') or [])} rules={table.get('attrs', {}).get('rules')} tagged={tagged} rows={len(rows)}",
                 )
             )
 
@@ -415,7 +421,28 @@ def browser_phase() -> list[tuple[str, bool, str]]:
             )
         )
 
-        # 3 — a module host that is on disk gets a real drawing buffer (empty module = a bug, not a page).
+        # 3 — the review table's border switches act on the spot: a click changes the table's rules.
+        table_ready = wait_for(lambda: cdp.eval("!!document.getElementById('review-table')"), timeout=25)
+        if table_ready:
+            cdp.eval("document.querySelectorAll('#review-rules-row input[type=checkbox]')[0].click()")
+            border = wait_for(
+                lambda: cdp.eval(
+                    "(() => {const v = getComputedStyle(document.getElementById('review-table')).borderTopWidth;"
+                    " return v === '1px' ? v : null;})()"
+                ),
+                timeout=5,
+            )
+            checks.append(
+                (
+                    "a border checkbox changes the table at once",
+                    border == "1px",
+                    f"borderTop={border!r}",
+                )
+            )
+        else:
+            checks.append(("a border checkbox changes the table at once", False, "table never ready"))
+
+        # 4 — a module host that is on disk gets a real drawing buffer (empty module = a bug, not a page).
         if assets.PRESENT["chart"]:
             size = wait_for(
                 lambda: cdp.eval("[...document.querySelectorAll('canvas')].map(c => c.width * c.height).filter(a => a > 20000).length"),

@@ -157,6 +157,7 @@ class TestTheDemoApp(unittest.TestCase):
                 "chat.stop",
                 "demo.pin",
                 "demo.review",
+                "demo.rules",
                 "demo.save",
                 "demo.toggle",
                 "disconnect",

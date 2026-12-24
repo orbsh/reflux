@@ -140,12 +140,13 @@ def install(app: Any) -> None:
 
 # ---- the names ----------------------------------------------------------------------------------
 
-# The page's four uplinks. A name is a slot and an uplink at once (ADR 0023): the rail's `sink` is
+# The page's five uplinks. A name is a slot and an uplink at once (ADR 0023): the rail's `sink` is
 # `PIN`, and the handler that answers it is registered under the same name.
 TOGGLE = Slot("demo.toggle")
 PIN = Slot("demo.pin")
 SAVE = Slot("demo.save")
 REVIEW = Slot("demo.review")
+RULES = Slot("demo.rules")
 
 
 # This page's table is the framework's `Slots`: a name is a literal where it is used (`s / "stream"` is
@@ -189,6 +190,7 @@ class Run:
     revealed: set[str] = field(default_factory=lambda: set(scene.GRAPH_SEED))
     trend_updates: set[str] = field(default_factory=set)
     graph_updates: set[str] = field(default_factory=set)
+    rules: set[str] = field(default_factory=lambda: {"inner-horizontal"})  # the table's straight rules
     resume: threading.Event = field(default_factory=threading.Event)  # set = the script may speak
 
 
@@ -372,13 +374,65 @@ def review_row(key: str, initial: Any, name: str, dept: str, avg: str, note: str
     )
 
 
-def review_form(s: Slots) -> Accrete:
-    """The table (rows arrive through a slot) and the form (fields a loom can pack).
+# The four straight rules a 2-D tiles table draws (fluxen ADR 0094), in the vocabulary's
+# canonical order. The checkbox tag is the wiring key; the label is the reader's word.
+RULE_OPTIONS = (
+    ("outer_horizontal", "outer-horizontal", "Outer horizontal"),
+    ("inner_horizontal", "inner-horizontal", "Inner horizontal"),
+    ("outer_vertical", "outer-vertical", "Outer vertical"),
+    ("inner_vertical", "inner-vertical", "Inner vertical"),
+)
+
+
+def review_table(s: Slots, run: Run) -> Accrete:
+    """The review table: rows arrive through their slot, and the border checkboxes choose its rules."""
+    return h.tiles(
+        fields=REVIEW_FIELDS,
+        header={"selector": "review-head"},
+        source=s / "review_rows",
+        rules=[rule for _, rule, _ in RULE_OPTIONS if rule in run.rules],
+        id="review-table",
+    )
+
+
+def review_rules(s: Slots, run: Run) -> Accrete:
+    """The four border switches under the table: any change re-draws the table at once."""
+    boxes = [
+        h.frame(
+            h.text(label, variant="muted"),
+            h.input(
+                tag=tag,
+                kind="bool",
+                source=Source(default=rule in run.rules),
+                id=f"rule-{rule}",
+            ),
+            grid={"grid-template-columns": "1fr auto", "gap": "6px", "align-items": "center"},
+        )
+        for tag, rule, label in RULE_OPTIONS
+    ]
+    return h.loom(
+        h.frame(
+            h.text("Table borders", variant="muted"),
+            *boxes,
+            grid={"grid-template-columns": "auto repeat(4, auto)", "gap": "10px", "align-items": "center"},
+            id="review-rules-row",
+        ),
+        sink=s / "rules",
+        submit=["change"],
+        reset="keep",
+        id="review-rules",
+    )
+
+
+def review_form(s: Slots, run: Run) -> Accrete:
+    """The table (rows arrive through a slot), its border switches, and the form (fields a loom can pack).
 
     Both halves are here because they cannot be one: `loom` claims a field by walking its own
     static children (`hooks.rs`, `collect`), so a row that arrives through a slot is not one of its
     fields. The table is therefore the read-out and the three inputs below it are the form — a
-    submit carries `{zw, cj, sy}`, one value per row, whichever kind that row's cell is.
+    submit carries `{zw, cj, sy}`, one value per row, whichever kind that row's cell is. The border
+    switches are a nested loom: the outer loom stops at it, so their tags are not in the review
+    submit either.
     """
     return h.loom(
         # One vertical box: a loom is a flex row, so its children side by side squeeze the prose
@@ -389,12 +443,8 @@ def review_form(s: Slots) -> Accrete:
                 "of the three fields below (number / check / text) and submit: it goes up as `demo.review`.",
                 format="md",
             ),
-            h.tiles(
-                fields=REVIEW_FIELDS,
-                header={"selector": "review-head"},
-                source=s / "review_rows",
-                id="review-table",
-            ),
+            h.frame(source=s / "review_table", id="review-table-holder"),
+            review_rules(s, run),
             h.frame(
                 *(
                     h.input(
@@ -410,7 +460,7 @@ def review_form(s: Slots) -> Accrete:
                 grid={"grid-template-columns": "repeat(3, minmax(0, 1fr)) auto", "gap": "8px", "align-items": "center"},
                 id="review-fields",
             ),
-            grid={"grid-template-rows": "auto auto auto", "gap": "8px"},
+            grid={"grid-template-rows": "auto auto auto auto", "gap": "8px"},
             id="review-body",
         ),
         sink=s / "review",
@@ -511,8 +561,9 @@ def beat_summary(ctx: Context, run: Run, s: Slots) -> None:
 
 
 def beat_review(ctx: Context, run: Run, s: Slots) -> None:
-    with ctx.turn():  # the table arrives complete: its frame and its three rows together
-        (s / "review_form").set(review_form(s))
+    with ctx.turn():  # the table, its border controls and its three rows arrive together
+        (s / "review_table").set(review_table(s, run))
+        (s / "review_form").set(review_form(s, run))
         for key, _kind, initial, *cells in scene.REVIEW:
             (s / "review_rows").append(review_row(key, initial, *cells))
 
@@ -690,10 +741,19 @@ def on_review(ctx: Context, frame: dict) -> None:
     (s / "echo").set(h.text(f"review submitted: {packed}"))
 
 
+def on_rules(ctx: Context, frame: dict) -> None:
+    """A border checkbox changed: rebuild the table node in its slot — rows and form inputs stay put."""
+    run = state(ctx)
+    s: Slots = slots_of(ctx)
+    data = fields(frame)
+    run.rules = {rule for tag, rule, _ in RULE_OPTIONS if bool(data.get(tag))}
+    (s / "review_table").set(review_table(s, run))
+
+
 # ---- what an app does with this page --------------------------------------------------------------
 
 def register(app: Any) -> None:
-    """Put this page on an app: its route, and the four handlers under the names the page speaks to.
+    """Put this page on an app: its route, and the five handlers under the names the page speaks to.
 
     The route is a call rather than a decorator because this module must not import the app: under
     `python3 -m examples.en.demo_app` the app module runs as `__main__`.
@@ -703,3 +763,4 @@ def register(app: Any) -> None:
     app.on(PIN, on_pin)
     app.on(SAVE, on_save)
     app.on(REVIEW, on_review)
+    app.on(RULES, on_rules)
