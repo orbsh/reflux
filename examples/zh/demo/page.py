@@ -243,7 +243,7 @@ def page(ctx: Context, match: Match) -> None:
                 id="demo-graph",
             ),
             h.frame(  # 右列：落下的东西、消息流、应用的答复
-                h.tiles(source=s / "pins", dir="row", wrap="wrap", id="pins"),
+                h.tiles(source=s / "pins", dir="row", overflow="wrap", id="pins"),
                 # 消息流在自己的盒子里滚动：它装的那一行比任何窗口都高，
                 # 而跟着它一起长的页面会把关系图的画布拖走（实测：3.9k 高的
                 # forcegraph 挨着 600 宽的消息流）。

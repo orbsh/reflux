@@ -473,7 +473,7 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, header: Option<Value>, min_column: Option<&str>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, wrap: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -491,11 +491,17 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     if let Some(v) = fields {
         put(&mut attrs, "fields", v.clone());
     }
+    if let Some(v) = follow {
+        put(&mut attrs, "follow", Value::Bool(v));
+    }
     if let Some(v) = header {
         put(&mut attrs, "header", v.clone());
     }
     if let Some(v) = min_column {
         put(&mut attrs, "min_column", s(v));
+    }
+    if let Some(v) = overflow {
+        put(&mut attrs, "overflow", v.clone());
     }
     if let Some(v) = rules {
         put(&mut attrs, "rules", v.clone());
@@ -508,9 +514,6 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     }
     if let Some(v) = window {
         put(&mut attrs, "window", v.clone());
-    }
-    if let Some(v) = wrap {
-        put(&mut attrs, "wrap", v.clone());
     }
     let source = emit_read(source);
     let mut node = Map::new();

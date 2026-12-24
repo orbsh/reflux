@@ -122,20 +122,21 @@ def tiles(
     classes: list[str] | str | None = None,
     dir: Dir | str | None = None,
     fields: list[Field | dict[str, Any]] | None = None,
+    follow: bool | None = None,
     header: Header | dict[str, Any] | None = None,
     min_column: str | None = None,
+    overflow: Overflow | str | None = None,
     rules: list[Rule | str] | None = None,
     selector: str | None = None,
     step: Step | dict[str, Any] | None = None,
     window: Window | dict[str, Any] | None = None,
-    wrap: Wrap | str | None = None,
     source: Any = None,
     items: list[Accrete] | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, header=header, min_column=min_column, rules=rules, selector=selector, step=step, window=window, wrap=wrap), variant, 'tiles')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, children=list(children) or None, id=id, items=items), Tiles)
 

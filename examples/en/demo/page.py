@@ -253,7 +253,7 @@ def page(ctx: Context, match: Match) -> None:
                 id="demo-graph",
             ),
             h.frame(  # the right column: what landed, the stream, and the app's answers
-                h.tiles(source=s / "pins", dir="row", wrap="wrap", id="pins"),
+                h.tiles(source=s / "pins", dir="row", overflow="wrap", id="pins"),
                 # The stream scrolls inside its own box: the row it holds is taller than any window,
                 # and a page that grows with it drags the graph's canvas along (measured: a 3.9k-tall
                 # forcegraph next to a 600-wide stream).

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "InputKind", "LinkAttr", "Overflow1", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -109,12 +109,9 @@ class FieldModel(BaseModel):
     )
 
 
-class Header(BaseModel):
-    layers: conint(ge=1, le=2) | None = Field(
-        None,
-        description='`1` (default) or `2`: how many LINES of header cells there are along the field axis. A\ndirection word (`rows`) named where the header sat, which stopped being true the moment\n`dir: row` made the header a column; a layer is one line whatever axis it runs on.',
-    )
-    selector: str
+class HeaderSide(Enum):
+    start = 'start'
+    end = 'end'
 
 
 class ImageAttr(BaseModel):
@@ -142,6 +139,19 @@ class LinkAttr(BaseModel):
         description='The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current="page"`).',
     )
     selector: str | None = None
+
+
+class Overflow1(Enum):
+    wrap = 'wrap'
+    wrap_reverse = 'wrap-reverse'
+    grow = 'grow'
+
+
+class Overflow(RootModel[Overflow1 | Literal['rotate']]):
+    root: Overflow1 | Literal['rotate'] = Field(
+        ...,
+        description="Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).\n\n`wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one\nline and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS\ntrait's job); `rotate` switches the axis when the tile is narrower than the CSS breakpoint\n(row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D\nlist accepts anything else, and a 2D grid accepts only `grow`.",
+    )
 
 
 class Payload(BaseModel):
@@ -371,18 +381,6 @@ class Window(BaseModel):
     size: conint(ge=1)
 
 
-class Wrap1(Enum):
-    wrap = 'wrap'
-    wrap_reverse = 'wrap-reverse'
-
-
-class Wrap(RootModel[Wrap1 | Literal['nowrap']]):
-    root: Wrap1 | Literal['nowrap'] = Field(
-        ...,
-        description='What the items do when they no longer fit on one line (ADR 0035). `wrap` is absent: a wall of\ncards is the common shape, and `nowrap` is a strip that must stay one strip.',
-    )
-
-
 class Addon(BaseModel):
     attrs: AddonAttrs | None = Field(
         None,
@@ -419,6 +417,18 @@ class Emit(RootModel[Debounce | Throttle]):
     root: Debounce | Throttle = Field(
         ...,
         description='How a field\'s change reaches the loom (ADR 0032 §8). The keystroke updates the field\'s own copy at\nonce — what this decides is when the *loom* hears about it, which is what `submit: [change]` turns\ninto frames. Closed, and one arm at a time: debounce and throttle answer different questions (wait\nfor quiet, or keep a cadence), and a frame asking for both is asking for a shape nobody wants.\n\nAbsent means `{debounce: 250}`: typing stays instant (the display is the field\'s own signal), while\na per-keystroke `[change]` submit becomes one frame per pause instead of one frame per letter —\nwithout it a `sends: 1` loom spends its only send on the first character. `{debounce: 0}` is the\nway back to "every keystroke, at once".',
+    )
+
+
+class Header(BaseModel):
+    layers: conint(ge=1, le=2) | None = Field(
+        None,
+        description='`1` (default) or `2`: how many LINES of header cells there are along the field axis. A\ndirection word (`rows`) named where the header sat, which stopped being true the moment\n`dir: row` made the header a column; a layer is one line whatever axis it runs on.',
+    )
+    selector: str
+    side: HeaderSide | None = Field(
+        None,
+        description='Where the header sits on the field axis (ADR 0099): absent = start.',
     )
 
 
@@ -495,13 +505,21 @@ class TilesAttr(BaseModel):
         None,
         description='Absent = each item is a node drawn as it is, one block per item. Present = each item is an\nENTRY and each field projects one of its children into a cell (ADR 0031 §4).',
     )
+    follow: bool | None = Field(
+        None,
+        description='Automatic tail-follow policy (ADR 0098, ADR 0099). Absent means `true`; explicit `false`\nturns it off. It applies only when there is no `window` and the element is a scrolling\nviewport; it is not tied to overflow geometry.',
+    )
     header: Header | None = Field(
         None,
         description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
     )
     min_column: str | None = Field(
         None,
-        description='Minimum column width for the one-dimensional wall arrangement (ADR 0096), a CSS length.\nPresent on a `tiles` without `fields` lays the items in equal-width columns that fill the\nrow: `repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`. It stays a one-dimensional\nlist (`d1`); `fields` is a different data shape and wins by being refused with this field\nat load. The wall flows row-major, so `dir` may be absent or `row`, and `wrap` may be\nabsent or `wrap`.',
+        description='A `d1`-only parameter of the cross-axis `wrap` (ADR 0096, revised by ADR 0099): equal\ncolumns that fill the row (`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`). It stays a\none-dimensional list (`d1`); `fields` is a different data shape and wins by being refused\nwith this field at load. Valid only with `overflow: wrap` and `dir` absent/`row`.',
+    )
+    overflow: Overflow | None = Field(
+        None,
+        description='Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults\nto `grow`. See [`Overflow`].',
     )
     rules: list[Rule] | None = Field(
         None,
@@ -515,10 +533,6 @@ class TilesAttr(BaseModel):
     window: Window | None = Field(
         None,
         description='Absent = every item is laid out and nothing steers; present = that many consecutive items\nare on stage at once, starting at the cursor (ADR 0031 §4).',
-    )
-    wrap: Wrap | None = Field(
-        None,
-        description='What happens when the items no longer fit on one line (ADR 0035). Default `wrap`, because\na card wall is the shape that has no other spelling. `wrap-reverse` also puts the FIELDS on\nthe other side of the item axis: the header row below the entries, or the header column on\nthe right — the fields axis is the line axis, so reversing the lines reverses where they land.',
     )
 
 
@@ -812,7 +826,6 @@ ClassAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
 FieldModel.model_rebuild()
-Header.model_rebuild()
 ImageAttr.model_rebuild()
 LinkAttr.model_rebuild()
 Payload.model_rebuild()
@@ -833,6 +846,7 @@ ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
+Header.model_rebuild()
 Image.model_rebuild()
 LoomAttr.model_rebuild()
 Path.model_rebuild()

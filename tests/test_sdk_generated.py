@@ -414,11 +414,11 @@ class ProfileTest(unittest.TestCase):
             sdk.picker(children=[])
 
     def test_a_grid_is_tiles_with_typed_attrs(self):
-        """ADR 0031 §4 / 0035: `fields` projects an entry's fields; `dir`, `wrap`, `window`, `step`,
+        """ADR 0031 §4 / 0035 / 0099: `fields` projects an entry's fields; `dir`, `overflow`, `window`, `step`,
         `header` are their own shapes."""
         node = sdk.tiles(
             dir="row",
-            wrap="nowrap",
+            overflow="grow",
             window={"size": 2},
             step={"timer": 4000},
             header={"selector": "grid-head", "layers": 2},
@@ -430,13 +430,13 @@ class ProfileTest(unittest.TestCase):
             "header": {"layers": 2, "selector": "grid-head"},
             "step": {"timer": 4000},
             "window": {"size": 2},
-            "wrap": "nowrap",
+            "overflow": "grow",
         })
-        # The stepper's other arm, and the closures: a bad direction, wrap, window or alignment is
+        # The stepper's other arm, and the closures: a bad direction, overflow, window or alignment is
         # refused at construction.
-        self.assertEqual(sdk.dump(sdk.tiles(wrap="wrap-reverse", step={"slot": "page"}))["attrs"],
-                         {"step": {"slot": "page"}, "wrap": "wrap-reverse"})
-        for bad in (lambda: sdk.tiles(dir="both"), lambda: sdk.tiles(wrap="sideways"),
+        self.assertEqual(sdk.dump(sdk.tiles(overflow="wrap-reverse", step={"slot": "page"}))["attrs"],
+                         {"step": {"slot": "page"}, "overflow": "wrap-reverse"})
+        for bad in (lambda: sdk.tiles(dir="both"), lambda: sdk.tiles(overflow="sideways"),
                     lambda: sdk.tiles(step={"ticks": 1}), lambda: sdk.tiles(window={"size": 0}),
                     lambda: sdk.tiles(fields=[{"key": "a", "align": "middle"}]),
                     lambda: sdk.tiles(header={"selector": "h", "layers": 3})):
