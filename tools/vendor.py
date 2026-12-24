@@ -28,6 +28,7 @@ business, per fluxen's `scripts/ui_dist.py` header):
     www/static/vendor/fluxen/ui_leptos-<hash>.js
     www/static/vendor/fluxen/ui_leptos-<hash>_bg.wasm
     www/static/vendor/fluxen/assets/core.css
+    www/static/vendor/fluxen/assets/widget.css
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ from typing import NoReturn
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "www" / "static" / "vendor" / "fluxen"
 PREFIX = "vendor/fluxen/"
-CORE = ("assets/core.css",)
+CORE = ("assets/core.css", "assets/widget.css")
 # The artifact also carries the renderer's own default page, its page stylesheet (`overlay.css`; older
 # bundles called it `custom.css`) and the optional JS host library. None is ours to serve — reflux has
 # its own `www/index.html`, its own `www/static/reflux.css` plus the app's `App(stylesheet=…)` — so
@@ -154,7 +155,8 @@ def unpack(blob: bytes, rev: str) -> dict:
     """Extract a release tarball into the vendor tree, then re-derive `versions.json`.
 
     The tarball is fluxen's own (`fluxen-ui-<tag>.tar.gz`, cut by its `scripts/ui_dist.py` and published
-    by its CI): four files plus a `manifest.json` naming the entry, and a `SHA256SUMS` beside it. Reflux
+    by its CI): the entry pair, the two stylesheets plus a `manifest.json` naming the entry, and a
+    `SHA256SUMS` beside it. Reflux
     used to re-cut its own copy under `versions.json`; reading the producer's manifest directly means one
     less duplicate of the same bytes and one less release to keep.
     """

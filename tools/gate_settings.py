@@ -115,11 +115,15 @@ def set_field(cdp, name: str, value: str) -> bool:
 
 
 def open_menu(cdp, name: str):
-    """Open a folded picker: its face is a `.picker-trigger` and the rows only exist while it is open."""
+    """Open a folded picker: its face is a `.picker-trigger` and the rows only exist while it is open.
+
+    Selected by the `folded` own token (ADR 0093): every picker kind carries the `picker` base class
+    now, so counting all `.picker` roots would land on a colour field.
+    """
     select = SELECTS.index(name)
     return cdp.eval(
         "(() => {"
-        f"const box = document.querySelectorAll('#settings-page .picker')[{select}];"
+        f"const box = document.querySelectorAll('#settings-page .picker.folded')[{select}];"
         "if (!box) return null;"
         "const trigger = box.querySelector('.picker-trigger');"
         "if (!trigger) return null; trigger.click(); return true;"
@@ -132,7 +136,7 @@ def click_tile(cdp, name: str, index: int):
     select = SELECTS.index(name)
     return cdp.eval(
         "(() => {"
-        f"const box = document.querySelectorAll('#settings-page .picker')[{select}];"
+        f"const box = document.querySelectorAll('#settings-page .picker.folded')[{select}];"
         "if (!box) return null;"
         "const menu = box.querySelector('.picker-menu');"
         "if (!menu) return null;"

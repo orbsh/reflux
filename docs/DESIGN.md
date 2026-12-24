@@ -377,8 +377,10 @@ apply(frame):                       // frame 就是动作数组（壳时代还�
 
 ### 样式
 
-样式是壳的（§组件词表）：生产者只选组件与变体，见不到 class 字符串。落地的形状沿 fluxen 那份样式框架
-（`crates/ui-assets/assets/core.css`）：**层序先声明，再写各层**——`theme / base / layout / element / custom / style`。
+样式是壳的（§组件词表）：生产者只选组件与变体，见不到 class 字符串。落地的形状沿 fluxen 那份样式框架：
+自 fluxen ADR 0093（v0.8.8）起拆成两张表——`assets/core.css` 只放通用 trait（任何页面 HTML 直接写也生效），
+`assets/widget.css` 放组件专属结构/皮肤，按组件自己的类选择；`www/index.html` 依次链 core.css、widget.css、reflux.css。
+（下面几段记的是退休壳的样式框架 `crates/ui-assets/assets/core.css` 与它的层序，仅作历史。）
 
 - `theme` 是令牌层：颜色用 `light-dark()` 随 `color-scheme` 切换；圆角、间距刻度和边框合成
   （`--rx-border` 由宽／线型／色三件合成）都在这里。

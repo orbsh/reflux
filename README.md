@@ -144,7 +144,8 @@ python3 tools/vendor.py build --fluxen ../fluxen       # trunk build a fluxen ch
 python3 tools/vendor.py install --dist ../fluxen/examples/renderer/dist   # adopt an existing build
 ```
 
-`fetch` installs three files — the JS glue, its wasm, `assets/core.css` — and
+`fetch` installs four files — the JS glue, its wasm, `assets/core.css` (the shared traits) and
+`assets/widget.css` (component-only rules, fluxen ADR 0093) — and
 writes `versions.json` with the rev plus a sha256 and size per file. The gates compare against that
 file over HTTP (`gate_t0`), so a stale or hand-edited loom fails as a red gate rather than a page
 that half-loads.
@@ -297,7 +298,7 @@ framework, and anything bigger belongs behind a real server.
 
 An app that wants its own stylesheet declares the file — `create_app(stylesheet="overlay.css")` —
 and the framework serves it at `/_reflux/app.css` and links it into the page just before `</head>`,
-after `core.css` and `reflux.css`: a rule written in the same `@layer` wins by order, so an app can
+after `core.css`, `widget.css` and `reflux.css`: a rule written in the same `@layer` wins by order, so an app can
 override the renderer without owning or copying the page (ADR 0017). No declaration, no link and no
 route; a missing file fails at startup.
 

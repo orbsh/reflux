@@ -125,7 +125,7 @@ python3 tools/vendor.py build --fluxen ../fluxen       # trunk 构建 fluxen che
 python3 tools/vendor.py install --dist ../fluxen/examples/renderer/dist   # 采纳已有构建
 ```
 
-`fetch` 安装三个文件——JS 胶水、它的 wasm、`assets/core.css`——并在
+`fetch` 安装四个文件——JS 胶水、它的 wasm、`assets/core.css`（公共 trait）与 `assets/widget.css`（组件专属规则，fluxen ADR 0093）——并在
 `versions.json` 写 rev 以及每个文件的 sha256 和大小。门会通过 HTTP 对照这个文件（`gate_t0`），
 所以过期或被手改的 loom 会表现为红门，而不是半加载的页面。
 
@@ -268,7 +268,7 @@ app.unmount("/ws"); app.mount("/socket", CHANNEL)   # 移动通道
 这一层故意很薄——reflux 不是 HTTP 框架，更大的东西属于真正的服务器。
 
 要自己的样式表的应用声明那个文件——`create_app(stylesheet="overlay.css")`——框架把它伺服装在
-`/_reflux/app.css`，并链进页面 `</head>` 之前、`core.css` 与 `reflux.css` 之后：写在同一个
+`/_reflux/app.css`，并链进页面 `</head>` 之前、`core.css`、`widget.css` 与 `reflux.css` 之后：写在同一个
 `@layer` 里的规则按先后胜出，所以应用覆盖渲染器不用接管或复制页面（ADR 0017）。不声明就没有
 链接、也没有这条路由；文件不存在在启动时报错。
 

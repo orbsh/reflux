@@ -404,6 +404,15 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] fluxen `a2a2ab4` 让同一 Enter 键在两侧各有一个修饰键旋钮：`Input.newline: ctrl | alt | shift` 是多行字段的换行和弦（字段先消费并原地插入 `\n`，不到达 loom；Chromium 的 Ctrl/Alt+Enter 没有原生换行，渲染器用 `setRangeText` 插入并派发 `input`）；`LoomAttr.enter_modifier: ctrl | alt | shift` 是 loom `enter` 触发器的提交和弦（缺省普通 Enter；设置后普通 Enter 不到达该 loom）。输入框先查自己的 `newline`，两侧同和弦时字段换行优先（如 `enter_modifier: ctrl` 得到 Ctrl+Enter 提交 / 普通 Enter 换行；`newline: ctrl` 配默认 loom 得到 Enter 提交 / Ctrl+Enter 换行）；其余落入浏览器默认——多行 textarea 换行，无兜底规则。`sync_schema.py --write` 接受新导出（sha256 `1b1539da…`，74 240 B，58 个 `$defs`），`gen_sdk.py` 重生成 `types.py` / `builders.py` / `sdks/rust/src/types.rs`，`gen_sdk.py --check` 同步；`bindings/acc-py` 重绑 fluxen 并重建 `_acc.so`；vendor 重建到 `a2a2ab4`；fluxen `cargo test --workspace` 通过
 
+## 渲染器 v0.8.8（class 三段区域；core.css / widget.css 两表）— 2026-12-24
+
+- [x] fluxen `ac83efa`（tag `v0.8.8`）落地 ADR 0093：组件根 class 串改为 `--<wire>-- 组件词 _ trait __ 外部类`，组件专属规则从 `core.css` 拆到新表 `widget.css`（`scripts/ui_dist.py` 的发布清单多出 `assets/widget.css`；无 wire/schema 变化）
+- [x] `tools/vendor.py`：`CORE = ("assets/core.css", "assets/widget.css")`（fetch/unpack/install/tarball 共用）；`www/index.html` 在 core.css 与 reflux.css 之间链入 widget.css；README 双语更新（四个文件、应用样式表位置）；`tests/test_page.py` 新增两表顺序断言
+- [x] 本仓代码对旧类名（`cols` / `is-pill` / `is-checkbox` / `is-slider` / `is-live` / `rough-host` / `stepper` 等）零引用；gate 选择器（`.tiles`、`.tiles-row`、`.tiles-hcell`、`.picker.interval`、`.picker .selected`）在新词表下仍命中
+- [x] 渲染器包重装：`python3 tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev ac83efa`；`versions.json` 记四个文件（js / wasm / core.css / widget.css）
+- [x] `tools/gate_settings.py` 的折叠 picker 选择器改用 `folded` 状态 token（`.picker.folded`）：新词表下每种 picker 根都带 `picker` 基础类，按 `.picker` 的下标计数会落到颜色字段上
+- [x] 验证：`python3 tools/gen_sdk.py --check` 通过；`python3 -m unittest discover -s tests -t .` 720 例通过；`tools/gate_*.py` 17 个 gate 全部 exit 0（chat/demo/ingest/interval/settings/snapshot/t0/t10/t2/t3/t4/t6/t7/t8/t9/tree/upload）
+
 ## 开放问题（待方案/实现）
 
 - [ ] 缓存键准入的其余部分：未准入不物化、物化预算、失败键负缓存、`birth_check` 开关、共享 `RouteIndex` — ADR 0015（决定 2–6），尚未落地

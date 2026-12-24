@@ -190,6 +190,15 @@ class TestAppStylesheet(unittest.TestCase):
         with urllib.request.urlopen(self.base + path, timeout=5) as res:
             return res.status, res.read().decode("utf-8", "replace")
 
+    def test_the_page_links_both_renderer_sheets_in_order(self) -> None:
+        """ADR 0093: the component sheet sits after the trait sheet and before reflux.css."""
+        html = INDEX.read_text(encoding="utf-8")
+        core = html.index("/static/vendor/fluxen/assets/core.css")
+        widget = html.index("/static/vendor/fluxen/assets/widget.css")
+        reflux = html.index("/static/reflux.css")
+        self.assertLess(core, widget, "widget.css must come after core.css")
+        self.assertLess(widget, reflux, "widget.css must come before reflux.css")
+
     def test_the_page_links_it_after_core_css(self) -> None:
         for path in (PAGE, "/blog/a/post"):
             status, body = self.get(path)
