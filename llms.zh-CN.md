@@ -53,8 +53,7 @@ if __name__ == "__main__":
 
 | 构造器 | 位置参数 | 关键字（常用） | 对应 Fluxen 说明 |
 |:--|:--|:--|:--|
-| `frame` | `*children` | `id`、`source`、`sink`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 |
-| `panel` | `*children` | `id`、`shown`、`place`、`direction`、`dismiss`、`width`、`left/right/top/bottom`、`classes`、`selector` | §4 `panel` |
+| `frame` | `*children` | `id`、`source`、`sink`、`head`、`open`、`place`、`direction`、`dismiss`、`width`、`left/right/top/bottom`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 / §4 `frame` |
 | `tiles` | `*children` | `id`、`source`、`items`、`variant`、`classes`、`dir`、`wrap`、`window`、`step`、`fields`、`header`、`selector` | §4 `tiles` |
 | `tree` | `*children` | `id`、`source`、`sink`、`items`、`classes`、`check`、`collapsed`、`deletable`、`draggable`、`guides`、`indent`、`selector` | §4 `tree` |
 | `entry` | `*children` | `id`、`horizontal`、`classes`、`selector` | §4 `entry` |
@@ -93,7 +92,8 @@ h.loom(h.button("Save"), sink=ctx.slot / "save", submit=["button"])  # 命名落
 h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # 带门的闭包
 ```
 
-- `source=` 接受 `Slot` 句柄、绑定后的 `Signal`/`Computed`、`Source(...)`，或在类型允许时接受裸常量。容器类型（`frame`、`panel`、`loom`、`tiles`、`tree`、`input`）拒绝裸常量：传 `Slot`，或 `Source(slot=...)` / `Source(default=...)` 对象；`panel` 用 `shown=` 而不是 `source=`。
+- `source=` 接受 `Slot` 句柄、绑定后的 `Signal`/`Computed`、`Source(...)`，或在类型允许时接受裸常量。容器类型（`frame`、`loom`、`tiles`、`tree`、`input`）拒绝裸常量：传 `Slot`，或 `Source(slot=...)` / `Source(default=...)` 对象。
+- `frame` 是唯一的区域节点（没有 `panel`）：`head` 是可选的常显节点，`open` 是显式的 body 显隐（`True`/`False`、`{"toggle": True|False}` 本地开关，或布尔读通道——`Slot`/`Source` 会降成 `{"slot": ...}`），`place` 是 `inline | anchor | viewport`（`attrs`）。锚定/浮层需要 `head` 加有状态的 `open`；`viewport` + `open=slot` 是模态（`dismiss=` 可选）。
 - `sink=` 只存在于 `frame`（投放落点）、`loom`、`tree`、`addon`。它接受 `Slot`、`Sink(...)`、或可调用闭包 / `gated(closure)`。可调用 sink 在页面被画时由框架按连接命名（`<path>.<function>`，重复绑定时加 `#2`），下一次页面切换即被替换。
 - wire 形状就是 Fluxen 的 `Source`/`Sink` 对象（Fluxen 说明 §2）；reflux 构造器直接接受这些模型，`Slot` 句柄代表它的名字。
 
@@ -164,7 +164,7 @@ h.tiles(
 - `items=` 是构造器节点（模板）的 Python 列表，不是行数据；`children=` 是源槽从未被写过时显示的默认项。只该装世界行的容器不要声明 `children`。
 - 用 `.keyed(lambda row, row_id: ...)` 绑定的 `Signal` 按 id 让列表槽与 Python 列表保持一致（增、删、移动）；普通 `.append(row_with_id)` 是手工形式。
 - `h.tree` 的子节点是 `id` 为路径（`a/b`）的 `h.entry`，或用 `items=` 模板；它的 `sink` 收到结构手势 `{op: "move" | "delete" | "check", ...}`。
-- `h.picker(options=ctx.slot / "words", expand=True)` 从 `options` 里的列表槽读选项行（Fluxen 说明 §4 的 `picker` 列出每个 `kind`）；`h.panel(shown=ctx.slot / "modal", place="viewport")` 把存在性绑到槽上。
+- `h.picker(options=ctx.slot / "words", expand=True)` 从 `options` 里的列表槽读选项行（Fluxen 说明 §4 的 `picker` 列出每个 `kind`）；`h.frame(..., open=ctx.slot / "modal", place="viewport")` 把存在性绑到槽上。
 - `h.addon(data=ctx.slot / "trend", updates=ctx.slot / "trend_updates", url="/assets/g2chart/index.js")` 挂载 ES 模块；模块文件用 `app.mount("/assets/g2chart", directory)` 挂（见 §9）。
 
 ### reflux 里的 upload —— 字段、端点、接缝
@@ -368,7 +368,7 @@ async def login_view(ctx, state):                    # state: "login" | "signup"
 ```
 
 - 三个 wire 动词只在 app 声明了 login seam 时存在：`reflux:login`、`reflux:signup`、`reflux:logout`（`reflux/protocol.py` 里的 `LOGIN`、`SIGNUP`、`LOGOUT`）。没有 login seam 时，命名它们的帧按未注册拒绝——是“不存在”，不是“宽松”。
-- `login_request`（或 `Auth(view=...)`）画登录界面；框架在门拒绝了一次事件、或打开了登录页面时，自己把它写进保留槽 `AUTH_SLOT`（`"auth"`）。页面声明一个读取器：`h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")`（绑到它的 `panel` 可以做成 modal）。清掉这个槽就是关闭。
+- `login_request`（或 `Auth(view=...)`）画登录界面；框架在门拒绝了一次事件、或打开了登录页面时，自己把它写进保留槽 `AUTH_SLOT`（`"auth"`）。页面声明一个读取器：`h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")`（用 `frame(place="viewport", open=ctx.slot(AUTH_SLOT))` 包住它就成了 modal）。清掉这个槽就是关闭。
 - 门的声明：`@app.on(name, auth=True)`，闭包上的 `sink=gated(fn)`，以及 `@app.page("/x", auth=True)`（匿名访问时打开登录界面）。匿名点击带门的落点永远不会到达处理器。
 - 令牌：刷新是一条新连接，所以 `login` 铸造一个不透明 token，runtime 保管它（下行标记 `reflux:token`，上行 `hello.data.token`），服务端在绘制前采用它。`Tokens(idle_window=..., store=...)` 默认 30 天空闲、内存存储；`TokenStore` 是 `load`/`put`/`drop` 用于持久化。
 - `ctx.user` 是绑定的用户 id；`ctx.session` 是该用户在 `app.sessions` 上的 `info` 字典。连接默认匿名准入。
@@ -397,7 +397,7 @@ async def login_view(ctx, state):                    # state: "login" | "signup"
 
 ## 11. 坑
 
-渲染器和帧层面的坑（字段上的 `sink`、loom 之外的 button、空 id、重复 `set`、patch 键不存在、panel 的 `dismiss` 等）见 Fluxen 说明 §7——去读那张表。reflux 侧的坑：
+渲染器和帧层面的坑（字段上的 `sink`、loom 之外的 button、空 id、重复 `set`、patch 键不存在、frame 浮层的 `dismiss` 等）见 Fluxen 说明 §7——去读那张表。reflux 侧的坑：
 
 - 不要给字段放 `sink`：归外层的 `loom`；不在声明了 `submit` 含 `button` 的 loom 里的 `button` 什么都不画。
 - 一棵节点树每个节点一个 id（同一列表载荷的各行之间也算）；重复在构造期就被拒绝。

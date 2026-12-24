@@ -60,7 +60,7 @@ def login_screen(ctx, state):             # state: "login" | "signup" | "refused
     )
 ```
 
-登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。`auth` 只表示登录面本身：登录成功时框架清空它；凭据标记另有槽 `TOKEN_SLOT`（`reflux:token`），shell 用一个 `display: contents` 的读槽渲染。把 `auth` 放进模态层时，让 `panel(place="viewport", shown=ctx.slot(AUTH_SLOT))` 绑到这个槽即可：槽非空即显示，空即隐藏，点遮罩清空槽即关闭。
+登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。`auth` 只表示登录面本身：登录成功时框架清空它；凭据标记另有槽 `TOKEN_SLOT`（`reflux:token`），shell 用一个 `display: contents` 的读槽渲染。把 `auth` 放进模态层时，让 `frame(place="viewport", open=ctx.slot(AUTH_SLOT), dismiss=...)` 绑到这个槽即可：槽非空即显示，空即隐藏，点遮罩清空槽即关闭。
 
 ### 门：哪些东西要人
 

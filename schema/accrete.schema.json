@@ -372,11 +372,33 @@
             "null"
           ]
         },
+        "head": {
+          "anyOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The always-visible head (ADR 0089): a summary line, a trigger, or a field label. Optional;\nthe body is `children`/`source`. The head is never replaced by `source` and stays visible\nwhile `open` hides the body."
+        },
         "id": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "open": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Open"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred\nfrom whether the body content is empty."
         },
         "sink": {
           "anyOf": [
@@ -403,6 +425,70 @@
       "type": "object"
     },
     "FrameAttr": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "properties": {
+                    "left": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "left"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "right": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "right"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            {}
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "properties": {
+                    "top": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "top"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "bottom": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bottom"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            {}
+          ]
+        }
+      ],
       "description": "A frame is a box: it wraps children, it can read a slot, and (ADR 0034) it is the\nonly thing that can carry cargo — as a source (`draggable`), as a landing\n(`accept` + `sink`), or as both.",
       "properties": {
         "accept": {
@@ -422,6 +508,24 @@
           },
           "type": [
             "array",
+            "null"
+          ]
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Direction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`viewport` only: which edge the body hugs. Absent = `L` (the drawer)."
+        },
+        "dismiss": {
+          "description": "A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false\nfor a bound modal (which closes by clearing its slot).",
+          "type": [
+            "boolean",
             "null"
           ]
         },
@@ -449,6 +553,10 @@
             "null"
           ]
         },
+        "place": {
+          "$ref": "#/$defs/Place",
+          "description": "Where the body sits (ADR 0089). Absent = `inline`."
+        },
         "selector": {
           "type": [
             "string",
@@ -462,6 +570,13 @@
           "description": "Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.",
           "type": [
             "object",
+            "null"
+          ]
+        },
+        "width": {
+          "description": "`viewport` only: the body's width. Absent = whatever the class says.",
+          "type": [
+            "string",
             "null"
           ]
         }
@@ -849,180 +964,22 @@
       },
       "type": "object"
     },
-    "Panel": {
-      "description": "A panel: one \"appear/disappear content area\". `attrs.place` says where it goes (inline / hugging\nthe trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel\nfollows that slot (non-empty = on screen), absent, a local switch does. The five cells on these\ntwo axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport\nwith a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a\ncomposed autocomplete floats its list. No second enum: the presence of the channel is the axis, so\n\"inline + bound\" is not a combination anyone has to warn about (ADR 0030).\n\n`children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit\nthe trigger: it appears because the slot is non-empty, nobody has to click). With no content\nnothing is drawn at all — omitting a child is a frame error.",
-      "properties": {
-        "attrs": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PanelAttr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "children": {
-          "items": {
-            "$ref": "#"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "shown": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both\nfloats when it is declared, and by `inline` for its initial open state (it is always in the\nflow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:\nthis says whether the area is *there*, not what it holds — the body is the `children`, a bound\nframe of its own when the content is data (ADR 0030)."
-        }
-      },
-      "type": "object"
-    },
-    "PanelAttr": {
-      "allOf": [
+    "Open": {
+      "anyOf": [
         {
-          "anyOf": [
-            {
-              "oneOf": [
-                {
-                  "properties": {
-                    "left": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "left"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "right": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "right"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {}
-          ]
+          "description": "Literal: always shown / always hidden, no toggle.",
+          "type": "boolean"
         },
         {
-          "anyOf": [
-            {
-              "oneOf": [
-                {
-                  "properties": {
-                    "top": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "top"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "bottom": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "bottom"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {}
-          ]
+          "$ref": "#/$defs/ToggleOpen",
+          "description": "A local switch, with its initial state."
+        },
+        {
+          "$ref": "#/$defs/Source",
+          "description": "A boolean read channel (literal default or slot)."
         }
       ],
-      "properties": {
-        "class": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "direction": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Direction"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "`viewport` only: which edge the body hugs. Absent = `L` — the left edge of the viewport\n(`Direction` is the same enum `popup` positions with)."
-        },
-        "dismiss": {
-          "description": "Closes on a click outside the body — the mask for `viewport`, \"anywhere else\" for `anchor`.\nAbsent = `true` for `anchor` and the drawer (viewport + toggle), `false` for the modal\n(viewport + bound, which clears its slot instead of hiding). A panel without it can only be\nclosed by its trigger (a loom that must not lose its work). `inline` has no outside: the whole\nrow is the switch.",
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "place": {
-          "$ref": "#/$defs/PanelPlace",
-          "description": "Where it sits. Absent = `inline`."
-        },
-        "selector": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "width": {
-          "description": "`viewport` only: the body's width. Absent = whatever the class says.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "PanelPlace": {
-      "description": "How a panel sits on the page — the first of the two axes that used to be three components.",
-      "oneOf": [
-        {
-          "const": "inline",
-          "description": "In the flow: opening it pushes the rest of the page down. (Was `fold`, `float_body: false`.)",
-          "type": "string"
-        },
-        {
-          "const": "anchor",
-          "description": "Over the trigger it belongs to: the page around it does not move. (Was `popup`.)",
-          "type": "string"
-        },
-        {
-          "const": "viewport",
-          "description": "Over the whole viewport, at the named edge, with a mask behind it. (Was `layer`; a panel at\nthe right edge is the drawer that had no spelling before.)",
-          "type": "string"
-        }
-      ]
+      "description": "A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the\nbody slot being empty."
     },
     "Path": {
       "properties": {
@@ -1092,6 +1049,16 @@
         "id": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "Row templates for menu rows (ADR 0090): a template per selector, plus one default.\nA template is a node tree with an optional hole (`{type: picker}`); no hole appends\nthe row after the template's own children. Applies to menu rows only, not the folded\nface or `pill` segments.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -1352,6 +1319,15 @@
           "type": "object"
         }
       ]
+    },
+    "Place": {
+      "description": "Where a frame's body sits relative to its head (ADR 0089). `inline` takes layout; `anchor`\nfloats beside the head; `viewport` covers the viewport (modal or drawer).",
+      "enum": [
+        "inline",
+        "anchor",
+        "viewport"
+      ],
+      "type": "string"
     },
     "ResetMode": {
       "description": "What a loom's fields become after it sends (ADR 0032 §4). One word, three exclusive values:\n`keep` (absent — what a field always did), `clear` (the empty value of its own shape) and\n`default` (the value `source.default` gave it at build time).",
@@ -1643,7 +1619,7 @@
       "type": "object"
     },
     "Tiles": {
-      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the default items; `items` are the row templates.",
+      "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the default items; `items` are the row templates\n(a nested `{type: tiles}` is the hole; no hole appends the row after the template's children).",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -1672,7 +1648,7 @@
           ]
         },
         "items": {
-          "description": "Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.\nA row is cloned into the shell, which replaces the shell's own children.",
+          "description": "Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one\ndefault for rows that match none. A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
           "items": {
             "$ref": "#"
           },
@@ -1777,6 +1753,19 @@
           "description": "What happens when the items no longer fit on one line (ADR 0035). Default `wrap`, because\na card wall is the shape that has no other spelling. `wrap-reverse` also puts the FIELDS on\nthe other side of the item axis: the header row below the entries, or the header column on\nthe right — the fields axis is the line axis, so reversing the lines reverses where they land."
         }
       },
+      "type": "object"
+    },
+    "ToggleOpen": {
+      "additionalProperties": false,
+      "description": "Local toggle state (`open: {toggle: false}`).",
+      "properties": {
+        "toggle": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "toggle"
+      ],
       "type": "object"
     },
     "Tree": {
@@ -2048,20 +2037,6 @@
       "properties": {
         "type": {
           "const": "payload",
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
-    },
-    {
-      "$ref": "#/$defs/Panel",
-      "description": "A content area: the four cells of the two axes `place` × `state` (ADR 0030). `fold`/`popup`/`layer` as node types\nare gone, along with their shells in the model: all four cells are implemented in ui_core's `components/panel.rs`,\nand this arm is the single name they share.",
-      "properties": {
-        "type": {
-          "const": "panel",
           "type": "string"
         }
       },

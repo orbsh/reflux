@@ -144,7 +144,7 @@ class TestTheGate(unittest.TestCase):
         self.assertEqual(seen[0]["user"], "user-ada")
         self.assertEqual(app.stats["refused"], 0)
         # The credential goes out as a marker on its own slot, and the surface slot is CLEARED:
-        # the auth slot is the login surface's state (a modal panel bound to it closes when empty).
+        # the auth slot is the login surface's state (a modal frame bound to it closes when empty).
         markers = ops_on(channel, TOKEN_SLOT)
         self.assertTrue(any("reflux:token" in ids(op.get("data")) for op in markers))
         surface = ops_on(channel, AUTH_SLOT)

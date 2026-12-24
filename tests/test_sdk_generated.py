@@ -12,7 +12,7 @@ What this file pins, and why each one is here rather than assumed:
   regression is a first-class check.
 - an unknown or missing `type` is refused, and so is an unknown key on a value or an out-of-domain
   `scope` (ADR 0031 made the scope a closed set; an open one is what that ADR retires).
-- `source` / `sink` are typed `Bind`s (one plain model, not a free-form map) and `PanelAttr`'s
+- `source` / `sink` are typed `Bind`s (one plain model, not a free-form map) and `FrameAttr`'s
   flattened keys survive a round trip — both were silently dropped by the raw output.
 - the profile's keys are exactly the schema's 18 types, the builders expose exactly the profile's
   exposed set, the hidden attribute (`class`) is unreachable, and every builder's defaults are the
@@ -95,8 +95,8 @@ class UnionTest(unittest.TestCase):
                 self.assertEqual(sdk.dump(node)["type"], const)
 
     def test_the_regression_the_codegen_had(self):
-        """`{"type": "panel"}` used to land on a synthesised copy; the tag is what makes this true."""
-        for const, cls in (("frame", "Frame"), ("panel", "Panel"), ("tiles", "Tiles"),
+        """`{"type": "frame"}` used to land on a synthesised copy; the tag is what makes this true."""
+        for const, cls in (("frame", "Frame"), ("tiles", "Tiles"),
                            ("picker", "Picker"), ("entry", "Entry"), ("svg", "Svg")):
             with self.subTest(type=const):
                 sample = minimal_sample(const, cls)
@@ -158,8 +158,21 @@ class UnionTest(unittest.TestCase):
 
     def test_position_attrs_survive(self):
         """serde's #[flatten] hides left/right/top/bottom from `properties`; they are wire fields."""
-        node = sdk.panel(sdk.text("x"), left="10px", top="2px")
+        node = sdk.frame(sdk.text("x"), left="10px", top="2px")
         self.assertEqual(sdk.dump(node)["attrs"], {"left": "10px", "top": "2px"})
+
+    def test_frame_head_open_and_place(self):
+        """ADR 0089: frame carries the head/open/place axes and no panel node exists."""
+        node = sdk.frame(sdk.text("body"), head=sdk.text("head"), open={"toggle": False},
+                         place="viewport", dismiss=True)
+        wire = sdk.dump(node)
+        self.assertEqual(wire["head"]["type"], "text")
+        self.assertEqual(wire["open"], {"toggle": False})
+        self.assertEqual((wire.get("attrs") or {}).get("place"), "viewport")
+        self.assertTrue((wire.get("attrs") or {}).get("dismiss"))
+        self.assertTrue(sdk.dump(sdk.frame(open=True))["open"])
+        self.assertEqual(sdk.dump(sdk.frame(open=sdk.Source(slot="modal")))["open"],
+                         {"slot": "modal", "scope": "remote"})
 
 
 class ProfileTest(unittest.TestCase):
@@ -221,7 +234,7 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue(variants, tag)
             self.assertTrue(all(isinstance(v, str) and v for v in variants.values()), tag)
         # `classes=` is on every exposed builder whose attrs carry a class field.
-        for const in ("frame", "text", "tiles", "link", "image", "panel", "button"):
+        for const in ("frame", "text", "tiles", "link", "image", "button"):
             self.assertIn("classes", inspect.signature(getattr(sdk, const)).parameters, const)
 
     def test_builder_defaults_are_the_schema_defaults(self):

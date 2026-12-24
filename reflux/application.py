@@ -1055,7 +1055,7 @@ class App:
         if info:
             self.sessions[user] = info
         # The surface closes and the credential marker goes out in ONE frame. `auth` is the login
-        # SURFACE only — clearing it is how the modal closes (a modal panel bound to that slot shows
+        # SURFACE only — clearing it is how the modal closes (a modal frame bound to that slot shows
         # while it is non-empty), and an empty marker is how the browser's storage hears about a
         # logout. The token used to ride inside `auth`, which left the slot non-empty after a login
         # and kept the surface (and its mask) open; it has its own slot now (`TOKEN_SLOT`).

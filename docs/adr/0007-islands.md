@@ -45,7 +45,7 @@ h.island(skill_form, key=f"turn:{turn_id}", props={"turn_id": turn_id})
 ```
 
 - `key` 必填；相同 key 复用作用域与信号，不同 key 完全隔离。
-- 可以嵌在 `frame` / `tiles` / `panel` / 列表行 / 消息内部。
+- 可以嵌在 `frame` / `tiles` / 列表行 / 消息内部。
 - island 不是路由；不改变 URL，不参与页面匹配。
 
 页面绘制结束后才产生的视图（工具结果、异步卡片）用 `ctx.island(...)`。它拿当前 delivery 构造作用域，返回的节点可以写进任意槽；`h.island` 仍然只用于绘制期，两者共用同一套 scope 与组件。

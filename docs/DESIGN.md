@@ -266,7 +266,7 @@ profile 是 reflux 侧的一份**可读数据**——里面没有类型定义（
 
 同名那 8 项里还有两处不能按名字对：`button` 只在它最近的、`submit` 点名了 `button` 的 `loom` 里画出来（它就是那个组的确认键，自己不带 `sink`、**没有出口**，ADR 0039 §2a）；`input` 的类型来自 `kind`（`InputKind`），不在属性上。
 
-accrete 那侧比应用面宽的其余根变体——版面容器与栅格（`frame`：`style` 是 fluxen 的内联样式面，但 reflux profile 对生产端隐藏它；`dir`／`wrap` 定轴向与折行）、内容区（`panel`：`fold`／`popup`／`layer` 是它 `place` × `state` 上的格子）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。全部 18 个根变体都进了应用面：`stamp`（`tmpl` 的替换节点；展开后渲染器画一个空槽）与 `upload`（带 `tag` 的上传字段；字节走宿主 `hooks.upload`，见「HTTP 侧」的上传一节）也都有构造器。
+accrete 那侧比应用面宽的其余根变体——区域与版面（`frame`：它在 fluxen ADR 0089 里吸收了 `panel`，`head`／显式 `open`／`place` 分别管常显头、body 显隐与定位；`style` 是 fluxen 的内联样式面，但 reflux profile 对生产端隐藏它；`dir`／`wrap` 定轴向与折行）、模块宿主（`addon`；`chart`／`editor`／`diagram` 曾经的名字现在都是它的实例，`tag` 定占位元素、`attrs` 是原样落到 DOM 的动态袋）、网格与条目（`tiles` 的 `fields` + `entry`，表头是 `header.layers` 行的格子，`window` 是一次窗口的大小）、SVG——是 fluxen 自己的语义面，现在都进了应用面。两个新面同样进来了：拖拽的两端都长在 `frame` 上（ADR 0034：`draggable` 让这个框带着自己的子树当货物，`accept` + `sink` 让它当落点，一次 drop 只送上货物的 `{id, tag}`——货物本身不旅行），关系图自 fluxen ADR 0061 起也是一个 `addon` 模块：渲染与布局仍在 wasm 里，但页面给 `url`、把样式旋钮放进 `options`（因此它拿到了模块契约与一个可上行的 `sink`，代价是那些旋钮不再被 schema 校验）。全部 17 个根变体都进入了应用面：`stamp`（`tmpl` 的替换节点；展开后渲染器画一个空槽）与 `upload`（带 `tag` 的上传字段；字节走宿主 `hooks.upload`，见「HTTP 侧」的上传一节）也都有构造器。
 
 每个类型声明四件事，前两件在类型里，后两件在 profile 里：
 
@@ -476,7 +476,7 @@ def shell(ctx):
 - **设备就是连接，不是用户**：一个用户可以同时握着几台（一个标签页一台，手机又一两台），它们之间共享什么、怎么合并，是业务自己的账，框架不参与。所以框架里没有「会话」这个更上层的概念——多出来的那一层只会替业务做它自己的决定。
 - **连接无条件建立、允许匿名**；身份是连接之后的一次普通上行，不是握手前的检查：TLS、限流、IP 信誉在网关与边缘，框架不拦连接。
 - **认证是框架的，证明与界面是部署的。** 应用用 `App(auth=Auth(verify=…))` 声明自己要门；`verify(ctx, credentials, mode)` 是唯一必须写的可调用——验一份凭据（自己的行、外部 IdP、LDAP 都行，框架不看），返回 user id 或 `None`；`view(ctx, state)` 画登录面（不写就用框架自带的那一屏）；可选的 `store` 让 token 表活过重启（三个可调用 `load` / `put` / `drop`；不接就是内存，重启即登出）。三个动词 `reflux:login` / `reflux:signup` / `reflux:logout` 由框架提供、带保留前缀，应用注册同名是启动错。**没有 `auth=` 的部署没有门、也没有这三个动词**——不是宽松，是不存在：那一帧会被当成未注册的名字据掉。
-- **门写在声明上**：`@app.on("vault.secret", auth=True)`，和事件名同一条语句，因为写两遍的名字会有两个答案。门在 `App.handle` 里、`check_uplink` 之后、`dests.dispatch` 之前，读的就是派发本来要做的那一次查找；匿名连接的 gated 帧**根本到不了处理器**，应用连「有人试过」都不知道——所以是框架自己把登录面画进 `auth` 槽，不需要再发一条事实去告诉应用。**`auth` 槽只装登录面本身**：登录成功时框架把它清空（空槽即关，面板/模态层可以把 `shown` 绑到这个槽，空即隐藏），凭据标记改走独立槽 `TOKEN_SLOT`（`reflux:token`，由声明了认证的 shell 用一个 `display: contents` 的读槽渲染）；两者分开，登录面才能用自己的非空/空状态当显隐，而不用再发明第二个开关。
+- **门写在声明上**：`@app.on("vault.secret", auth=True)`，和事件名同一条语句，因为写两遍的名字会有两个答案。门在 `App.handle` 里、`check_uplink` 之后、`dests.dispatch` 之前，读的就是派发本来要做的那一次查找；匿名连接的 gated 帧**根本到不了处理器**，应用连「有人试过」都不知道——所以是框架自己把登录面画进 `auth` 槽，不需要再发一条事实去告诉应用。**`auth` 槽只装登录面本身**：登录成功时框架把它清空（空槽即关，模态 `frame` 可以把 `open` 绑到这个槽，空即隐藏），凭据标记改走独立槽 `TOKEN_SLOT`（`reflux:token`，由声明了认证的 shell 用一个 `display: contents` 的读槽渲染）；两者分开，登录面才能用自己的非空/空状态当显隐，而不用再发明第二个开关。
 - **token 存在的唯一理由：刷新是新的连接。** 登录时框架铸一个 32 字节不透明串，作为 `reflux:token` 标记下行（放到 `TOKEN_SLOT` 里；运行时是唯一能读下行的一侧，而它只认保留 id 的节点），浏览器存着，`hello` 时带回来；服务端在画页之前认领它，所以重连的首帧就已经知道是谁。查找即刷新，闲置窗口（默认 30 天）到了就地删；`logout` 删行、解绑，并用**空标记**通知浏览器（节点不出现等于什么都没说）。
 - **凭证不进日志**：`App.log` 里 `login` / `signup` 的 `data` 抹成 `«redacted»`，`hello` 里的 `token` 同样。下行那一半带 token 是设计本身（那就是投递），入站那一半永远不带。
 - **业务数据仍挂 `device.data`**，但 `user` / `token` 两个键是框架写、框架读的，应用只读。应用自己的东西要跟着认证状态走，就在页面绘制里按 `ctx.data.get("user")` 决定——槽会活过一次 `create`，所以登出后重画时必须自己收（参考应用的 `secret` 就是这么做的：写的时候记一笔，匿名重画时清掉）。
@@ -687,7 +687,7 @@ def on_disconnect(device, frame):
 - 组件表长到多大就不再对生成器可学？不是阻塞项；重审 I3 的触发是一张不再能放在一屏里的表。
 - **操作集**（已定，2026-10-17）：取 accrete 的八个逐字（`inject` 于 2026-11-24 随 fluxen ADR 0038 §1 删除），根树与三张表各有各的寻址，逐条转换与代价见「操作」；解释器与门随 M1 一起搬过去。
 - **页内导航与 click 上行**（已定，2026-10-17）：link 退场、锚点语义不要；URL 与标题由客户端 runtime 从树里的两个保留 id 镜像；「点一下就做事」只剩 addon 的模块通道。做法与代价见「客户端 runtime」与「组件词表」。
-- **SDK 生成的后处理**（已定，2026-10-17）：不是「按 `const` 事后改名」——那 12 个匿名臂是被**展开**了，改名会和已有的同名类（`Chart`／`Text` 这些）撞车；修法是补 `type` 判别式、把根联合重建为 discriminated union、把 `Scope` 收成闭集、`PanelAttr` 的扁平键补齐，外加列表参数缺省不能 `list(None)`。落在 `tools/gen_sdk.py` 的后处理里，形状见「生产者」。
+- **SDK 生成的后处理**（已定，2026-10-17）：不是「按 `const` 事后改名」——那 12 个匿名臂是被**展开**了，改名会和已有的同名类（`Chart`／`Text` 这些）撞车；修法是补 `type` 判别式、把根联合重建为 discriminated union、把 `Scope` 收成闭集、`FrameAttr` 的扁平键补齐，外加列表参数缺省不能 `list(None)`。落在 `tools/gen_sdk.py` 的后处理里，形状见「生产者」。
 - **框架的下行通道**（2026-10-17 定，2026-10-29 收紧）：渲染器那条 socket 只解动作列表，构不成第二类帧——原来的「留着的 `ev` 通道」随信封一起没了（ADR 0021 决策 6）。今天仍然不需要：`reflux:hello`／`reflux:nav` 都走上行的 `Outflow`，回答是一次动作列表，存活走协议层 ping。真要一类框架自己的下行帧，那是给它另一条腿，不是给帧加字段（见「Why Not」）。
 
 ## 实施计划

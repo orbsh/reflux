@@ -95,7 +95,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 - **`button` 只在 `loom` 里渲染**，且一次点击就是一帧 loom submit——所以「点一下做事」的组件一律包一层 loom，
   行身份靠 loom 自己的 id 上行（`demo_app.row_node`）。
 - **两个标记必须是 `frame`**：`text` 只把 id 塞进 class 列表，`frame` 还把它落到 DOM 的 `id` 属性上
-  （`placeholder` 并进来时带过来的行为，ADR 0027）；`tiles`/`panel`/`addon` 虽然也 `.id()`，
+  （`placeholder` 并进来时带过来的行为，ADR 0027）；`tiles`/`addon` 虽然也 `.id()`，
   但各自带语义，标记不该借用。gate 里按 id-as-class 取节点的那几处（`text`）照旧。
 - **挂载前缀的唯一来源是页面的 `<base href>`**（现在是 `/`）：标记写应用路径，地址栏写挂载后的路径，换算只在
   `reflux.js` 的 `toApp`／`toBrowser`。换前缀＝改 `<base>` + 挂载表，页面与 runtime 不动。

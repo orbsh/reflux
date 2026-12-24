@@ -24,10 +24,10 @@ Repairs applied to the codegen's output — each one is a measured defect of tha
      authoritative one rather than an absent field. Both models come out of the codegen whole
      (`Source`: `default / path / scope / slot`, `Sink`: `dest / path / scope` — ADR 0039) —
      nothing to rebuild there.
-  3. `PanelAttr` gains the flattened `left`/`right`/`top`/`bottom` keys. serde's `#[flatten]` hides
-     them from `properties` (they arrive in `allOf`), so the codegen emitted only class/selector plus
-     two unreferenced fragments (`PanelAttr1`, `PanelAttr2`) — a panel's positioning deserialized as
-     silently dropped.
+  3. `FrameAttr` gains the flattened `left`/`right`/`top`/`bottom` keys. serde's `#[flatten]` hides
+     them from `properties` (they arrive in `allOf`), so the codegen emitted only the named fields
+     plus two unreferenced fragments (`FrameAttr1`, `FrameAttr2`) — a frame's positioning
+     deserialized as silently dropped.
   4. A stable header. The codegen's own header carries a timestamp, which would make a drift gate
      report a difference on every run.
 """
@@ -104,15 +104,15 @@ BUILDERS_IMPORTS = """from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 """
 
 ANON = re.compile(r"^Accrete\d+$")
 # Dropped and rebuilt by the post-pass: the codegen's root RootModel (we emit the union alias
-# instead) and the two fragments it hoisted out of PanelAttr's flattened union.
-REBUILT = {"Accrete", "PanelAttr1", "PanelAttr2"}
+# instead) and the two fragments it hoisted out of FrameAttr's flattened union.
+REBUILT = {"Accrete", "FrameAttr1", "FrameAttr2"}
 SCOPE = ("remote", "local", "both")
 
 
@@ -215,8 +215,8 @@ def repair(src: str, schema: dict, profile: dict) -> str:
         if block.name in const_of and not any(re.match(r"\s+type:", ln) for ln in body):
             tag = repr(const_of[block.name])
             body.append(f"    type: Literal[{tag}] = {tag}")
-        if block.name == "PanelAttr":
-            for name in flattened_properties(defs["PanelAttr"]):
+        if block.name == "FrameAttr":
+            for name in flattened_properties(defs["FrameAttr"]):
                 body.append(f"    {name}: str | None = None")
         if block.name in ("Source", "Sink"):
             # ADR 0031 §1: absent scope means the side that owns the session. The wire leaves the
@@ -346,7 +346,7 @@ def builders_text(models: list) -> str:
         channels: list[str] = []
         for channel in model.channels:
             # A channel is either the one write (sink) or a read; reads are told apart by their own
-            # name, so a third read (`shown`) does not fall into the write branch.
+            # name (e.g. `source`, `data`, `open`), so a read never falls into the write branch.
             if channel.name == "sink":
                 channels.append("    sink = as_sink(sink)")
             else:
@@ -354,7 +354,11 @@ def builders_text(models: list) -> str:
                 latch = "" if channel.default else ", constants=False"
                 channels.append(f"    {channel.name} = as_source({channel.name}{merge}{latch})")
         # The node's own named second values (options / select / placeholder): a read of their own.
-        values = [f"    {p.kwarg} = as_source({p.kwarg})" for p in model.values]
+        # Frame.open is a mixed union (bool | {toggle} | Source): only a Slot/Source is converted.
+        values = [
+            f"    {p.kwarg} = as_open({p.kwarg})" if p.wire == "open" else f"    {p.kwarg} = as_source({p.kwarg})"
+            for p in model.values
+        ]
 
         node_args = [f"type={model.wire!r}", "attrs=attrs"]
         node_args += [f"{channel.name}={channel.name}" for channel in model.channels]

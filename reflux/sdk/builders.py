@@ -2,31 +2,41 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "image", "input", "link", "loom", "panel", "path", "payload", "picker", "stamp", "svg", "text", "tiles", "tree", "upload"]
+__all__ = ["addon", "button", "entry", "frame", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "text", "tiles", "tree", "upload"]
 
 def frame(
     *children: Accrete,
     accept: Accept | dict[str, Any] | None = None,
     classes: list[str] | str | None = None,
+    direction: Direction | str | None = None,
+    dismiss: bool | None = None,
     draggable: Draggable | dict[str, Any] | None = None,
     grid: dict[str, Any] | None = None,
     horizontal: bool | None = None,
+    place: Place | str | None = None,
     selector: str | None = None,
+    width: str | None = None,
+    left: str | None = None,
+    right: str | None = None,
+    top: str | None = None,
+    bottom: str | None = None,
     source: Any = None,
     sink: Any = None,
+    head: Accrete | None = None,
+    open: Open | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, draggable=draggable, grid=grid, horizontal=horizontal, selector=selector), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, horizontal=horizontal, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id), Frame)
+    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head, open=open), Frame)
 
 
 def addon(
@@ -54,27 +64,6 @@ def payload(
     """Build a `payload` node (the wire type `payload`)."""
     attrs = None
     return parse(drop_none(type='payload', attrs=attrs, value=value), Payload)
-
-
-def panel(
-    *children: Accrete,
-    classes: list[str] | str | None = None,
-    direction: Direction | str | None = None,
-    dismiss: bool | None = None,
-    place: PanelPlace | str | None = None,
-    selector: str | None = None,
-    width: str | None = None,
-    left: str | None = None,
-    right: str | None = None,
-    top: str | None = None,
-    bottom: str | None = None,
-    shown: Any = None,
-    id: str | None = None,
-) -> Panel:
-    """Build a `panel` node (the wire type `panel`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom)
-    shown = as_source(shown, constants=False)
-    return parse(drop_none(type='panel', attrs=attrs, shown=shown, children=list(children) or None, id=id), Panel)
 
 
 def loom(
@@ -283,6 +272,7 @@ def picker(
     selector: str | None = None,
     source: Any = None,
     emit: Emit | dict[str, Any] | None = None,
+    items: list[Accrete] | None = None,
     kind: PickerKind | str | dict[str, Any] | None = None,
     options: Any = None,
     tag: str | None = None,
@@ -292,7 +282,7 @@ def picker(
     attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, expand=expand, multiple=multiple, pill=pill, selector=selector)
     source = as_source(source)
     options = as_source(options)
-    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, tag=tag), Picker)
+    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, items=items, kind=kind, tag=tag), Picker)
 
 
 def text(

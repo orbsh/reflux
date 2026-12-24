@@ -99,18 +99,6 @@
       "item": false,
       "channels": {}
     },
-    "panel": {
-      "expose": true,
-      "positional": "children",
-      "children": true,
-      "item": false,
-      "channels": {
-        "source": false,
-        "shown": true,
-        "sink": false,
-        "default": false
-      }
-    },
     "loom": {
       "expose": true,
       "positional": "children",

@@ -38,8 +38,8 @@ TYPES_PATH = ROOT / "reflux" / "sdk" / "types.py"
 SHARED_FIELDS = {"type", "attrs", "source", "sink", "children", "item", "id"}
 # What stays hidden is decided by the profile (`style`): traits are classes, and `class` is a
 # builder keyword like any other. `selector` is data a producer must be able to write (ADR 0031 §4).
-CHANNELS = ("source", "shown", "data", "sink")
-READ_CHANNELS = ("source", "shown", "data")
+CHANNELS = ("source", "data", "sink")
+READ_CHANNELS = ("source", "data")
 
 
 class ModelError(SystemExit):
@@ -99,7 +99,10 @@ def rkind(fragment: dict, defs: dict) -> str:
     Anything with structure is `json` — a producer that needs map-shaped values says so explicitly.
     """
     if "$ref" in fragment:
-        name = fragment["$ref"].rsplit("/", 1)[1]
+        ref = fragment["$ref"]
+        if ref == "#":
+            return "json"  # the root Accrete union (e.g. Frame.head)
+        name = ref.rsplit("/", 1)[1]
         target = defs.get(name) or {}
         if isinstance(target.get("enum"), list) and all(isinstance(v, str) for v in target["enum"]):
             return "str"
@@ -223,10 +226,18 @@ ADDRESSES = ("Source", "Sink")
 
 
 def is_address(fragment: dict) -> bool:
-    """Is this schema fragment a value's address (`Source` / `Sink`), rather than a plain payload?"""
-    return any(
-        (sub.get("$ref") or "").rsplit("/", 1)[-1] in ADDRESSES for sub in walk(fragment)
-    )
+    """Is this schema fragment a value's address (`Source` / `Sink`), rather than a plain payload?
+
+    A mixed union that merely *contains* a Source arm (Frame.open: bool | ToggleOpen | Source) is not
+    an address channel: its other arms are literals and must pass through unchanged.
+    """
+    if "$ref" in fragment:
+        return fragment["$ref"].rsplit("/", 1)[-1] in ADDRESSES
+    for key in ("anyOf", "oneOf"):
+        if key in fragment:
+            branches = [b for b in fragment[key] if b.get("type") != "null"]
+            return len(branches) == 1 and is_address(branches[0])
+    return any((sub.get("$ref") or "").rsplit("/", 1)[-1] in ADDRESSES for sub in walk(fragment))
 
 
 def _enum_of(fragment: dict, defs: dict) -> list[str] | None:

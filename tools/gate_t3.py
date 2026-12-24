@@ -7,8 +7,8 @@ type is a legal node and reaches the page. The set itself is proven offline
 draws them all at once.
 
 How "each type drew" is measured: most components put a **role class** on their element (`frame`,
-`tiles`, `entry`, `case`, `text`, `picker`, …), read off the renderer. `panel` is asserted by
-behaviour instead — an `inline` panel is a fold: it starts collapsed and its body appears on a
+`tiles`, `entry`, `case`, `text`, `picker`, …), read off the renderer. A `frame` with an `open`
+toggle is asserted by behaviour instead — it starts collapsed and its body appears on a head
 click — and `button` is asserted where it renders, inside its `loom`.
 
 The asset-backed types stay out on purpose (`addon` mounts an ES module, and since ADR 0061 the graph
@@ -36,11 +36,11 @@ from reflux.sdk._parse import dump
 from tests.types_fixture import ASSET_BACKED, NODES, text
 
 PAGE = "/"
-PANEL = "t3-panel"  # the fixture's id: an inline panel is only observable by clicking it open
+FRAME = "t3-frame"  # the fixture's id: an inline frame toggle is only observable by clicking its head
 
-# The renderer's own role classes, one per type that has one. `panel` and `button` are asserted by
-# behaviour (see the docstring), so they are not here. A draggable or accepting `frame` is still a
-# `frame`: cargo is an attribute of the box, not a type of its own.
+# The renderer's own role classes, one per type that has one. `button` is asserted by behaviour
+# (see the docstring), so it is not here. A draggable or accepting `frame` is still a `frame`:
+# cargo is an attribute of the box, not a type of its own.
 ROLE: dict[str, str] = {
     "frame": ".frame",
     "loom": ".case",
@@ -177,18 +177,16 @@ def main() -> int:
             )
         )
 
-        # An inline `panel` is a fold: header (its `item`) plus a body that a click reveals. The
-        # fixture has no `item`, so the header is blank on purpose — what it proves is the toggle.
-        collapsed = "panel-body" not in body
+        # An inline frame with an open toggle is a disclosure: its head is always visible and the
+        # body starts hidden; clicking the head reveals the body.
+        collapsed = "frame-body" not in body
         opened = False
         if collapsed:
-            # A collapsed panel is an empty grid, so it has no box for a mouse event to land on:
-            # the fold's own handler is what a press would call, so the gate calls it that way.
-            cdp.eval(f"document.getElementById({PANEL!r}).click()")
-            opened = wait_for(cdp, "'panel-body' && document.body.innerText.includes('panel-body')")
+            cdp.eval("document.querySelector('#t3-frame .frame-head').click()")
+            opened = wait_for(cdp, "'frame-body' && document.body.innerText.includes('frame-body')")
         checks.append(
             (
-                "an inline panel starts collapsed and opens on a click",
+                "an inline frame with an open toggle starts collapsed and opens on a click",
                 collapsed and opened,
                 f"collapsed={collapsed} opened={opened}",
             )

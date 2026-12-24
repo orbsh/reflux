@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "EnterModifier", "FieldModel", "FrameAttr", "Header", "ImageAttr", "InputKind", "LinkAttr", "PanelPlace", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "Image", "LoomAttr", "PanelAttr", "Path", "PickerKind", "Text", "TilesAttr", "Picker", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Panel", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Direction", "Draggable", "EnterModifier", "FieldModel", "Header", "ImageAttr", "InputKind", "LinkAttr", "Payload", "PickerAttr", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Sink", "SizeAttr", "Source", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Wrap1", "Wrap", "Addon", "Emit", "FrameAttr", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Text", "TilesAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -109,25 +109,6 @@ class FieldModel(BaseModel):
     )
 
 
-class FrameAttr(BaseModel):
-    accept: Accept | None = Field(
-        None,
-        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
-    )
-    class_: list[str] | None = Field(None, alias='class')
-    draggable: Draggable | None = Field(
-        None,
-        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
-    )
-    grid: dict[str, Any] | None = None
-    horizontal: bool | None = None
-    selector: str | None = None
-    style: dict[str, Any] | None = Field(
-        None,
-        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
-    )
-
-
 class Header(BaseModel):
     layers: conint(ge=1, le=2) | None = Field(
         None,
@@ -161,12 +142,6 @@ class LinkAttr(BaseModel):
         description='The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current="page"`).',
     )
     selector: str | None = None
-
-
-class PanelPlace(Enum):
-    inline = 'inline'
-    anchor = 'anchor'
-    viewport = 'viewport'
 
 
 class Payload(BaseModel):
@@ -250,6 +225,12 @@ class PickerStated(
     root: (
         PickerStated1 | PickerStated2 | PickerStated3 | PickerStated4 | PickerStated5
     ) = Field(..., description='The picker kinds that declare their domain.')
+
+
+class Place(Enum):
+    inline = 'inline'
+    anchor = 'anchor'
+    viewport = 'viewport'
 
 
 class ResetMode(Enum):
@@ -347,6 +328,13 @@ class Throttle(BaseModel):
     throttle: conint(ge=0)
 
 
+class ToggleOpen(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    toggle: bool
+
+
 class TreeAttr(BaseModel):
     check: str | None = Field(
         None,
@@ -436,6 +424,44 @@ class Emit(RootModel[Debounce | Throttle]):
     )
 
 
+class FrameAttr(BaseModel):
+    accept: Accept | None = Field(
+        None,
+        description='What cargo this box takes (ADR 0034). Absent `tag` = takes any. Needs `sink`:\na drop that cannot emit is a frame error at load.',
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    direction: Direction | None = Field(
+        None,
+        description='`viewport` only: which edge the body hugs. Absent = `L` (the drawer).',
+    )
+    dismiss: bool | None = Field(
+        None,
+        description='A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false\nfor a bound modal (which closes by clearing its slot).',
+    )
+    draggable: Draggable | None = Field(
+        None,
+        description='This box may be dragged away (ADR 0034). Its cargo is its own subtree — there\nis no second payload to keep in step with it.',
+    )
+    grid: dict[str, Any] | None = None
+    horizontal: bool | None = None
+    place: Place | None = Field(
+        None, description='Where the body sits (ADR 0089). Absent = `inline`.'
+    )
+    selector: str | None = None
+    style: dict[str, Any] | None = Field(
+        None,
+        description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
+    )
+    width: str | None = Field(
+        None,
+        description="`viewport` only: the body's width. Absent = whatever the class says.",
+    )
+    left: str | None = None
+    right: str | None = None
+    top: str | None = None
+    bottom: str | None = None
+
+
 class Image(BaseModel):
     attrs: ImageAttr | None = None
     id: str | None = None
@@ -466,28 +492,11 @@ class LoomAttr(BaseModel):
     )
 
 
-class PanelAttr(BaseModel):
-    class_: list[str] | None = Field(None, alias='class')
-    direction: Direction | None = Field(
-        None,
-        description='`viewport` only: which edge the body hugs. Absent = `L` — the left edge of the viewport\n(`Direction` is the same enum `popup` positions with).',
+class Open(RootModel[bool | ToggleOpen | Source]):
+    root: bool | ToggleOpen | Source = Field(
+        ...,
+        description="A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the\nbody slot being empty.",
     )
-    dismiss: bool | None = Field(
-        None,
-        description='Closes on a click outside the body — the mask for `viewport`, "anywhere else" for `anchor`.\nAbsent = `true` for `anchor` and the drawer (viewport + toggle), `false` for the modal\n(viewport + bound, which clears its slot instead of hiding). A panel without it can only be\nclosed by its trigger (a loom that must not lose its work). `inline` has no outside: the whole\nrow is the switch.',
-    )
-    place: PanelPlace | None = Field(
-        None, description='Where it sits. Absent = `inline`.'
-    )
-    selector: str | None = None
-    width: str | None = Field(
-        None,
-        description="`viewport` only: the body's width. Absent = whatever the class says.",
-    )
-    left: str | None = None
-    right: str | None = None
-    top: str | None = None
-    bottom: str | None = None
 
 
 class Path(BaseModel):
@@ -540,31 +549,6 @@ class TilesAttr(BaseModel):
     )
 
 
-class Picker(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    attrs: PickerAttr | None = None
-    emit: Emit | None = Field(
-        None,
-        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
-    )
-    id: str | None = None
-    kind: PickerKind | None = Field(
-        None,
-        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
-    )
-    options: Source | None = Field(
-        None, description='Second value: the option rows (list plane).'
-    )
-    source: Source | None = None
-    tag: str | None = Field(
-        None,
-        description="The field's name inside an enclosing loom (same rule as `input`).",
-    )
-    type: Literal['picker'] = 'picker'
-
-
 class Button(BaseModel):
     attrs: ButtonAttr | None = None
     children: list[Accrete] | None = Field(
@@ -595,7 +579,15 @@ class Frame(BaseModel):
         None,
         description='The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —\none owner). A frame filled by the world is written empty here and gets every row as an\naction; a static frame pushes nothing.',
     )
+    head: Accrete | None = Field(
+        None,
+        description='The always-visible head (ADR 0089): a summary line, a trigger, or a field label. Optional;\nthe body is `children`/`source`. The head is never replaced by `source` and stays visible\nwhile `open` hides the body.',
+    )
     id: str | None = None
+    open: Open | None = Field(
+        None,
+        description="The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred\nfrom whether the body content is empty.",
+    )
     sink: Sink | None = Field(
         None,
         description='The landing uplink (ADR 0034): where a drop on this box goes — an event name or\na local slot, the same channel `dock` had.',
@@ -668,15 +660,33 @@ class Loom(BaseModel):
     type: Literal['loom'] = 'loom'
 
 
-class Panel(BaseModel):
-    attrs: PanelAttr | None = None
-    children: list[Accrete] | None = None
-    id: str | None = None
-    shown: Source | None = Field(
-        None,
-        description='While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both\nfloats when it is declared, and by `inline` for its initial open state (it is always in the\nflow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:\nthis says whether the area is *there*, not what it holds — the body is the `children`, a bound\nframe of its own when the content is data (ADR 0030).',
+class Picker(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
     )
-    type: Literal['panel'] = 'panel'
+    attrs: PickerAttr | None = None
+    emit: Emit | None = Field(
+        None,
+        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
+    )
+    id: str | None = None
+    items: list[Accrete] | None = Field(
+        None,
+        description="Row templates for menu rows (ADR 0090): a template per selector, plus one default.\nA template is a node tree with an optional hole (`{type: picker}`); no hole appends\nthe row after the template's own children. Applies to menu rows only, not the folded\nface or `pill` segments.",
+    )
+    kind: PickerKind | None = Field(
+        None,
+        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
+    )
+    options: Source | None = Field(
+        None, description='Second value: the option rows (list plane).'
+    )
+    source: Source | None = None
+    tag: str | None = Field(
+        None,
+        description="The field's name inside an enclosing loom (same rule as `input`).",
+    )
+    type: Literal['picker'] = 'picker'
 
 
 class Svg(BaseModel):
@@ -696,7 +706,7 @@ class Tiles(BaseModel):
     id: str | None = None
     items: list[Accrete] | None = Field(
         None,
-        description="Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.\nA row is cloned into the shell, which replaces the shell's own children.",
+        description="Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one\ndefault for rows that match none. A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
     )
     source: Source | None = None
     type: Literal['tiles'] = 'tiles'
@@ -751,7 +761,7 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Panel | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -762,7 +772,6 @@ ClassAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
 FieldModel.model_rebuild()
-FrameAttr.model_rebuild()
 Header.model_rebuild()
 ImageAttr.model_rebuild()
 LinkAttr.model_rebuild()
@@ -781,23 +790,23 @@ Step1.model_rebuild()
 Step2.model_rebuild()
 TextAttr.model_rebuild()
 Throttle.model_rebuild()
+ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
+FrameAttr.model_rebuild()
 Image.model_rebuild()
 LoomAttr.model_rebuild()
-PanelAttr.model_rebuild()
 Path.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
-Picker.model_rebuild()
 Button.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()
 Input.model_rebuild()
 Link.model_rebuild()
 Loom.model_rebuild()
-Panel.model_rebuild()
+Picker.model_rebuild()
 Svg.model_rebuild()
 Tiles.model_rebuild()
 Tree.model_rebuild()

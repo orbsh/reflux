@@ -8,7 +8,7 @@ The spelling is ADR 0031/0032/0034/0035/0039's, not the retired one: a read is a
 scope, path, default), a write a `Sink` (dest, scope, path), a `loom` packs its fields (each field
 named by its own `tag`, the exit on the loom's `sink`, the timing in `attrs.submit`), and a
 multi-line field is `input` with `multiline`. The types that used to be separate are folded: `fold`/`popup`/`layer`/
-`float`/`portal` are one `panel` (`place` + `state`), `form` is `loom`, `textarea` is
+`fold`/`popup`/`layer` are one `frame` (`head` + `open` + `place`), `form` is `loom`, `textarea` is
 `input.multiline`, `group`/`grab`/`dock` are one `frame` (`draggable` / `accept` + `sink`; placement
 and traits live in `classes`), and a row of a grid is `entry`.
 
@@ -62,7 +62,9 @@ NODES: dict[str, dict] = {
             "class": ["box"],
         },
         "sink": {"dest": "gate.dock"},
-        "children": [text("frame")],
+        "head": text("frame-head"),
+        "open": {"toggle": False},
+        "children": [text("frame-body")],
     },
     # The transparent module host (ADR 0059): `tag` names the placeholder element, `data` is the
     # download direction, `sink` the upload one (the module's `host.send` lands there).
@@ -73,15 +75,9 @@ NODES: dict[str, dict] = {
     # No graph entry: since fluxen ADR 0061 the graph is an addon module — a page writes `addon` with
     # the module's url, its snapshot as `data` and the style knobs as `options`. It is not a type, so
     # there is nothing here to name, and `addon` already stays off the live gate (ASSET_BACKED).
-    # One node, two axes (ADR 0030): `place` says where it sits, the presence of `shown` says who
-    # decides. The old `fold` is `inline` (one clickable row), `popup` is `anchor`, and `layer` /
-    # `float` / `portal` are `viewport` at an edge; `anchor` + `shown` is the slot-driven float.
-    "panel": {
-        "type": "panel",
-        "id": "t3-panel",
-        "attrs": {"place": "inline"},
-        "children": [text("panel-header"), text("panel-body")],
-    },
+    # Frame's area axes are on the same node (ADR 0089): the fixture's frame above carries a
+    # head and an explicit open toggle; `place` is inline/anchor/viewport, and `open` can also be
+    # a boolean slot read channel. `panel` is retired (`Panel`/`PanelAttr`/`shown` gone).
     # ADR 0032: the loom packs its fields into one object and owns the exit (`sink`) and the
     # timing (`attrs.submit`); each field's name is its own `tag`, never the sink's address. Its
     # button is the press the `submit: [button]` names — a button renders nowhere else.

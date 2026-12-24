@@ -22,7 +22,7 @@ from pydantic import TypeAdapter
 from . import profile
 from .types import Accrete, Sink, Source
 
-__all__ = ["as_classes", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
+__all__ = ["as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
 
 
 @cache
@@ -159,6 +159,17 @@ def _source_of(value: Any) -> Any:
     if isinstance(value, (Signal, Computed)):
         return value.slot
     return value
+
+
+def as_open(value: Any = None) -> Any:
+    """`Frame.open` (ADR 0089): a literal bool, a local `{toggle: ...}`, or a boolean read channel.
+
+    Only a Slot/Signal/Source is converted to the wire's Source shape; a bool or a toggle map passes
+    through unchanged so `open=True` stays a fixed-bool and `open={"toggle": False}` stays a toggle.
+    """
+    if value is None or isinstance(value, bool) or isinstance(value, dict):
+        return value
+    return as_source(value, constants=False)
 
 
 def as_sink(value: Any = None) -> dict[str, Any] | None:

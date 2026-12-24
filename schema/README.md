@@ -4,7 +4,7 @@
 
     cd ~/world/fluxen && cargo run -q -p stage -- schema
 
-- snapshot: 2026-12-23, sha256 `1b1539da324ead6724924f892457e802cfc97c1b6818afff66c417b149d65a90`, 74 240 B
+- snapshot: 2026-12-24, sha256 `e8eed851a5bb0829c5b003aa9db93640a6da25c3501a098b8cfdbb9c0c13f48e`, 72 703 B
 - shape: draft 2020-12, root `oneOf` of 18 arms (`{"properties": {"type": {"const": …}}, "$ref": "#/$defs/…"`), 58 `$defs` (`Input.newline` and `LoomAttr.enter_modifier` both use `EnterModifier` = `ctrl` / `alt` / `shift`: the field's newline chord and the loom's submit chord; earlier fluxen v0.8.2 added `TextAttr.tail` and documented `Input.children` as the layout-template hole)
 - vocabulary: ADR 0034/0035 — one box carries cargo, so `group`, `grab` and `dock` are gone: a frame is
   `draggable` (its cargo is its own subtree), a landing is `accept` + `sink` (a drop that cannot emit is

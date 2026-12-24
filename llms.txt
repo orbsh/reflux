@@ -53,8 +53,7 @@ Run the reference app: `python3 -m examples.en.demo_app --port 8000` (in a check
 
 | builder | positional | keywords (common) | read in Fluxen guide |
 |:--|:--|:--|:--|
-| `frame` | `*children` | `id`, `source`, `sink`, `variant`, `classes`, `grid`, `horizontal`, `accept`, `draggable`, `selector` | §4 Containers |
-| `panel` | `*children` | `id`, `shown`, `place`, `direction`, `dismiss`, `width`, `left/right/top/bottom`, `classes`, `selector` | §4 `panel` |
+| `frame` | `*children` | `id`, `source`, `sink`, `head`, `open`, `place`, `direction`, `dismiss`, `width`, `left/right/top/bottom`, `variant`, `classes`, `grid`, `horizontal`, `accept`, `draggable`, `selector` | §4 Containers / §4 `frame` |
 | `tiles` | `*children` | `id`, `source`, `items`, `variant`, `classes`, `dir`, `wrap`, `window`, `step`, `fields`, `header`, `selector` | §4 `tiles` |
 | `tree` | `*children` | `id`, `source`, `sink`, `items`, `classes`, `check`, `collapsed`, `deletable`, `draggable`, `guides`, `indent`, `selector` | §4 `tree` |
 | `entry` | `*children` | `id`, `horizontal`, `classes`, `selector` | §4 `entry` |
@@ -93,7 +92,8 @@ h.loom(h.button("Save"), sink=ctx.slot / "save", submit=["button"])  # named lan
 h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # gated closure
 ```
 
-- `source=` takes a `Slot` handle, a bound `Signal`/`Computed`, a `Source(...)`, or a bare constant where the type allows one. Container types (`frame`, `panel`, `loom`, `tiles`, `tree`, `input`) refuse a bare constant: pass a `Slot`, or a `Source(slot=...)` / `Source(default=...)` object; `panel` takes `shown=` instead of `source=`.
+- `source=` takes a `Slot` handle, a bound `Signal`/`Computed`, a `Source(...)`, or a bare constant where the type allows one. Container types (`frame`, `loom`, `tiles`, `tree`, `input`) refuse a bare constant: pass a `Slot`, or a `Source(slot=...)` / `Source(default=...)` object.
+- `frame` is the only area node (no `panel`): `head` is an optional always-visible node, `open` is explicit body visibility (`True`/`False`, `{"toggle": True|False}` local switch, or a boolean read channel — a `Slot`/`Source` is lowered to `{"slot": ...}`), and `place` is `inline | anchor | viewport` (`attrs`). An attached/overlay body needs `head` plus stateful `open`; `viewport` + `open=slot` is a modal (`dismiss=` optional).
 - `sink=` exists on `frame` (drop landing), `loom`, `tree`, `addon`. It takes a `Slot`, a `Sink(...)`, or a callable closure / `gated(closure)`. A callable sink is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page is drawn and is replaced on the next page turn.
 - The wire shapes are Fluxen's `Source`/`Sink` objects (Fluxen's guide §2); reflux's builders accept those models directly, and a `Slot` handle stands for its name.
 
@@ -164,7 +164,7 @@ h.tiles(
 - `items=` is a Python list of builder nodes (templates), not rows; `children=` are the default items shown while the source slot has never been written. A container that must hold only world rows declares no `children`.
 - A `Signal` bound with `.keyed(lambda row, row_id: ...)` keeps a list slot equal to a Python list by id (append/remove/move); plain `.append(row_with_id)` is the manual form.
 - `h.tree` takes `h.entry` children whose `id` is the path (`a/b`), or `items=` templates; its `sink` receives the structural gesture as `{op: "move" | "delete" | "check", ...}`.
-- `h.picker(options=ctx.slot / "words", expand=True)` reads option rows from the list slot in `options` (Fluxen's guide §4 `picker` lists every `kind`); `h.panel(shown=ctx.slot / "modal", place="viewport")` binds presence to a slot.
+- `h.picker(options=ctx.slot / "words", expand=True)` reads option rows from the list slot in `options` (Fluxen's guide §4 `picker` lists every `kind`); `h.frame(..., open=ctx.slot / "modal", place="viewport")` binds presence to a slot.
 - `h.addon(data=ctx.slot / "trend", updates=ctx.slot / "trend_updates", url="/assets/g2chart/index.js")` mounts an ES module; the module's files are mounted with `app.mount("/assets/g2chart", directory)` (see §9).
 
 ### Upload in reflux — the field, the endpoint, the seam
@@ -368,7 +368,7 @@ async def login_view(ctx, state):                    # state: "login" | "signup"
 ```
 
 - The three wire verbs exist only when an app declares a login seam: `reflux:login`, `reflux:signup`, `reflux:logout` (`LOGIN`, `SIGNUP`, `LOGOUT` in `reflux/protocol.py`). With no login seam a frame naming one is refused as unregistered — absent, not permissive.
-- `login_request` (or `Auth(view=...)`) draws the surface; the framework writes it into the reserved slot `AUTH_SLOT` (`"auth"`) itself when a gated event is refused or a login page is opened. A page declares a reader: `h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")` (a `panel` bound to it makes it modal). Clearing the slot closes it.
+- `login_request` (or `Auth(view=...)`) draws the surface; the framework writes it into the reserved slot `AUTH_SLOT` (`"auth"`) itself when a gated event is refused or a login page is opened. A page declares a reader: `h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")` (a `frame` with `place="viewport"` and `open=ctx.slot(AUTH_SLOT)` around it makes it modal). Clearing the slot closes it.
 - Gate declarations: `@app.on(name, auth=True)` or `sink=gated(fn)` on a closure, and `@app.page("/x", auth=True)` for a page that opens the login surface when anonymous. An anonymous gated click never reaches the handler.
 - Tokens: a refresh is a new connection, so `login` mints an opaque token, the runtime keeps it (marker `reflux:token` down, `hello.data.token` up), and the server adopts it before drawing. `Tokens(idle_window=..., store=...)` defaults to 30 days idle and memory; `TokenStore` is `load`/`put`/`drop` for persistence.
 - `ctx.user` is the bound user id; `ctx.session` is that user's `info` dict on `app.sessions`. Connections are admitted anonymously.
@@ -397,7 +397,7 @@ Uplink is `{dest, id?, data}`; the reserved prefix is `reflux:` (the client's `r
 
 ## 11. Pitfalls
 
-Renderer and frame pitfalls (field `sink`, button outside a loom, empty ids, duplicate `set`, missing patch keys, panel `dismiss`, etc.) are Fluxen's guide §7 — read that list. The reflux-side pitfalls:
+Renderer and frame pitfalls (field `sink`, button outside a loom, empty ids, duplicate `set`, missing patch keys, frame overlay `dismiss`, etc.) are Fluxen's guide §7 — read that list. The reflux-side pitfalls:
 
 - Do not put a `sink` on a field: the enclosing `loom` owns it; a `button` outside a loom that includes `button` in `submit` draws nothing.
 - A node tree has one id per node (including across the rows of one list payload); a repeat is refused at build time.
