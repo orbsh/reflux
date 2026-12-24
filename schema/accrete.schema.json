@@ -1019,22 +1019,14 @@
       "description": "A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the\nbody slot being empty."
     },
     "Overflow": {
-      "description": "Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).\n\n`wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one\nline and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS\ntrait's job); `rotate` switches the axis when the tile is narrower than the CSS breakpoint\n(row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D\nlist accepts anything else, and a 2D grid accepts only `grow`.",
-      "oneOf": [
-        {
-          "enum": [
-            "wrap",
-            "wrap-reverse",
-            "grow"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "rotate",
-          "description": "`grow` and `rotate` are written as one word on the wire; the enum keeps them separate.",
-          "type": "string"
-        }
-      ]
+      "description": "Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).\n\n`wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one\nline and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS\ntrait's job); `stack` switches the axis when the tile is narrower than the CSS breakpoint\n(row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D\nlist accepts anything else, and a 2D grid accepts only `grow`.",
+      "enum": [
+        "wrap",
+        "wrap-reverse",
+        "grow",
+        "stack"
+      ],
+      "type": "string"
     },
     "Path": {
       "properties": {
@@ -1857,7 +1849,7 @@
               "type": "null"
             }
           ],
-          "description": "Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults\nto `grow`. See [`Overflow`]."
+          "description": "Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults\nto `grow`. See [`Overflow`]."
         },
         "rules": {
           "description": "Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of\n`outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in\nphysical screen orientation; the order is not significant. Only meaningful with `fields`\n(the two-dimensional mode); on a one-dimensional list it draws nothing.",

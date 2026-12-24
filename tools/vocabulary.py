@@ -277,7 +277,7 @@ def is_string_set(fragment: dict, defs: dict) -> bool:
 def _string_domain(fragment: dict, defs: dict) -> bool:
     """Is this a closed set of strings — an `enum`, or a branch mix of string enums and consts?
 
-    `Overflow` is `oneOf: [{enum: [wrap, wrap-reverse, grow]}, {const: rotate}]`: serde cannot
+    `Overflow` is `oneOf: [{enum: [wrap, wrap-reverse, grow]}, {const: stack}]`: serde cannot
     derive the separately documented variant as part of the enum branch, so a branch that names
     its strings either way counts.
     """

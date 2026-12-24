@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow1", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -148,17 +148,11 @@ class LinkAttr(BaseModel):
     selector: str | None = None
 
 
-class Overflow1(Enum):
+class Overflow(Enum):
     wrap = 'wrap'
     wrap_reverse = 'wrap-reverse'
     grow = 'grow'
-
-
-class Overflow(RootModel[Overflow1 | Literal['rotate']]):
-    root: Overflow1 | Literal['rotate'] = Field(
-        ...,
-        description="Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).\n\n`wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one\nline and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS\ntrait's job); `rotate` switches the axis when the tile is narrower than the CSS breakpoint\n(row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D\nlist accepts anything else, and a 2D grid accepts only `grow`.",
-    )
+    stack = 'stack'
 
 
 class Payload(BaseModel):
@@ -530,7 +524,7 @@ class TilesAttr(BaseModel):
     )
     overflow: Overflow | None = Field(
         None,
-        description='Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults\nto `grow`. See [`Overflow`].',
+        description='Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults\nto `grow`. See [`Overflow`].',
     )
     rules: list[Rule] | None = Field(
         None,
