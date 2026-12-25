@@ -461,6 +461,11 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] 新增 `docs/view-lifetime.md`（中文，reflux 文档语言）：island/闭包落点、页面绘制与 hybrid 导航清除、断线/evict 与重启、历史重画的应用责任；reSKILL `docs/wait-ui*.md` 只保留 `SkillCtx` 的等待/超时/`send_ui` 契约，通用落点机制改为链接本文。
 
+## 客户端复制动作 — 2026-12-25
+
+- [x] `www/static/reflux.js` `start(ui)` 安装客户端复制：点击 `.reflux-copy` 取最近 `.reflux-copy-scope` 内的 `.reflux-copy-text`（无则作用域本身），`navigator.clipboard.writeText` 失败/不安全时退回隐藏 textarea + `execCommand`，成功后给触发元素加 `data-copied`（1.2 秒撤掉）。不经过 socket；`docs/DESIGN.md` 客户端 runtime 小节记录该约定。
+- [x] `tools/gate_t6.py` 增加复制检查（9 条）：在真实页面点击 `.reflux-copy`，stub clipboard 断言只复制 scoped 文本并带 `data-copied`；`docs/HANDOFF.md` 条数同步。
+
 ## 渲染器 v0.8.18（glyph 节点与统一尾标词表）— 2026-12-25
 
 - [x] fluxen `36fcbde`（tag `v0.8.18`，协议 18）：新增 `glyph` 节点（ring/gear/block；参数化 SVG 几何、几何缓存、逐实例渐变 id）；`TextAttr.live`；文字尾标 `block`/`gear`/`ring`，移除 `runner`；`tools/vendor.py build --fluxen ../fluxen` 重装 `rev 36fcbde`（3,780,035 B 四件）。
