@@ -51,8 +51,8 @@
     },
     "frame": {
       "card": "box is-card",
-      "message-user": "nogrow as-end primary box round",
-      "message-assistant": "nogrow as-start box round",
+      "message-user": "nogrow as-end primary box is-card",
+      "message-assistant": "nogrow as-start box is-card",
       "nav-bar": "pad-x-lg primary fill nav-bar",
       "scroll-page": "scrolly",
       "tool-row": "gap-sm span-all",

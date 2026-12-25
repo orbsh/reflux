@@ -165,8 +165,8 @@ impl FrameVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
             Self::Card => &["box", "is-card"],
-            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "round"],
-            Self::MessageAssistant => &["nogrow", "as-start", "box", "round"],
+            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-card"],
+            Self::MessageAssistant => &["nogrow", "as-start", "box", "is-card"],
             Self::NavBar => &["pad-x-lg", "primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
