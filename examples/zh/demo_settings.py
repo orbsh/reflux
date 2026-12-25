@@ -77,6 +77,7 @@ TOKENS: dict[str, str] = {
     "error": "color",
     "on-error": "color",
     "border-color": "color",
+    "canvas": "color",
     "fg": "color",
     "bg": "color",
     "font-size": "length",
@@ -119,13 +120,13 @@ DERIVED: dict[str, str] = {
 
 THEME = [
     "primary", "on-primary", "secondary", "on-secondary", "accent", "on-accent",
-    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color",
+    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color", "canvas",
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
 MOTION = ["motion-duration", "motion-easing", "frame-fade-duration", "frame-fade-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
-    ("theme", "主题 · 配色（十三个角色）", THEME),
+    ("theme", "主题 · 配色（十四个角色）", THEME),
     ("typography", "排版 · 文字与留白", TYPOGRAPHY),
     ("decoration", "装饰 · 边框、阴影与模糊", DECORATION),
     ("motion", "动效 · 时长、缓动与 frame 挂载闪烁", MOTION),
@@ -145,6 +146,7 @@ LABELS: dict[str, str] = {
     "error": "错误",
     "on-error": "错误上的字",
     "border-color": "边框",
+    "canvas": "外层画布",
     "fg": "文字颜色",
     "bg": "背景颜色",
     "font-size": "字号",
@@ -179,6 +181,7 @@ CORE: dict[str, str] = {
     "error": "0.63 0.19 23.03",
     "on-error": "0.98 0 0",
     "border-color": "0.93 0 0",
+    "canvas": "0.89 0.066 182.49",
     "fg": "0.18 0 0",
     "bg": "1 0 0",
     "font-size": "20（1.25rem）",

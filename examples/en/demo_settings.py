@@ -84,6 +84,7 @@ TOKENS: dict[str, str] = {
     "error": "color",
     "on-error": "color",
     "border-color": "color",
+    "canvas": "color",
     "fg": "color",
     "bg": "color",
     "font-size": "length",
@@ -126,13 +127,13 @@ DERIVED: dict[str, str] = {
 
 THEME = [
     "primary", "on-primary", "secondary", "on-secondary", "accent", "on-accent",
-    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color",
+    "disabled", "on-disabled", "warn", "on-warn", "error", "on-error", "border-color", "canvas",
 ]
 TYPOGRAPHY = ["fg", "bg", "font-size", "font-family", "line-height", "indent", "pad"]
 DECORATION = ["round", "input-round", "border-width", "border-style", "focus-width", "shadow-opacity", "blur"]
 MOTION = ["motion-duration", "motion-easing", "frame-fade-duration", "frame-fade-easing"]
 GROUPS: list[tuple[str, str, list[str]]] = [
-    ("theme", "Theme · colour roles (thirteen)", THEME),
+    ("theme", "Theme · colour roles (fourteen)", THEME),
     ("typography", "Typography · type and whitespace", TYPOGRAPHY),
     ("decoration", "Decoration · border, shadow, blur", DECORATION),
     ("motion", "Motion · duration, easing, frame mount fade", MOTION),
@@ -152,6 +153,7 @@ LABELS: dict[str, str] = {
     "error": "Error",
     "on-error": "On error",
     "border-color": "Border",
+    "canvas": "Outer canvas",
     "fg": "Text",
     "bg": "Background",
     "font-size": "Font size",
@@ -186,6 +188,7 @@ CORE: dict[str, str] = {
     "error": "0.63 0.19 23.03",
     "on-error": "0.98 0 0",
     "border-color": "0.93 0 0",
+    "canvas": "0.89 0.066 182.49",
     "fg": "0.18 0 0",
     "bg": "1 0 0",
     "font-size": "20 (1.25rem)",

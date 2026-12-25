@@ -134,6 +134,7 @@
   .rx-swatch-error { background-color: var(--error); }
   .rx-swatch-on-error { background-color: var(--on-error); }
   .rx-swatch-border-color { background-color: var(--border-color); }
+  .rx-swatch-canvas { background-color: var(--canvas); }
   .rx-swatch-fg { background-color: var(--fg); }
   .rx-swatch-bg { background-color: var(--bg); }
 

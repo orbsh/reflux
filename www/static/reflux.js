@@ -42,6 +42,7 @@ const TOKENS = {
   "error": "color",
   "on-error": "color",
   "border-color": "color",
+  "canvas": "color",
   "fg": "color",
   "bg": "color",
   "font-size": "length",
