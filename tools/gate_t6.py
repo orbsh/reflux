@@ -184,7 +184,37 @@ def main() -> int:
             )
         )
 
-        # 7: nothing on the page complained
+        # 7: a copy action is a browser fact: copy the scoped text from a client click, no socket
+        if deep_device is not None:
+            copy_page = page_markers.page(
+                "/copy",
+                "Copy",
+                h.frame(
+                    h.text("要复制的文本", classes=["reflux-copy-text"]),
+                    h.loom(h.button("⧉", classes=["reflux-copy"]), submit=["button"]),
+                    classes=["reflux-copy-scope"],
+                ),
+            )
+            draw(deep_device, copy_page)
+            wait(lambda: seen(cdp, "要复制的文本"))
+        cdp.eval(
+            "(() => { window.__copied = null;"
+            " Object.defineProperty(navigator, 'clipboard', {configurable: true,"
+            " value: {writeText: (text) => { window.__copied = text; return Promise.resolve(); }}});"
+            " return true; })()"
+        )
+        cdp.eval("document.querySelector('.reflux-copy').click(); 1")
+        copied = wait(lambda: cdp.eval("window.__copied"))
+        checks.append(
+            (
+                "the copy action copies its scoped text on the client",
+                copied == "要复制的文本"
+                and cdp.eval("document.querySelector('.reflux-copy').hasAttribute('data-copied')") is True,
+                f"copied={copied!r}",
+            )
+        )
+
+        # 8: nothing on the page complained
         errors = console_errors(cdp)
         checks.append(("zero console errors", not errors, "none" if not errors else str(errors)))
 

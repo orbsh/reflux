@@ -783,10 +783,62 @@ export async function bootOptions() {
   return boot;
 }
 
+// 复制是浏览器的事实。`.reflux-copy` 是触发按钮；它最近的 `.reflux-copy-scope` 是消息行，
+// 文本取作用域里的 `.reflux-copy-text`（答案文本），没有再退回作用域本身。不经过 socket：
+// 剪贴板不属于服务端状态。data-copied 只给样式一个短暂的回执，不算协议字段。
+const COPY_TRIGGER = ".reflux-copy";
+const COPY_SCOPE = ".reflux-copy-scope";
+const COPY_TEXT = ".reflux-copy-text";
+
+function copyText(text) {
+  if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "0";
+    area.style.left = "0";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    if (ok) resolve();
+    else reject(new Error("copy failed"));
+  });
+}
+
+function installCopy() {
+  document.addEventListener("click", (event) => {
+    const trigger = event.target instanceof Element ? event.target.closest(COPY_TRIGGER) : null;
+    if (!trigger) return;
+    const scope = trigger.closest(COPY_SCOPE);
+    if (!scope) return;
+    const source = scope.querySelector(COPY_TEXT) || scope;
+    const text = (source.innerText || source.textContent || "").trim();
+    if (!text) return;
+    copyText(text)
+      .then(() => {
+        trigger.setAttribute("data-copied", "1");
+        setTimeout(() => trigger.removeAttribute("data-copied"), 1200);
+      })
+      .catch(() => {});
+  });
+}
+
 export function start(ui) {
   if (!ui || typeof ui.send !== "function") {
     throw new Error("reflux runtime: start(ui) needs the handle mount() returns");
   }
+  installCopy();
   if (hybridTransport) hybridTransport.attach(ui);
   if (socketLink) socketLink.attach(ui);
   // hello 由传输在 WS open 时经这只句柄发出（每次连接一次）；混合模式走钩子传输，
