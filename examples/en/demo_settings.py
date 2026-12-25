@@ -114,6 +114,7 @@ DERIVED: dict[str, str] = {
     "gloss": "the absolute white of glass",
     "shadow-color": "var(--ink)",
     "shadow-ink": "shadow-color at --shadow-opacity",
+    "fade-in-out-color": "the slot-mount flash colour derived from bg (overridable)",
     "pad-sm": "20% of pad: the tight whitespace step",
     "pad-md": "60% of pad: the medium whitespace step",
     "size-sm": "a fixed step of the type scale: a setting gives one font size, the whole scale is not open",

@@ -77,6 +77,7 @@ const DERIVED_FROM_BASE = [
       ["--muted-fg", "color-mix(in oklab, var(--fg) 55%, var(--bg))"],
       ["--wash", "color-mix(in oklab, var(--fg) 12%, transparent)"],
       ["--ring", "color-mix(in oklab, var(--fg) 18%, transparent)"],
+      ["--fade-in-out-color", "oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) calc(c * 2) h)"],
     ],
   },
   {

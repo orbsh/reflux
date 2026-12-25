@@ -128,6 +128,13 @@
         "default": true
       }
     },
+    "glyph": {
+      "expose": true,
+      "positional": null,
+      "children": false,
+      "item": false,
+      "channels": {}
+    },
     "tiles": {
       "expose": true,
       "positional": "children",

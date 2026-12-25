@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphEffect", "GlyphForm", "GlyphShape", "GlyphTooth", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -107,6 +107,28 @@ class FieldModel(BaseModel):
         None,
         description='A CSS track size (`12rem`, `minmax(0, 2fr)`); absent is `minmax(0, 1fr)`.',
     )
+
+
+class GlyphEffect(Enum):
+    breathe = 'breathe'
+    blink = 'blink'
+    spin = 'spin'
+
+
+class GlyphForm(Enum):
+    circle = 'circle'
+    square = 'square'
+
+
+class GlyphShape(Enum):
+    ring = 'ring'
+    gear = 'gear'
+    block = 'block'
+
+
+class GlyphTooth(Enum):
+    square = 'square'
+    pointed = 'pointed'
 
 
 class HeaderSide(Enum):
@@ -323,10 +345,14 @@ class SubmitSet(RootModel[SubmitMode | list[SubmitMode]]):
 class TextAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     format: str | None = None
+    live: bool | None = Field(
+        None,
+        description='Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;\nused when a sibling component (a `glyph`) shows the moving indicator. Absent = false.',
+    )
     selector: str | None = None
     tail: str | None = Field(
         None,
-        description='Streaming tail indicator while text grows (block caret, etc.); omitted when absent.',
+        description='Streaming tail indicator while text changes (block, gear, ring); omitted when absent.',
     )
 
 
@@ -418,6 +444,49 @@ class Emit(RootModel[Debounce | Throttle]):
     root: Debounce | Throttle = Field(
         ...,
         description='How a field\'s change reaches the loom (ADR 0032 §8). The keystroke updates the field\'s own copy at\nonce — what this decides is when the *loom* hears about it, which is what `submit: [change]` turns\ninto frames. Closed, and one arm at a time: debounce and throttle answer different questions (wait\nfor quiet, or keep a cadence), and a frame asking for both is asking for a shape nobody wants.\n\nAbsent means `{debounce: 250}`: typing stays instant (the display is the field\'s own signal), while\na per-keystroke `[change]` submit becomes one frame per pause instead of one frame per letter —\nwithout it a `sends: 1` loom spends its only send on the first character. `{debounce: 0}` is the\nway back to "every keystroke, at once".',
+    )
+
+
+class GlyphAttr(BaseModel):
+    class_: list[str] | None = Field(None, alias='class')
+    effect: GlyphEffect | None = Field(
+        None,
+        description="Motion effect; absent = shape's default (ring/breathe, gear/spin, block/blink).",
+    )
+    fill: bool | None = Field(
+        None,
+        description='Paint the closed shape; absent = false for ring/gear, true for block.',
+    )
+    form: GlyphForm | None = Field(
+        None,
+        description='Ring geometry: circle or square; absent = circle (square for block).',
+    )
+    gradient: bool | None = Field(
+        None,
+        description='Use a `currentColor` → transparent gradient paint; absent = false.',
+    )
+    selector: str | None = None
+    shape: GlyphShape | None = Field(
+        None,
+        description='Shape: ring, gear, or block (a filled square alias). Absent = ring.',
+    )
+    size: str | None = Field(
+        None, description='CSS length for both sides; absent = `1em`.'
+    )
+    spokes: conint(ge=0) | None = Field(
+        None, description='Gear radial spokes; absent = 0.'
+    )
+    spores: conint(ge=0) | None = Field(
+        None, description='Gear inner circular cut-outs; absent = 5 (0 turns them off).'
+    )
+    stroke: float | None = Field(
+        None, description='Stroke thickness on the 24-unit viewBox; absent = 2.4.'
+    )
+    teeth: conint(ge=0) | None = Field(
+        None, description='Gear tooth count; absent = 12.'
+    )
+    tooth: GlyphTooth | None = Field(
+        None, description='Gear tooth profile; absent = square.'
     )
 
 
@@ -581,6 +650,12 @@ class FrameAttr(BaseModel):
     right: str | None = None
     top: str | None = None
     bottom: str | None = None
+
+
+class Glyph(BaseModel):
+    attrs: GlyphAttr | None = None
+    id: str | None = None
+    type: Literal['glyph'] = 'glyph'
 
 
 class PickerAttr(BaseModel):
@@ -820,7 +895,7 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -851,6 +926,7 @@ ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
+GlyphAttr.model_rebuild()
 Header.model_rebuild()
 Image.model_rebuild()
 LoomAttr.model_rebuild()
@@ -859,6 +935,7 @@ Spot.model_rebuild()
 Text.model_rebuild()
 TilesAttr.model_rebuild()
 FrameAttr.model_rebuild()
+Glyph.model_rebuild()
 PickerAttr.model_rebuild()
 Button.model_rebuild()
 Entry.model_rebuild()

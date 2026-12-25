@@ -897,7 +897,7 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
 }
 
 /// Build a `text` node (the wire type `text`).
-pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, selector: Option<&str>, tail: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
+pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, live: Option<bool>, selector: Option<&str>, tail: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -911,6 +911,9 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
     }
     if let Some(v) = format {
         put(&mut attrs, "format", s(v));
+    }
+    if let Some(v) = live {
+        put(&mut attrs, "live", Value::Bool(v));
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
@@ -943,5 +946,62 @@ pub fn stamp(data: Option<Value>, name: Option<&str>) -> Value {
         put(&mut node, "name", s(v));
     }
     put(&mut node, "type", s("stamp"));
+    Value::Object(node)
+}
+
+/// Build a `glyph` node (the wire type `glyph`).
+pub fn glyph(classes: Option<&[&str]>, effect: Option<Value>, fill: Option<bool>, form: Option<Value>, gradient: Option<bool>, selector: Option<&str>, shape: Option<Value>, size: Option<&str>, spokes: Option<i64>, spores: Option<i64>, stroke: Option<f64>, teeth: Option<i64>, tooth: Option<Value>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    let mut class_list: Vec<&str> = Vec::new();
+    if let Some(v) = classes {
+        class_list.extend_from_slice(v);
+    }
+    if !class_list.is_empty() {
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = effect {
+        put(&mut attrs, "effect", v.clone());
+    }
+    if let Some(v) = fill {
+        put(&mut attrs, "fill", Value::Bool(v));
+    }
+    if let Some(v) = form {
+        put(&mut attrs, "form", v.clone());
+    }
+    if let Some(v) = gradient {
+        put(&mut attrs, "gradient", Value::Bool(v));
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    if let Some(v) = shape {
+        put(&mut attrs, "shape", v.clone());
+    }
+    if let Some(v) = size {
+        put(&mut attrs, "size", s(v));
+    }
+    if let Some(v) = spokes {
+        put(&mut attrs, "spokes", Value::from(v));
+    }
+    if let Some(v) = spores {
+        put(&mut attrs, "spores", Value::from(v));
+    }
+    if let Some(v) = stroke {
+        put(&mut attrs, "stroke", Value::from(v));
+    }
+    if let Some(v) = teeth {
+        put(&mut attrs, "teeth", Value::from(v));
+    }
+    if let Some(v) = tooth {
+        put(&mut attrs, "tooth", v.clone());
+    }
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    put(&mut node, "type", s("glyph"));
     Value::Object(node)
 }

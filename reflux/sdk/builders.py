@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "text", "tiles", "tree", "upload"]
+__all__ = ["addon", "button", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "text", "tiles", "tree", "upload"]
 
 def frame(
     *children: Accrete,
@@ -297,6 +297,7 @@ def text(
     *,
     classes: list[str] | str | None = None,
     format: str | None = None,
+    live: bool | None = None,
     selector: str | None = None,
     tail: str | None = None,
     source: Any = None,
@@ -304,7 +305,7 @@ def text(
     variant: str | None = None,
 ) -> Text:
     """Build a `text` node (the wire type `text`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, selector=selector, tail=tail), variant, 'text')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, live=live, selector=selector, tail=tail), variant, 'text')
     source = as_source(source, default=value)
     return parse(drop_none(type='text', attrs=attrs, source=source, id=id), Text)
 
@@ -317,3 +318,25 @@ def stamp(
     """Build a `stamp` node (the wire type `stamp`)."""
     attrs = None
     return parse(drop_none(type='stamp', attrs=attrs, data=data, name=name), Stamp)
+
+
+def glyph(
+    *,
+    classes: list[str] | str | None = None,
+    effect: GlyphEffect | str | None = None,
+    fill: bool | None = None,
+    form: GlyphForm | str | None = None,
+    gradient: bool | None = None,
+    selector: str | None = None,
+    shape: GlyphShape | str | None = None,
+    size: str | None = None,
+    spokes: int | None = None,
+    spores: int | None = None,
+    stroke: float | None = None,
+    teeth: int | None = None,
+    tooth: GlyphTooth | str | None = None,
+    id: str | None = None,
+) -> Glyph:
+    """Build a `glyph` node (the wire type `glyph`)."""
+    attrs = drop_none(**{'class': as_classes(classes)}, effect=effect, fill=fill, form=form, gradient=gradient, selector=selector, shape=shape, size=size, spokes=spokes, spores=spores, stroke=stroke, teeth=teeth, tooth=tooth)
+    return parse(drop_none(type='glyph', attrs=attrs, id=id), Glyph)

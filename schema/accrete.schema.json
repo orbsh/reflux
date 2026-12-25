@@ -591,6 +591,182 @@
       },
       "type": "object"
     },
+    "Glyph": {
+      "description": "A generated SVG glyph: the geometry (and its cache key) is parameters, the motion is an\northogonal effect. See ADR 0104.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlyphAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "GlyphAttr": {
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlyphEffect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Motion effect; absent = shape's default (ring/breathe, gear/spin, block/blink)."
+        },
+        "fill": {
+          "description": "Paint the closed shape; absent = false for ring/gear, true for block.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlyphForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ring geometry: circle or square; absent = circle (square for block)."
+        },
+        "gradient": {
+          "description": "Use a `currentColor` → transparent gradient paint; absent = false.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlyphShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shape: ring, gear, or block (a filled square alias). Absent = ring."
+        },
+        "size": {
+          "description": "CSS length for both sides; absent = `1em`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spokes": {
+          "description": "Gear radial spokes; absent = 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "spores": {
+          "description": "Gear inner circular cut-outs; absent = 5 (0 turns them off).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stroke": {
+          "description": "Stroke thickness on the 24-unit viewBox; absent = 2.4.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "teeth": {
+          "description": "Gear tooth count; absent = 12.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tooth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlyphTooth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gear tooth profile; absent = square."
+        }
+      },
+      "type": "object"
+    },
+    "GlyphEffect": {
+      "description": "The three motion effects a glyph (and a text tail) can run: breathe, blink, spin.",
+      "enum": [
+        "breathe",
+        "blink",
+        "spin"
+      ],
+      "type": "string"
+    },
+    "GlyphForm": {
+      "description": "A ring's geometry: a circle or a square. With `fill: true` the square is the text block.",
+      "enum": [
+        "circle",
+        "square"
+      ],
+      "type": "string"
+    },
+    "GlyphShape": {
+      "description": "The three drawn shapes a `glyph` can be: a ring (circle or square outline/fill), a gear\n(teeth with optional inner spores and spokes), or a block (the filled square alias).",
+      "enum": [
+        "ring",
+        "gear",
+        "block"
+      ],
+      "type": "string"
+    },
+    "GlyphTooth": {
+      "description": "A gear tooth's profile: square (radial-sided) or pointed (the Rust-logo-like taper).",
+      "enum": [
+        "square",
+        "pointed"
+      ],
+      "type": "string"
+    },
     "Header": {
       "description": "The header of a grid (ADR 0031 §4, ADR 0035): the cells carry `selector` — one hook for the whole\nheader, since no header cell is a special element. `layers: 2` puts a group layer over a leaf\nlayer, both read off the fields' keys; there is no second shape to say the same thing.",
       "properties": {
@@ -1689,6 +1865,10 @@
             "null"
           ]
         },
+        "live": {
+          "description": "Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;\nused when a sibling component (a `glyph`) shows the moving indicator. Absent = false.",
+          "type": "boolean"
+        },
         "selector": {
           "type": [
             "string",
@@ -1696,7 +1876,7 @@
           ]
         },
         "tail": {
-          "description": "Streaming tail indicator while text grows (block caret, etc.); omitted when absent.",
+          "description": "Streaming tail indicator while text changes (block, gear, ring); omitted when absent.",
           "type": [
             "string",
             "null"
@@ -2343,6 +2523,19 @@
       "properties": {
         "type": {
           "const": "stamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Glyph",
+      "properties": {
+        "type": {
+          "const": "glyph",
           "type": "string"
         }
       },

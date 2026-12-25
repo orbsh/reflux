@@ -93,6 +93,7 @@ NODES: dict[str, dict] = {
         ],
     },
     "svg": {"type": "svg", "children": [text("svg")]},
+    "glyph": {"type": "glyph", "attrs": {"shape": "gear", "tooth": "pointed", "teeth": 12, "spores": 5}},
     "path": {"type": "path", "source": {"default": "M0 0 L1 1"}},
     # ADR 0031 §4 / 0035: `rack` and `pages` are this one node with different steppers (`step`) and
     # a `window`, and the table family is *not* markup here — `fields` makes each item an `entry`
