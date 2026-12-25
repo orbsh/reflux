@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Build reflux's PyO3 wire codec (`bindings/acc-py`) beside the package.
 
-The extension is a build product of this checkout, not tracked source: `reflux/_acc.so` is
-compiled from `bindings/acc-py` against the pinned `acc` crate (github.com/orbsh/acc) and fluxen's
-`accrete`/`content` crates (git, branch main) and copied into the package so `import reflux.acc` works from a checkout, an editable install and a wheel alike. Run after pulling acc/fluxen changes:
+The extension is a build product of this checkout, not tracked source: `reflux/_acc.so` (or
+`reflux/_acc.pyd` on Windows) is compiled from `bindings/acc-py` against the pinned `acc` crate
+(github.com/orbsh/acc) and fluxen's `accrete`/`content` crates (git, branch main) and copied into
+the package so `import reflux.acc` works from a checkout, an editable install and a wheel alike.
+Run after pulling acc/fluxen changes:
 
     python3 tools/build_acc.py            # cargo build --release + copy
-    python3 tools/build_acc.py --check    # fail when the .so is missing or older than sources
+    python3 tools/build_acc.py --check    # fail when the extension is missing or older than sources
 """
 
 from __future__ import annotations
@@ -21,8 +23,15 @@ import sysconfig
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATE = ROOT / "bindings" / "acc-py"
-LIB = CRATE / "target" / "release" / "libreflux_acc.so"
-OUT = ROOT / "reflux" / "_acc.so"
+if sys.platform == "win32":
+    LIB = CRATE / "target" / "release" / "reflux_acc.dll"
+    OUT = ROOT / "reflux" / "_acc.pyd"
+elif sys.platform == "darwin":
+    LIB = CRATE / "target" / "release" / "libreflux_acc.dylib"
+    OUT = ROOT / "reflux" / "_acc.so"
+else:
+    LIB = CRATE / "target" / "release" / "libreflux_acc.so"
+    OUT = ROOT / "reflux" / "_acc.so"
 
 
 def build() -> None:
@@ -37,7 +46,17 @@ def build() -> None:
         env=env,
         check=True,
     )
-    shutil.copyfile(LIB, OUT)
+    tmp = OUT.with_name(OUT.name + ".tmp")
+    shutil.copyfile(LIB, tmp)
+    try:
+        os.replace(tmp, OUT)
+    except PermissionError:
+        # Windows keeps a loaded extension locked. Rename the old image aside so a running
+        # server keeps its already-loaded copy while the next process imports the new one.
+        backup = OUT.with_name(f"{OUT.stem}.old-{os.getpid()}{OUT.suffix}")
+        if OUT.exists():
+            os.replace(OUT, backup)
+        os.replace(tmp, OUT)
     OUT.chmod(0o755)
     print(f"built {OUT.relative_to(ROOT)} ({OUT.stat().st_size} B)")
 
@@ -52,7 +71,7 @@ def stale() -> bool:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="only report a missing/stale .so")
+    ap.add_argument("--check", action="store_true", help="only report a missing/stale extension")
     args = ap.parse_args(argv[1:])
     if args.check:
         if stale():
