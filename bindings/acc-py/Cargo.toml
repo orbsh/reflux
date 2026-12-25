@@ -1,6 +1,6 @@
 [package]
 name = "reflux-acc"
-version = "0.6.9"
+version = "0.6.10"
 edition = "2021"
 publish = false
 description = "PyO3 binding over fluxen's acc/content crates: reflux's wire codec without a second implementation."
