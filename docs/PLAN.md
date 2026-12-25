@@ -456,3 +456,11 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] schema 无漂移：`tools/sync_schema.py` in sync（sha256 `d8f0d300…`，76 969 B）；`tools/gen_sdk.py --check` 同步
 - [x] Rust SDK 示例帧跟新的生成签名对齐（`sdks/rust/src/markers.rs`、`sdks/rust/src/bin/frames.rs` 为 `frame(..., head_pos, ...)` 与 `tiles(..., min_column, ...)` 补 `None`），`tools/gate_t10.py` 9/9 通过（此前自 `e7a03d8` 起编译失败）
 - [x] 验证：`tests.test_page` 21 例通过；17 个 gate 全部 exit 0；`python3 -m unittest discover -s tests -t .` 通过
+
+## 渲染器 v0.8.18（glyph 节点与统一尾标词表）— 2026-12-25
+
+- [x] fluxen `36fcbde`（tag `v0.8.18`，协议 18）：新增 `glyph` 节点（ring/gear/block；参数化 SVG 几何、几何缓存、逐实例渐变 id）；`TextAttr.live`；文字尾标 `block`/`gear`/`ring`，移除 `runner`；`tools/vendor.py build --fluxen ../fluxen` 重装 `rev 36fcbde`（3,780,035 B 四件）。
+- [x] `sync_schema.py --write` 同步 schema；`profile/profile.json` 增加 `glyph`，`gen_sdk.py` 重生成 Python/Rust SDK 并补 `h.glyph`；`tests/types_fixture.py` 增加 glyph 节点；`reflux/acc.py` `PROTOCOL_VERSION` 14 → 18；`tools/build_acc.py` 重建 `reflux/_acc.so`（2,177,240 B，基于 fluxen `36fcbde`）。
+- [x] Rust SDK 示例帧（`sdks/rust/src/markers.rs`、`sdks/rust/src/bin/frames.rs`）的 `text(...)` 调用补上 `live: None`（生成签名新增第四参）。
+- [x] 设置镜像补上 fluxen 的 `fade-in-out-color` 派生项（`examples/zh/demo_settings.py`、`examples/en/demo_settings.py`、`www/static/reflux.js`）；`test_every_token_is_a_setting_or_documented_as_derived` 转绿。
+- [x] 验证：`gen_sdk.py --check` 同步；`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t3.py` 15/15、`tools/gate_t10.py` 9/9 通过；vendor 已装 `36fcbde`。
