@@ -457,6 +457,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] Rust SDK 示例帧跟新的生成签名对齐（`sdks/rust/src/markers.rs`、`sdks/rust/src/bin/frames.rs` 为 `frame(..., head_pos, ...)` 与 `tiles(..., min_column, ...)` 补 `None`），`tools/gate_t10.py` 9/9 通过（此前自 `e7a03d8` 起编译失败）
 - [x] 验证：`tests.test_page` 21 例通过；17 个 gate 全部 exit 0；`python3 -m unittest discover -s tests -t .` 通过
 
+## 视图回调生命周期文档归属 — 2026-12-25
+
+- [x] 新增 `docs/view-lifetime.md`（中文，reflux 文档语言）：island/闭包落点、页面绘制与 hybrid 导航清除、断线/evict 与重启、历史重画的应用责任；reSKILL `docs/wait-ui*.md` 只保留 `SkillCtx` 的等待/超时/`send_ui` 契约，通用落点机制改为链接本文。
+
 ## 渲染器 v0.8.18（glyph 节点与统一尾标词表）— 2026-12-25
 
 - [x] fluxen `36fcbde`（tag `v0.8.18`，协议 18）：新增 `glyph` 节点（ring/gear/block；参数化 SVG 几何、几何缓存、逐实例渐变 id）；`TextAttr.live`；文字尾标 `block`/`gear`/`ring`，移除 `runner`；`tools/vendor.py build --fluxen ../fluxen` 重装 `rev 36fcbde`（3,780,035 B 四件）。
