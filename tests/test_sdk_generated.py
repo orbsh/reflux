@@ -218,7 +218,7 @@ class ProfileTest(unittest.TestCase):
         bubble = sdk.dump(sdk.frame(sdk.text("x"), variant="message-user"))["attrs"]
         self.assertEqual(
             bubble["class"],
-            ["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
+            ["nogrow", "as-end", "primary", "box", "round"],
         )
         self.assertEqual(sdk.dump(sdk.link("对话", href="/chat"))["attrs"], {"href": "/chat"})
         chat = sdk.dump(sdk.tiles(variant="chat"))["attrs"]

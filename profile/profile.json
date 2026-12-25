@@ -51,8 +51,8 @@
     },
     "frame": {
       "card": "box is-card",
-      "message-user": "nogrow as-end primary box is-border round is-shadow",
-      "message-assistant": "nogrow as-start box is-border round is-shadow",
+      "message-user": "nogrow as-end primary box round",
+      "message-assistant": "nogrow as-start box round",
       "nav-bar": "pad-x-lg primary fill nav-bar",
       "scroll-page": "scrolly",
       "tool-row": "gap-sm span-all",
@@ -60,7 +60,7 @@
       "notice-layer": "grid gap-md rx-notice-layer",
       "contents": "rx-contents",
       "skill-body": "rx-skill-body",
-      "auth-card": "box is-card is-border is-shadow rx-auth-card",
+      "auth-card": "box is-card rx-auth-card",
       "swatch": "rx-swatch",
       "body": "pad-x-lg"
     },

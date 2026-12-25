@@ -165,8 +165,8 @@ impl FrameVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
             Self::Card => &["box", "is-card"],
-            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-border", "round", "is-shadow"],
-            Self::MessageAssistant => &["nogrow", "as-start", "box", "is-border", "round", "is-shadow"],
+            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "round"],
+            Self::MessageAssistant => &["nogrow", "as-start", "box", "round"],
             Self::NavBar => &["pad-x-lg", "primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
@@ -174,7 +174,7 @@ impl FrameVariant {
             Self::NoticeLayer => &["grid", "gap-md", "rx-notice-layer"],
             Self::Contents => &["rx-contents"],
             Self::SkillBody => &["rx-skill-body"],
-            Self::AuthCard => &["box", "is-card", "is-border", "is-shadow", "rx-auth-card"],
+            Self::AuthCard => &["box", "is-card", "rx-auth-card"],
             Self::Swatch => &["rx-swatch"],
             Self::Body => &["pad-x-lg"],
         }
