@@ -694,7 +694,7 @@
           ]
         },
         "spores": {
-          "description": "Gear inner circular cut-outs; absent = 5 (0 turns them off).",
+          "description": "Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.",
           "format": "uint32",
           "minimum": 0,
           "type": [
@@ -703,7 +703,7 @@
           ]
         },
         "stroke": {
-          "description": "Stroke thickness on the 24-unit viewBox; absent = 2.4.",
+          "description": "Stroke thickness on the 24-unit viewBox; absent = 1.6.",
           "format": "double",
           "type": [
             "number",
@@ -711,7 +711,7 @@
           ]
         },
         "teeth": {
-          "description": "Gear tooth count; absent = 12.",
+          "description": "Gear tooth count; absent = 8.",
           "format": "uint32",
           "minimum": 0,
           "type": [
