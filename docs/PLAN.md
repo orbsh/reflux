@@ -509,3 +509,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux.protocol.AUTH_OPEN_SLOT`（`reflux:auth-open`）与 `TOKEN_SLOT` 同属保留槽：fluxen 的 `frame.open` 是布尔读通道（ADR 0089），不能从 `auth` 里的登录面节点存在推导；框架在 `_open_auth` / `_logout` 同时写 `auth` 面与 `auth-open`（`{source:{default:true}}` 节点，fluxen `open_bool` 读为 true），登录成功的同一 `turn` 清空两者并写 `TOKEN_SLOT`。
 - [x] 测试 `tests/test_auth.py` 断言拒绝事件/登录分别写/清 `AUTH_OPEN_SLOT`；`docs/connection-and-login.md` 的模态示例改为 `open=ctx.slot(AUTH_OPEN_SLOT)` + 内层 `source=ctx.slot(AUTH_SLOT)`。
 - [x] 验证：reflux 725 例单测通过。
+
+## acc v0.11.0 / wire v11（闭集 enum kind，变长 kind 重排）— 2026-12-28
+
+- [x] `bindings/acc-py` 锁跟到 acc `aa1594b`（v0.11.0，wire 11）：`acc` / `acc_derive` 0.10.11 → 0.11.0；fluxen 锁保持在 `cdc5853`（accrete/content 源码未变）。wire 11 重排了 schema 变长 kind（18 vint/19 str/20 bytes/21 list/22 map/23 struct/24 enum/25 variant/26 ref）并加闭集 enum kind；fluxen 帧是无版本字节的 acc variant 帧，reflux 侧无 golden/schema 变化。
+- [x] `tools/build_acc.py` 重建 `reflux/_acc.so`；`tests.test_acc` 10 例通过。
