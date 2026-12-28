@@ -22,7 +22,7 @@
   `ClientSession`，`@app.startup` / `@app.shutdown` 建与关。手写的 WebSocket 编解码（`accept_key`／`is_upgrade`／
   `upgrade`／`Channel`）随旧传输删除，`channel.py` 只剩 `WsChannel` 这个包装。
 - 设置页已落地（ADR 0001）：`/settings` 导出 trait.css 的 `@layer semantic` 基础段——三十一个叶子，分主题／排版／装饰／动效四块——加 `sketch`，
-  走页面选项槽 `__CONFIG__`——组的出口 `Sink(dest="__CONFIG__", scope="both", path="/")` 让改本地立刻生效、同时上行；
+  走页面选项槽 `__CONFIG__`——组的出口 `Sink(dest="__CONFIG__", scope="both", merge=True)` 让改本地立刻生效、同时上行；
   `www/static/reflux.js` 的 `TOKENS` 表把渲染器镜像的 `data-*` 落到 `:root` 的 `--*`（名字加 `--` 即变量名，闭集 + 按种类校验，
   颜色成员存 `L C H`、由这里合成 `oklch()`；空值或非法值就撤掉那条属性）。十五个颜色都是同一个颜色字段（`color`：一块方片加可复制的 `oklch()` 字面量，悬浮出 L/C/H 三根滑块），其余是数字框、折起来的线型 `picker` 与字体栈文本框（ADR 0001 §9）；派生段逐条列在 `DERIVED` 里、不设（ADR 0001 §8）。服务端 `on_config` 做白名单与值域、节流原子落盘
   （`--settings <path>`，缺省 `./.demo-settings.json`，已入 `.gitignore`），每台设备第一次被画时把已存对象写进槽。
@@ -102,7 +102,7 @@ T11 的数字在 `docs/PERF.md`，T10 的判据在 `tools/gate_t10.py`。那一�
 - **资源一律源站绝对路径**（`/static/…`）：相对路径会被深链解析到深链目录底下（实测白屏 + `Unexpected token '<'`）。
   页面的 `<img>` 也一样——`tests/types_fixture.py` 那个 `image` 节点指向 `www/static/logo.svg` 是有原因的
   （它原指 `/favicon.svg`，那是壳的挂载根里的文件，M1.7 之后 404）。
-- **本地落点归组，读侧仍要进一层**：`inject` 已随 fluxen ADR 0038 §1 删除；`scope: local` 的写现在是**组的**（`sink` 的 `scope: local` 加 `submit: ["change"]`），字段在 wire 上没有 `sink`。客户端槽里装的仍是 Outflow 形状的包装，所以要显示载荷本身，读侧写 `source=Source(slot=…, scope="local", path="/data")`。
+- **本地落点归组，读侧仍要进一层**：`inject` 已随 fluxen ADR 0038 §1 删除；`scope: local` 的写现在是**组的**（`sink` 的 `scope: local` 加 `submit: ["change"]`），字段在 wire 上没有 `sink`。客户端槽里装的仍是 Outflow 形状的包装，所以要显示载荷本身，读侧写 `source=Source(slot=…, scope="local", path="$.data")`（数据路径表达式，fluxen ADR 0106）；本地成员合并的写用 `Sink(..., merge=True)`。
 - **`position` 的域外只有渲染器判得了**（它要知道列表多长）；我们只校验「是整数」。同一帧里同一个列表槽的行 id
   出现两次才是我们能判的——那条在入站整帧拒收。
 - **槽里的种子是一次性的**：`create` 换树，`data` 表（槽）不换，所以「页面每次重画都 append 一遍种子行」会把行

@@ -473,3 +473,12 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] Rust SDK 示例帧（`sdks/rust/src/markers.rs`、`sdks/rust/src/bin/frames.rs`）的 `text(...)` 调用补上 `live: None`（生成签名新增第四参）。
 - [x] 设置镜像补上 fluxen 的 `fade-in-out-color` 派生项（`examples/zh/demo_settings.py`、`examples/en/demo_settings.py`、`www/static/reflux.js`）；`test_every_token_is_a_setting_or_documented_as_derived` 转绿。
 - [x] 验证：`gen_sdk.py --check` 同步；`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t3.py` 15/15、`tools/gate_t10.py` 9/9 通过；vendor 已装 `36fcbde`。
+
+## 渲染器 v0.9.0（数据路径表达式；`Sink.path` 变 `Sink.merge`）— 2026-12-28
+
+- [x] fluxen `cdc5853`（tag `v0.9.0`，协议 19，ADR 0106）：`Source.path` 改成 JSON 值——数据路径表达式（`$.a.b`、`.'带引号的键'`、数字段数组下标）或 JSON 字面量模板（`{a: "$.b"}`），`Accrete::get_at` / `get_at_value`、`hooks::extract` / `value_of`、`loom.source` 认它；删 `Sink.path`、加 `Sink.merge: bool`（本地半边把载荷对象成员合并进 `vals[dest]` 根，`null` 删成员；只有远端 scope 的 `merge` 加载时拒绝）；`PROTOCOL_VERSION` 18 → 19，DevTools 解码 wasm 重建。
+- [x] `tools/vendor.py fetch --tag v0.9.0` 装到 `rev cdc5853`（CI 构建字节）：`ui_leptos-a0d4b58925273a77.js` 74 300 B、`ui_leptos-a0d4b58925273a77_bg.wasm` 3 576 747 B、`trait.css` 67 890 B、`component.css` 68 625 B，共 3 787 562 B；vendor 树只留这四件。
+- [x] schema 同步：`sync_schema.py --write` 之后无漂移（sha256 `ad6db0ec…`，83 549 B；`schema/README.md` 记录快照与 `Source.path` / `Sink.merge` 变化）；`gen_sdk.py --check` 同步；`reflux/sdk/types.py` 的 `Sink` 是 `dest/scope/merge`。
+- [x] `reflux/acc.py` `PROTOCOL_VERSION` 18 → 19；`tools/build_acc.py` 重建 `reflux/_acc.so`（2 183 616 B，基于 fluxen `cdc5853`）。
+- [x] 示例、gate 与文档跟新语法：`examples/{zh,en}/demo_settings.py` 的 `Sink(..., merge=True)`；`tools/gate_t2.py` / `gate_t10.py` 的读路径 `$.data`；`sdks/rust/src/bin/frames.rs` 的 `local_slot("chan", "$.data")`；`docs/DESIGN.md` / `HANDOFF.md` / `connection-and-login.md` 的写法。
+- [x] 验证：`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t3.py` 15/15、`tools/gate_t10.py` 9/9 通过；`sync_schema.py` / `gen_sdk.py --check` 同步；vendor 已装 `cdc5853`。

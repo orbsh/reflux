@@ -53,7 +53,7 @@ fn field_kind(word: &str) -> Option<Value> {
     Some(Value::String(word.to_string()))
 }
 
-/// The page's own `vals` table, one level in (`path: "/data"` out of the emitted wrapper).
+/// The page's own `vals` table, one level in (`path: "$.data"` out of the emitted wrapper).
 fn local_slot(slot: &str, path: &str) -> Source {
     Source {
         slot: Some(slot.to_string()),
@@ -426,7 +426,7 @@ fn main() {
                     None,
                     None,
                     None,
-                    Some(local_slot("chan", "/data")),
+                    Some(local_slot("chan", "$.data")),
                     Some("local-echo"),
                     None,
                 )],

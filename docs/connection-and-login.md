@@ -56,7 +56,7 @@ def login_screen(ctx, state):             # state: "login" | "signup" | "refused
         h.text("登录", variant="title"),
         h.input(tag="name", kind="text"),
         h.input(tag="password", kind="password"),
-        h.button("登录", sink=h.Sink(dest="login", path="/")),
+        h.button("登录", sink=h.Sink(dest="login")),
     )
 ```
 
