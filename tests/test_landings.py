@@ -88,6 +88,48 @@ class AClosureIsALandingPoint(unittest.TestCase):
         self.assertFalse(run_sync(self.app.dests.dispatch(self.device, {"dest": "/.nope", "data": 1})))
 
 
+class AHeadClosureIsNamed(unittest.TestCase):
+    def test_a_loom_inside_a_frame_head_is_named_and_dispatchable(self) -> None:
+        calls: list = []
+        app = create_app()
+
+        @app.page("/", title="t")
+        def home(ctx, match):
+            def menu(value):
+                calls.append(value)
+
+            ctx.page(
+                h.frame(
+                    h.text("body"),
+                    head=h.loom(h.button("⋮"), sink=menu, submit=["button"], id="menu-btn"),
+                    id="card",
+                )
+            )
+
+        device = FakeDevice(app=app)
+        run_sync(app._draw(device))
+
+        def find_menu(node):
+            if isinstance(node, dict):
+                if node.get("sink", {}).get("dest") == "/.menu":
+                    return node
+                for value in node.values():
+                    found = find_menu(value)
+                    if found is not None:
+                        return found
+            elif isinstance(node, (list, tuple)):
+                for value in node:
+                    found = find_menu(value)
+                    if found is not None:
+                        return found
+            return None
+
+        head = find_menu(drawn_page(device))
+        self.assertIsNotNone(head)
+        self.assertTrue(run_sync(app.dests.dispatch(device, {"dest": "/.menu", "data": 1})))
+        self.assertEqual(calls, [1])
+
+
 class TheTableIsOneDraws(unittest.TestCase):
     def test_one_closure_bound_twice_is_one_name(self) -> None:
         # A loom carries the sink its button sends with, so the same author-written handler lands

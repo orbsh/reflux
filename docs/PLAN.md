@@ -489,3 +489,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `tools/vendor.py fetch --tag v0.9.1` 装到 `rev ae7b6e8`（CI 构建字节）：`ui_leptos-20acdc8db9324946.js` 74 732 B、`ui_leptos-20acdc8db9324946_bg.wasm` 3 586 204 B、`trait.css` 67 890 B、`component.css` 68 918 B，共 3 797 744 B；vendor 树只留这四件。
 - [x] schema / SDK / acc 编解码不变：`sync_schema` / `gen_sdk --check` 无漂移，`reflux/acc.py` 保持 `PROTOCOL_VERSION = 19`，`reflux/_acc.so` 不重建（`bindings/acc-py/Cargo.lock` 仍锁 `cdc5853`，accrete/content 源码未变）。
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t0.py` 7/7 通过（served bytes 全部匹配 sha256）；reSKILL `tools/gate_extensions.py` 18/18 通过（Tab/Enter/点击候选、焦点保持、rank/comment 往返、控制台干净）。
+
+## landing 命名遍历 frame head — 2026-12-28
+
+- [x] `_name_landings` 的 dict 与 model 两条 walk 分支都补上 `head` 字段（原只走 `children`），frame head 里的闭包 sink（如锚定弹层的 kebab head loom）能被命名并派发；`tests/test_landings.py::AHeadClosureIsNamed` 覆盖；725 例通过。

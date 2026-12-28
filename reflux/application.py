@@ -1609,6 +1609,8 @@ class App:
                     named.append(True)
                 if node.get("children"):
                     node["children"] = walk(node["children"])
+                if node.get("head") is not None:
+                    node["head"] = walk(node["head"])
                 return node
             sink = getattr(node, "sink", None)
             if isinstance(sink, dict) and "__landing__" in sink:
@@ -1621,6 +1623,9 @@ class App:
             children = getattr(node, "children", None)
             if children:
                 node.children = walk(list(children))
+            head = getattr(node, "head", None)
+            if head is not None:
+                node.head = walk(head)
             return node
 
         return walk(tree), bool(named)
