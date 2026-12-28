@@ -482,3 +482,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `reflux/acc.py` `PROTOCOL_VERSION` 18 → 19；`tools/build_acc.py` 重建 `reflux/_acc.so`（2 183 616 B，基于 fluxen `cdc5853`）。
 - [x] 示例、gate 与文档跟新语法：`examples/{zh,en}/demo_settings.py` 的 `Sink(..., merge=True)`；`tools/gate_t2.py` / `gate_t10.py` 的读路径 `$.data`；`sdks/rust/src/bin/frames.rs` 的 `local_slot("chan", "$.data")`；`docs/DESIGN.md` / `HANDOFF.md` / `connection-and-login.md` 的写法。
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t3.py` 15/15、`tools/gate_t10.py` 9/9 通过；`sync_schema.py` / `gen_sdk.py --check` 同步；vendor 已装 `cdc5853`。
+
+## 渲染器 v0.9.1（Tab 留在字段；picker 键盘行与输入框自动补全）— 2026-12-28
+
+- [x] fluxen `ae7b6e8`（tag `v0.9.1`，协议 19 不变，ADR 0107，纯客户端）：picker 菜单可键盘操作（根可聚焦、Tab/Shift+Tab 移动 `.active` 行并循环、折叠 picker 首次 Tab 打开、Enter 打开或选择、Escape 关闭、行 `mousedown` 阻止失焦）；文本类输入框消费 Tab（无候选时多行插 `\t`、单行吞掉）；输入框 `children` 模板里的菜单 picker 作为候选列表，Tab/Shift+Tab 移活动行且 DOM 焦点留在输入控件，Enter（有活动行时）或点击接受行可见标签并按普通变更路径写值，接受或键入后清活动行。仅 `crates/ui_core/src/widgets/{autocomplete,input,picker,mod}.rs` 变化；`crates/accrete`、`crates/content` 与 v0.9.0 无差异。
+- [x] `tools/vendor.py fetch --tag v0.9.1` 装到 `rev ae7b6e8`（CI 构建字节）：`ui_leptos-20acdc8db9324946.js` 74 732 B、`ui_leptos-20acdc8db9324946_bg.wasm` 3 586 204 B、`trait.css` 67 890 B、`component.css` 68 918 B，共 3 797 744 B；vendor 树只留这四件。
+- [x] schema / SDK / acc 编解码不变：`sync_schema` / `gen_sdk --check` 无漂移，`reflux/acc.py` 保持 `PROTOCOL_VERSION = 19`，`reflux/_acc.so` 不重建（`bindings/acc-py/Cargo.lock` 仍锁 `cdc5853`，accrete/content 源码未变）。
+- [x] 验证：`python3 -m unittest discover -s tests -t .` 724 例通过；`tools/gate_t0.py` 7/7 通过（served bytes 全部匹配 sha256）；reSKILL `tools/gate_extensions.py` 18/18 通过（Tab/Enter/点击候选、焦点保持、rank/comment 往返、控制台干净）。
