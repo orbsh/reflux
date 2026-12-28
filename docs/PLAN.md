@@ -499,7 +499,7 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] fluxen `3cfc598`（纯客户端，未切 tag）：picker 行的 `mousedown` 只在非交互落点上 `preventDefault`；落点在 `button`/`a`/`input`/`select`/`textarea`/`[contenteditable='true']` 内部时保留浏览器默认，行模板里的输入框才能被点击聚焦（重命名表单位于 picker 行内，见 reSKILL）。`tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev 3cfc598` 装入本地 vendor（四件 3,789,734 B）。
 - [x] 验证：reflux 725 例通过；reSKILL `tools/gate_extensions.py` 33/33 通过（重命名输入框点击聚焦、输入、Enter 保存）。
 
-## 渲染器 `87f6f45`（loom 收缩、picker 行态/圆角、text.truncate）— 2026-12-28
+## 渲染器 `47d0b1e`（loom 收缩、picker 行态/圆角、text.truncate）— 2026-12-28
 
-- [x] fluxen `87f6f45`（纯客户端，未切 tag）：`:where(.case)` 加 `min-width: 0`，loom 直接字段 `flex: 1 1 0; width: 0; min-width: 0`，直接按钮 `flex: 0 0 auto`（ADR 0105）；picker `.active` 类落到 `.picker-row` 包装层，默认 active 样式指向 `.picker-row.active`，hover/selected/行子节点圆角走 `--round`（ADR 0107）；`.text.truncate` 同时截断外层与 `.text-block` 行盒。`tools/vendor.py build --fluxen ../fluxen` 装入本地 vendor（四件 3,922,776 B）。
-- [x] 验证：reflux 725 例通过；reSKILL 264 单测、`gate_extensions.py` 36/36、`gate_thinking.py` 20/20 通过。
+- [x] fluxen `47d0b1e`（纯客户端，未切 tag）：`:where(.case)` 加 `min-width: 0`，loom 直接字段 `flex: 1 1 0; width: 0; min-width: 0`，直接按钮 `flex: 0 0 auto`（ADR 0105）；picker hover 洗色、`.active` 类与圆角都落到 `.picker-row` 包装层，默认 active 样式指向 `.picker-row.active`，hover/selected/行子节点圆角走 `--round`（ADR 0107），产品不再清内部 hover 洗色；`.text.truncate` 同时截断外层与 `.text-block` 行盒。`tools/vendor.py build --fluxen ../fluxen` 装入本地 vendor（四件 3,922,776 B）。
+- [x] 验证：reflux 725 例通过；reSKILL 264 单测、`gate_extensions.py` 36/36、`gate_thinking.py` 20/20、`gate_settings.py` 6/6 通过；fluxen `cargo test -p ui-core`（含 `picker_rows.rs`）通过。
