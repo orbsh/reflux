@@ -60,7 +60,7 @@ def login_screen(ctx, state):             # state: "login" | "signup" | "refused
     )
 ```
 
-登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。`auth` 只表示登录面本身：登录成功时框架清空它；凭据标记另有槽 `TOKEN_SLOT`（`reflux:token`），shell 用一个 `display: contents` 的读槽渲染。把 `auth` 放进模态层时，让 `frame(place="viewport", open=ctx.slot(AUTH_SLOT), dismiss=...)` 绑到这个槽即可：槽非空即显示，空即隐藏，点遮罩清空槽即关闭。
+登录面画在保留槽 `auth` 里——**不是整页**，因为 `create` 会替换整页。`auth` 只表示登录面本身：登录成功时框架清空它；凭据标记另有槽 `TOKEN_SLOT`（`reflux:token`），shell 用一个 `display: contents` 的读槽渲染。fluxen 的 `open` 是显式布尔读通道（frame ADR 0089），不从 body 槽非空推导；把 `auth` 放进模态层时，`frame(place="viewport", open=ctx.slot(AUTH_OPEN_SLOT), dismiss=...)` 的 `open` 绑到 reflux 的保留布尔槽 `AUTH_OPEN_SLOT`（`reflux:auth-open`），body 里的 `frame(source=ctx.slot(AUTH_SLOT))` 读登录面。框架打开登录面时同时写 `auth` 和 `auth-open`（后者是 `{source: {default: true}}` 节点，fluxen 的布尔读看到 true），登录成功同帧清空两者，登出/拒绝重写两者。
 
 ### 门：哪些东西要人
 

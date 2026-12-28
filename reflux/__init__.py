@@ -42,6 +42,7 @@ from .dests import Registry, RegistryError
 from .hooks import HookRejected, Hooks
 from .islands import IslandScope
 from .protocol import (
+    AUTH_OPEN_SLOT,
     AUTH_SLOT,
     AUTH_VERBS,
     BOOT_PATH,
@@ -110,6 +111,7 @@ __all__ = [  # noqa: PLE0604
     "ROUTES_SLOT",
     "HOST_EVENTS",
     "AUTH_SLOT",
+    "AUTH_OPEN_SLOT",
     "TOKEN_SLOT",
     "AUTH_VERBS",
     "LOGIN",

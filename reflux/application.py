@@ -77,6 +77,7 @@ from .dests import Registry
 from .hooks import Hooks
 from .islands import fragment_draw
 from .protocol import (
+    AUTH_OPEN_SLOT,
     AUTH_SLOT,
     AUTH_VERBS,
     FRAGMENT_PATH,
@@ -99,7 +100,7 @@ from .sdk import builders as h
 from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
-from .sdk.types import Accrete
+from .sdk.types import Accrete, Source
 from .server import CHANNEL, SIGN, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
@@ -1020,6 +1021,7 @@ class App:
         ctx.slot(AUTH_SLOT).set(
             h.frame(surface, h.text(note, variant="muted")) if note else surface
         )
+        ctx.slot(AUTH_OPEN_SLOT).set(h.frame(source=Source(default=True)))
 
     # --- authentication: the three verbs the venue owns ------------------------------------
 
@@ -1070,6 +1072,7 @@ class App:
         # and kept the surface (and its mask) open; it has its own slot now (`TOKEN_SLOT`).
         with ctx.turn():
             ctx.slot(AUTH_SLOT).set(None)
+            ctx.slot(AUTH_OPEN_SLOT).set(None)
             ctx.slot(TOKEN_SLOT).set(token_marker(token))
         pending = self.request_draw(device)
         if pending is not None:
@@ -1090,6 +1093,7 @@ class App:
         surface = await self._surface(ctx, "login")
         with ctx.turn():
             ctx.slot(AUTH_SLOT).set(surface)
+            ctx.slot(AUTH_OPEN_SLOT).set(h.frame(source=Source(default=True)))
             ctx.slot(TOKEN_SLOT).set(token_marker(""))
         pending = self.request_draw(device)
         if pending is not None:

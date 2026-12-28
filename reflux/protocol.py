@@ -104,6 +104,13 @@ HOST_EVENTS = ("connect", "location", "disconnect")
 # because the surface is a place in the page. Clearing it closes the surface — the slot is the state.
 AUTH_SLOT = "auth"
 
+# The explicit boolean visibility channel for a modal shell around `AUTH_SLOT`. Fluxen's frame
+# `open` is a boolean read channel (ADR 0089) and never derives visibility from its body slot being
+# non-empty; a shell binds `open` to this reserved slot while `source` reads the surface from
+# `AUTH_SLOT`. The framework writes a `{source: {default: open}}` node here so fluxen's boolean read
+# (`open_bool`) sees true/false; clearing the slot also hides the modal.
+AUTH_OPEN_SLOT = f"{RESERVED_PREFIX}auth-open"
+
 # The slot the client's credential marker is drawn into. It used to travel inside `auth`, which made
 # "the login surface is up" and "a credential was just issued" the same non-empty slot: a frame bound
 # to `auth` could not close on login. It is a marker, not surface content, so it has its own address;

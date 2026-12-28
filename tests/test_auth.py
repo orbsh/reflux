@@ -24,7 +24,7 @@ from reflux.application import create_app, App
 from reflux.auth import Auth, Cookie, Tokens
 from reflux.hooks import HookRejected
 from tests.fakes import run_sync
-from reflux.protocol import AUTH_SLOT, LOGIN, LOGOUT, SIGNUP, TOKEN_SLOT
+from reflux.protocol import AUTH_OPEN_SLOT, AUTH_SLOT, LOGIN, LOGOUT, SIGNUP, TOKEN_SLOT
 
 
 def with_login(verify: Any) -> App:
@@ -128,6 +128,13 @@ class TestTheGate(unittest.TestCase):
         surface = ops_on(channel, AUTH_SLOT)
         self.assertTrue(surface, "the refusal must draw the login surface")
         self.assertIn("auth-form", ids(surface[-1]["data"]))
+        opened = ops_on(channel, AUTH_OPEN_SLOT)
+        self.assertTrue(opened, "the refusal must open the modal visibility slot")
+        self.assertEqual(
+            ((opened[-1].get("data") or {}).get("source") or {}).get("default"),
+            True,
+            "the visibility node reads as a boolean true",
+        )
 
     def test_the_same_event_lands_once_a_login_bound_the_connection(self) -> None:
         app = with_login(verify)
@@ -150,6 +157,9 @@ class TestTheGate(unittest.TestCase):
         surface = ops_on(channel, AUTH_SLOT)
         self.assertTrue(surface, "login clears the surface slot")
         self.assertNotIn("data", surface[-1], "clearing is a `set` with no payload (ADR 0067)")
+        opened = ops_on(channel, AUTH_OPEN_SLOT)
+        self.assertTrue(opened, "login clears the modal visibility slot")
+        self.assertNotIn("data", opened[-1], "clearing is a `set` with no payload (ADR 0067)")
 
     def test_a_wrong_password_draws_the_surface_and_binds_nothing(self) -> None:
         app = with_login(verify)

@@ -503,3 +503,9 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] fluxen `47d0b1e`（纯客户端，未切 tag）：`:where(.case)` 加 `min-width: 0`，loom 直接字段 `flex: 1 1 0; width: 0; min-width: 0`，直接按钮 `flex: 0 0 auto`（ADR 0105）；picker hover 洗色、`.active` 类与圆角都落到 `.picker-row` 包装层，默认 active 样式指向 `.picker-row.active`，hover/selected/行子节点圆角走 `--round`（ADR 0107），产品不再清内部 hover 洗色；`.text.truncate` 同时截断外层与 `.text-block` 行盒。`tools/vendor.py build --fluxen ../fluxen` 装入本地 vendor（四件 3,922,776 B）。
 - [x] 验证：reflux 725 例通过；reSKILL 264 单测、`gate_extensions.py` 36/36、`gate_thinking.py` 20/20、`gate_settings.py` 6/6 通过；fluxen `cargo test -p ui-core`（含 `picker_rows.rs`）通过。
+
+## 登录模态的显式布尔可见性槽（`AUTH_OPEN_SLOT`）— 2026-12-28
+
+- [x] `reflux.protocol.AUTH_OPEN_SLOT`（`reflux:auth-open`）与 `TOKEN_SLOT` 同属保留槽：fluxen 的 `frame.open` 是布尔读通道（ADR 0089），不能从 `auth` 里的登录面节点存在推导；框架在 `_open_auth` / `_logout` 同时写 `auth` 面与 `auth-open`（`{source:{default:true}}` 节点，fluxen `open_bool` 读为 true），登录成功的同一 `turn` 清空两者并写 `TOKEN_SLOT`。
+- [x] 测试 `tests/test_auth.py` 断言拒绝事件/登录分别写/清 `AUTH_OPEN_SLOT`；`docs/connection-and-login.md` 的模态示例改为 `open=ctx.slot(AUTH_OPEN_SLOT)` + 内层 `source=ctx.slot(AUTH_SLOT)`。
+- [x] 验证：reflux 725 例单测通过。
