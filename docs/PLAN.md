@@ -493,3 +493,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 ## landing 命名遍历 frame head — 2026-12-28
 
 - [x] `_name_landings` 的 dict 与 model 两条 walk 分支都补上 `head` 字段（原只走 `children`），frame head 里的闭包 sink（如锚定弹层的 kebab head loom）能被命名并派发；`tests/test_landings.py::AHeadClosureIsNamed` 覆盖；725 例通过。
+
+## picker 行内控件保留 mousedown 默认 — 2026-12-28
+
+- [x] fluxen `3cfc598`（纯客户端，未切 tag）：picker 行的 `mousedown` 只在非交互落点上 `preventDefault`；落点在 `button`/`a`/`input`/`select`/`textarea`/`[contenteditable='true']` 内部时保留浏览器默认，行模板里的输入框才能被点击聚焦（重命名表单位于 picker 行内，见 reSKILL）。`tools/vendor.py install --dist ../fluxen/crates/ui_leptos/dist --rev 3cfc598` 装入本地 vendor（四件 3,789,734 B）。
+- [x] 验证：reflux 725 例通过；reSKILL `tools/gate_extensions.py` 33/33 通过（重命名输入框点击聚焦、输入、Enter 保存）。
