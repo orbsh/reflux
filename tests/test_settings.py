@@ -263,7 +263,7 @@ class TestThePage(unittest.TestCase):
         looms = [node for node in self.walk(self.drawn()) if node.get("type") == "loom"]
         self.assertEqual(len(looms), 1)
         loom = looms[0]
-        self.assertEqual(loom["sink"], {"dest": settings.CONFIG, "path": "/", "scope": "both"})
+        self.assertEqual(loom["sink"], {"dest": settings.CONFIG, "merge": True, "scope": "both"})
         self.assertEqual(loom["attrs"]["submit"], ["change"])
         self.assertEqual(loom["attrs"]["reset"], "keep")
 

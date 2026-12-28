@@ -44,7 +44,7 @@ def local_text(slot: str, *, id: str):
     holds the Outflow-shaped wrapper an in-page `local` emit writes, so the payload itself is one
     level in. A `Source` is the read's whole address, so the scope rides inside it.
     """
-    return h.text(source=Source(slot=slot, scope="local", path="/data"), id=id)
+    return h.text(source=Source(slot=slot, scope="local", path="$.data"), id=id)
 
 
 def tree():

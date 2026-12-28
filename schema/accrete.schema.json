@@ -1601,12 +1601,9 @@
             "null"
           ]
         },
-        "path": {
-          "description": "JSON Pointer into the target value. Only a `scope: local` write uses it: it names the member this node\nowns, and the rest of the object is left alone.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "merge": {
+          "description": "Local half only (ADR 0106): merge the payload object's members into the root of the `vals`\nslot value (siblings kept; a `null` member removes that key), instead of storing the\n`Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.",
+          "type": "boolean"
         },
         "scope": {
           "$ref": "#/$defs/Scope"
@@ -1652,11 +1649,7 @@
       "properties": {
         "default": true,
         "path": {
-          "description": "JSON Pointer into the slot's value (ADR 0008): the shape belongs to the\nproducer, the read picks one field out of it. ADR 0031 is silent on\nextraction — it is orthogonal to the address, so it stays.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "A data path expression over the slot's value (ADR 0106): a string expression (`$.a.b`) or a\nJSON literal template (`{a: \"$.b\"}`) evaluated with `$` bound to the value the channel\ncarries. The shape belongs to the producer, the read adapts it."
         },
         "scope": {
           "$ref": "#/$defs/Scope"

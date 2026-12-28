@@ -125,8 +125,8 @@ class UnionTest(unittest.TestCase):
             "constant": {"default": "x"},
             "slot": {"slot": "notice"},
             "both": {"slot": "draft", "scope": "both"},
-            "local+path": {"slot": "chan", "scope": "local", "path": "/data"},
-            "whole": {"slot": "s", "scope": "local", "default": "0", "path": "/n"},
+            "local+path": {"slot": "chan", "scope": "local", "path": "$.data"},
+            "whole": {"slot": "s", "scope": "local", "default": "0", "path": "$.n"},
         }
         for name, entry in reads.items():
             with self.subTest(read=name):
@@ -135,7 +135,7 @@ class UnionTest(unittest.TestCase):
         writes = {
             "dest": {"dest": "save"},
             "both": {"dest": "draft", "scope": "both"},
-            "local+path": {"dest": "chan", "scope": "local", "path": "/data"},
+            "local+merge": {"dest": "chan", "scope": "local", "merge": True},
         }
         for name, entry in writes.items():
             with self.subTest(write=name):
@@ -296,8 +296,8 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(sdk.dump(sdk.loom(sink="compose"))["sink"],
                          {"dest": "compose", "scope": "remote"})
         # A local landing is the loom's too: one draw, one write, the reset still applies.
-        local = sdk.dump(sdk.loom(sink=sdk.Sink(dest="__CONFIG__", scope="local", path="/")))
-        self.assertEqual(local["sink"], {"dest": "__CONFIG__", "path": "/", "scope": "local"})
+        local = sdk.dump(sdk.loom(sink=sdk.Sink(dest="__CONFIG__", scope="local", merge=True)))
+        self.assertEqual(local["sink"], {"dest": "__CONFIG__", "merge": True, "scope": "local"})
         self.assertEqual(sdk.dump(sdk.picker(options=Slot("rows")))["options"],
                          {"scope": "remote", "slot": "rows"})
         self.assertEqual(sdk.dump(sdk.input(placeholder="写点什么"))["placeholder"],
@@ -333,8 +333,8 @@ class ProfileTest(unittest.TestCase):
     def test_a_value_carries_its_scope_and_path(self):
         # ADR 0031 §1: scope rides the value, so a local read is a `Source`, not a second keyword.
         self.assertEqual(
-            sdk.dump(sdk.text(source=sdk.Source(slot="chan", scope="local", path="/data")))["source"],
-            {"path": "/data", "scope": "local", "slot": "chan"},
+            sdk.dump(sdk.text(source=sdk.Source(slot="chan", scope="local", path="$.data")))["source"],
+            {"path": "$.data", "scope": "local", "slot": "chan"},
         )
         self.assertEqual(sdk.dump(sdk.text(source=sdk.Source(slot="chan")))["source"],
                          {"scope": "remote", "slot": "chan"})

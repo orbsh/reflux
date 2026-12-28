@@ -229,7 +229,7 @@ impl TextVariant {
 
 
 const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
-const SINK_ORDER: &[&str] = &["dest", "path", "scope"];
+const SINK_ORDER: &[&str] = &["dest", "merge", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
 pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, place: Option<&str>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {

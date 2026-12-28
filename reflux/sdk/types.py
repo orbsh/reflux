@@ -263,9 +263,9 @@ class Sink(BaseModel):
         extra='forbid',
     )
     dest: str | None = None
-    path: str | None = Field(
+    merge: bool | None = Field(
         None,
-        description='JSON Pointer into the target value. Only a `scope: local` write uses it: it names the member this node\nowns, and the rest of the object is left alone.',
+        description="Local half only (ADR 0106): merge the payload object's members into the root of the `vals`\nslot value (siblings kept; a `null` member removes that key), instead of storing the\n`Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.",
     )
     scope: Scope = 'remote'
 
@@ -282,9 +282,9 @@ class Source(BaseModel):
         extra='forbid',
     )
     default: Any | None = None
-    path: str | None = Field(
+    path: Any | None = Field(
         None,
-        description="JSON Pointer into the slot's value (ADR 0008): the shape belongs to the\nproducer, the read picks one field out of it. ADR 0031 is silent on\nextraction — it is orthogonal to the address, so it stays.",
+        description='A data path expression over the slot\'s value (ADR 0106): a string expression (`$.a.b`) or a\nJSON literal template (`{a: "$.b"}`) evaluated with `$` bound to the value the channel\ncarries. The shape belongs to the producer, the read adapts it.',
     )
     scope: Scope = 'remote'
     slot: str | None = None
@@ -477,13 +477,14 @@ class GlyphAttr(BaseModel):
         None, description='Gear radial spokes; absent = 0.'
     )
     spores: conint(ge=0) | None = Field(
-        None, description='Gear inner circular cut-outs; absent = 5 (0 turns them off).'
+        None,
+        description='Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.',
     )
     stroke: float | None = Field(
-        None, description='Stroke thickness on the 24-unit viewBox; absent = 2.4.'
+        None, description='Stroke thickness on the 24-unit viewBox; absent = 1.6.'
     )
     teeth: conint(ge=0) | None = Field(
-        None, description='Gear tooth count; absent = 12.'
+        None, description='Gear tooth count; absent = 8.'
     )
     tooth: GlyphTooth | None = Field(
         None, description='Gear tooth profile; absent = square.'

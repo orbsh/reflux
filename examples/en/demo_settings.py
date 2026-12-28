@@ -8,7 +8,7 @@ renderer mirrors scalar members onto the document root as `data-<member>`, where
 (`TOKENS` in `www/static/reflux.js`) turns them into `:root` custom properties. So this page adds no frame
 and no verb:
 
-1. **write**: one group's outlet, `Sink(dest="__CONFIG__", scope="both", path="/")` — `both` is "assign
+1. **write**: one group's outlet, `Sink(dest="__CONFIG__", scope="both", merge=True)` — `both` is "assign
    locally and mirror the change up" (fluxen ADR 0031 §1), and a group has one outlet, so this requirement
    has no other legal shape;
 2. **remember**: `demo_app` hands the uplink to `on_config`, which whitelists, checks ranges, merges, and
@@ -612,7 +612,7 @@ def page(ctx: Context, match) -> Accrete:
                 grid={"grid-template-rows": f"auto repeat({len(groups)}, auto)", "gap": "14px"},
                 id="config-rows",
             ),
-            sink=Sink(dest=CONFIG, scope="both", path="/"),
+            sink=Sink(dest=CONFIG, scope="both", merge=True),
             submit=["change"],
             reset="keep",
             id="config-form",

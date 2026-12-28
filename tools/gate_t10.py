@@ -77,7 +77,7 @@ wire.create(*_page_nodes("/")),  # the app's own page root: markers and all
         (
             "local binding",
             wire.draw(
-wire.create(h.frame(h.text(source=Source(slot="chan", scope="local", path="/data"), id="local-echo"), id="root"))),
+wire.create(h.frame(h.text(source=Source(slot="chan", scope="local", path="$.data"), id="local-echo"), id="root"))),
         ),
     ]
 

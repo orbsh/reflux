@@ -196,7 +196,7 @@ class TestTheNode(unittest.TestCase):
         refused(
             self,
             frame(hand("create", {"type": "loom", "sink": {"slot": "s"}})),
-            "'slot' is not a field of a sink (dest/path/scope)",
+            "'slot' is not a field of a sink (dest/merge/scope)",
         )
         refused(
             self,

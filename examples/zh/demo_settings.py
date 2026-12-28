@@ -5,7 +5,7 @@
 （生产端）在后；渲染器再把标量成员镜像成文档根上的 `data-<member>`，浏览器侧的表（`www/static/reflux.js`
 的 `TOKENS`）把它们落到 `:root` 的自定义属性。所以这一页没有新帧、没有新动作：
 
-1. **写**：一个组的出口 `Sink(dest="__CONFIG__", scope="both", path="/")`——`both` 是"本地先改、同时
+1. **写**：一个组的出口 `Sink(dest="__CONFIG__", scope="both", merge=True)`——`both` 是"本地先改、同时
    上行"（fluxen ADR 0031 §1），一个组只有一个出口，所以这条需求没有别的合法形状。
 2. **记**：`demo_app` 把上行交给 `on_config`，这里做白名单 + 值域校验 + 合并，随后节流落盘。
 3. **起始值**：每台设备第一次被画时，外框把已存对象先 `set` 进这个槽，所以新连接、刷新、换设备的第一帧
@@ -592,7 +592,7 @@ def page(ctx: Context, match) -> Accrete:
                 grid={"grid-template-rows": f"auto repeat({len(groups)}, auto)", "gap": "14px"},
                 id="config-rows",
             ),
-            sink=Sink(dest=CONFIG, scope="both", path="/"),
+            sink=Sink(dest=CONFIG, scope="both", merge=True),
             submit=["change"],
             reset="keep",
             id="config-form",
