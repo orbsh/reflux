@@ -514,3 +514,10 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] `bindings/acc-py` 锁跟到 acc `aa1594b`（v0.11.0，wire 11）：`acc` / `acc_derive` 0.10.11 → 0.11.0；fluxen 锁保持在 `cdc5853`（accrete/content 源码未变）。wire 11 重排了 schema 变长 kind（18 vint/19 str/20 bytes/21 list/22 map/23 struct/24 enum/25 variant/26 ref）并加闭集 enum kind；fluxen 帧是无版本字节的 acc variant 帧，reflux 侧无 golden/schema 变化。
 - [x] `tools/build_acc.py` 重建 `reflux/_acc.so`；`tests.test_acc` 10 例通过。
+
+## 渲染器 v0.9.6（预置 glyph、打字尾标、tiles 自动滚动）— 2026-12-29
+
+- [x] fluxen `04b77d9`（tag `v0.9.6`，协议 20，ADR 0109/0110）：`glyph` 改为 51 个预置动画 SVG 图标的闭集 `GlyphPreset`，`GlyphAttr` 为 `{class, selector, preset, size}`（生成几何、缓存与渐变 defs id 删除）；`TextAttr.tail` 改为闭集打字尾标；`tiles` 按流向自动滚动，`entry` 把 `attrs.selector` 渲染为 `data-selector`；`stage /send` 走逐 peer codec 广播。
+- [x] `tools/vendor.py fetch --tag v0.9.6` 装到 `rev 04b77d9`（CI 构建字节）：`ui_leptos-5ae8bafbe8420990.js` 74,732 B、`ui_leptos-5ae8bafbe8420990_bg.wasm` 3,739,893 B、`trait.css` 67,890 B、`component.css` 88,205 B，共 3,970,720 B；vendor 树只留这四件。
+- [x] schema / SDK 已在 `cf0efc1`、`926d099` 跟到 fluxen preset glyphs（含三次预置删除）；`sync_schema` 无漂移，`gen_sdk.py --check` 通过；`reflux/acc.py` 保持 `PROTOCOL_VERSION = 20`；`bindings/acc-py` 版本随本释放升到 0.6.13 后重建 `reflux/_acc.so`（2,221,216 B，`build_acc.py --check` up to date）。
+- [x] 验证：reflux `python3 -m unittest discover -s tests -t .` 725 例通过；`tools/gate_t0.py` 7/7（served bytes 全部匹配 `versions.json`）；托管应用 reSKILL `tools/gate_thinking.py` 20/20、`tools/gate_jobs.py` 8/8 通过。
