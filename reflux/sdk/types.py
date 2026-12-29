@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphEffect", "GlyphForm", "GlyphShape", "GlyphTooth", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextAttr", "Throttle", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Text", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -109,26 +109,61 @@ class FieldModel(BaseModel):
     )
 
 
-class GlyphEffect(Enum):
-    breathe = 'breathe'
-    blink = 'blink'
-    spin = 'spin'
-
-
-class GlyphForm(Enum):
-    circle = 'circle'
-    square = 'square'
-
-
-class GlyphShape(Enum):
-    ring = 'ring'
-    gear = 'gear'
-    block = 'block'
-
-
-class GlyphTooth(Enum):
-    square = 'square'
-    pointed = 'pointed'
+class GlyphPreset(Enum):
+    tool = 'tool'
+    workflow = 'workflow'
+    search = 'search'
+    thinking = 'thinking'
+    streaming = 'streaming'
+    document = 'document'
+    code = 'code'
+    database = 'database'
+    voice = 'voice'
+    browser = 'browser'
+    image = 'image'
+    inference = 'inference'
+    memory = 'memory'
+    done = 'done'
+    retry = 'retry'
+    retry_warn = 'retry_warn'
+    rate_limit = 'rate_limit'
+    upload = 'upload'
+    download = 'download'
+    cloud_sync = 'cloud_sync'
+    save = 'save'
+    verify = 'verify'
+    send = 'send'
+    export = 'export'
+    reconnect = 'reconnect'
+    live = 'live'
+    record_mic = 'record_mic'
+    record_video = 'record_video'
+    notify = 'notify'
+    locate = 'locate'
+    delete = 'delete'
+    connect = 'connect'
+    boost = 'boost'
+    pairing = 'pairing'
+    pay = 'pay'
+    bill = 'bill'
+    analytics = 'analytics'
+    metrics = 'metrics'
+    write = 'write'
+    sort = 'sort'
+    translate = 'translate'
+    archive = 'archive'
+    approve = 'approve'
+    delivery = 'delivery'
+    deploy = 'deploy'
+    security = 'security'
+    biometric = 'biometric'
+    alert = 'alert'
+    merge = 'merge'
+    container = 'container'
+    key = 'key'
+    polish = 'polish'
+    swipe = 'swipe'
+    maintenance = 'maintenance'
 
 
 class HeaderSide(Enum):
@@ -342,18 +377,13 @@ class SubmitSet(RootModel[SubmitMode | list[SubmitMode]]):
     )
 
 
-class TextAttr(BaseModel):
-    class_: list[str] | None = Field(None, alias='class')
-    format: str | None = None
-    live: bool | None = Field(
-        None,
-        description='Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;\nused when a sibling component (a `glyph`) shows the moving indicator. Absent = false.',
-    )
-    selector: str | None = None
-    tail: str | None = Field(
-        None,
-        description='Streaming tail indicator while text changes (block, gear, ring); omitted when absent.',
-    )
+class TextTailPreset(Enum):
+    dot = 'dot'
+    bar = 'bar'
+    sparkle = 'sparkle'
+    ring = 'ring'
+    block = 'block'
+    dots = 'dots'
 
 
 class Throttle(BaseModel):
@@ -361,6 +391,16 @@ class Throttle(BaseModel):
         extra='forbid',
     )
     throttle: conint(ge=0)
+
+
+class TileViewSource(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    default: Any | None = None
+    path: Any | None = None
+    scope: Scope | None = None
+    slot: str | None = None
 
 
 class ToggleOpen(BaseModel):
@@ -449,45 +489,12 @@ class Emit(RootModel[Debounce | Throttle]):
 
 class GlyphAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
-    effect: GlyphEffect | None = Field(
-        None,
-        description="Motion effect; absent = shape's default (ring/breathe, gear/spin, block/blink).",
-    )
-    fill: bool | None = Field(
-        None,
-        description='Paint the closed shape; absent = false for ring/gear, true for block.',
-    )
-    form: GlyphForm | None = Field(
-        None,
-        description='Ring geometry: circle or square; absent = circle (square for block).',
-    )
-    gradient: bool | None = Field(
-        None,
-        description='Use a `currentColor` → transparent gradient paint; absent = false.',
+    preset: GlyphPreset | None = Field(
+        None, description='Preset icon; absent = `thinking`.'
     )
     selector: str | None = None
-    shape: GlyphShape | None = Field(
-        None,
-        description='Shape: ring, gear, or block (a filled square alias). Absent = ring.',
-    )
     size: str | None = Field(
         None, description='CSS length for both sides; absent = `1em`.'
-    )
-    spokes: conint(ge=0) | None = Field(
-        None, description='Gear radial spokes; absent = 0.'
-    )
-    spores: conint(ge=0) | None = Field(
-        None,
-        description='Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.',
-    )
-    stroke: float | None = Field(
-        None, description='Stroke thickness on the 24-unit viewBox; absent = 1.6.'
-    )
-    teeth: conint(ge=0) | None = Field(
-        None, description='Gear tooth count; absent = 8.'
-    )
-    tooth: GlyphTooth | None = Field(
-        None, description='Gear tooth profile; absent = square.'
     )
 
 
@@ -559,11 +566,18 @@ class Spot(BaseModel):
     v: SpotV
 
 
-class Text(BaseModel):
-    attrs: TextAttr | None = None
-    id: str | None = None
-    source: Source | None = None
-    type: Literal['text'] = 'text'
+class TextAttr(BaseModel):
+    class_: list[str] | None = Field(None, alias='class')
+    format: str | None = None
+    live: bool | None = Field(
+        None,
+        description='Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;\nused when a sibling component (a `glyph`) shows the moving indicator. Absent = false.',
+    )
+    selector: str | None = None
+    tail: TextTailPreset | None = Field(
+        None,
+        description='Typing-cursor preset while text changes (`dot`, `bar`, `sparkle`, `ring`, `block`, `dots`);\nomitted when absent.',
+    )
 
 
 class TilesAttr(BaseModel):
@@ -604,6 +618,10 @@ class TilesAttr(BaseModel):
     step: Step | None = Field(
         None,
         description='What advances the window. Only meaningful with a `window`: a stepper with nothing to step is\na frame error at load, not a clock that ticks for nobody.',
+    )
+    view: TileViewSource | None = Field(
+        None,
+        description='Generic row query state (ADR 0108): sort keys, filter predicate and paging over the\n`tiles` list. The value is read through the ordinary `Source` rules, with a local default\nscope because view state is page-local unless a host publishes it; `default` carries the\ninitial view (or the whole literal when no `slot` is named). Absent = identity view.',
     )
     window: Window | None = Field(
         None,
@@ -682,6 +700,13 @@ class PickerAttr(BaseModel):
         description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
     )
     selector: str | None = None
+
+
+class Text(BaseModel):
+    attrs: TextAttr | None = None
+    id: str | None = None
+    source: Source | None = None
+    type: Literal['text'] = 'text'
 
 
 class Button(BaseModel):
@@ -921,8 +946,8 @@ Source.model_rebuild()
 Stamp.model_rebuild()
 Step1.model_rebuild()
 Step2.model_rebuild()
-TextAttr.model_rebuild()
 Throttle.model_rebuild()
+TileViewSource.model_rebuild()
 ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
@@ -933,11 +958,12 @@ Image.model_rebuild()
 LoomAttr.model_rebuild()
 Path.model_rebuild()
 Spot.model_rebuild()
-Text.model_rebuild()
+TextAttr.model_rebuild()
 TilesAttr.model_rebuild()
 FrameAttr.model_rebuild()
 Glyph.model_rebuild()
 PickerAttr.model_rebuild()
+Text.model_rebuild()
 Button.model_rebuild()
 Entry.model_rebuild()
 Frame.model_rebuild()

@@ -130,6 +130,7 @@ def tiles(
     rules: list[Rule | str] | None = None,
     selector: str | None = None,
     step: Step | dict[str, Any] | None = None,
+    view: TileViewSource | dict[str, Any] | None = None,
     window: Window | dict[str, Any] | None = None,
     source: Any = None,
     items: list[Accrete] | None = None,
@@ -137,7 +138,7 @@ def tiles(
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, window=window), variant, 'tiles')
+    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, view=view, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, children=list(children) or None, id=id, items=items), Tiles)
 
@@ -299,7 +300,7 @@ def text(
     format: str | None = None,
     live: bool | None = None,
     selector: str | None = None,
-    tail: str | None = None,
+    tail: TextTailPreset | str | None = None,
     source: Any = None,
     id: str | None = None,
     variant: str | None = None,
@@ -323,20 +324,11 @@ def stamp(
 def glyph(
     *,
     classes: list[str] | str | None = None,
-    effect: GlyphEffect | str | None = None,
-    fill: bool | None = None,
-    form: GlyphForm | str | None = None,
-    gradient: bool | None = None,
+    preset: GlyphPreset | str | None = None,
     selector: str | None = None,
-    shape: GlyphShape | str | None = None,
     size: str | None = None,
-    spokes: int | None = None,
-    spores: int | None = None,
-    stroke: float | None = None,
-    teeth: int | None = None,
-    tooth: GlyphTooth | str | None = None,
     id: str | None = None,
 ) -> Glyph:
     """Build a `glyph` node (the wire type `glyph`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, effect=effect, fill=fill, form=form, gradient=gradient, selector=selector, shape=shape, size=size, spokes=spokes, spores=spores, stroke=stroke, teeth=teeth, tooth=tooth)
+    attrs = drop_none(**{'class': as_classes(classes)}, preset=preset, selector=selector, size=size)
     return parse(drop_none(type='glyph', attrs=attrs, id=id), Glyph)

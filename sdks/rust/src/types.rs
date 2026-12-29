@@ -473,7 +473,7 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, view: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -514,6 +514,9 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     }
     if let Some(v) = step {
         put(&mut attrs, "step", v.clone());
+    }
+    if let Some(v) = view {
+        put(&mut attrs, "view", v.clone());
     }
     if let Some(v) = window {
         put(&mut attrs, "window", v.clone());
@@ -897,7 +900,7 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
 }
 
 /// Build a `text` node (the wire type `text`).
-pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, live: Option<bool>, selector: Option<&str>, tail: Option<&str>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
+pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, live: Option<bool>, selector: Option<&str>, tail: Option<Value>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -919,7 +922,7 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
         put(&mut attrs, "selector", s(v));
     }
     if let Some(v) = tail {
-        put(&mut attrs, "tail", s(v));
+        put(&mut attrs, "tail", v.clone());
     }
     let source = read(source, value);
     let mut node = Map::new();
@@ -950,7 +953,7 @@ pub fn stamp(data: Option<Value>, name: Option<&str>) -> Value {
 }
 
 /// Build a `glyph` node (the wire type `glyph`).
-pub fn glyph(classes: Option<&[&str]>, effect: Option<Value>, fill: Option<bool>, form: Option<Value>, gradient: Option<bool>, selector: Option<&str>, shape: Option<Value>, size: Option<&str>, spokes: Option<i64>, spores: Option<i64>, stroke: Option<f64>, teeth: Option<i64>, tooth: Option<Value>, id: Option<&str>) -> Value {
+pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, selector: Option<&str>, size: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -959,41 +962,14 @@ pub fn glyph(classes: Option<&[&str]>, effect: Option<Value>, fill: Option<bool>
     if !class_list.is_empty() {
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
-    if let Some(v) = effect {
-        put(&mut attrs, "effect", v.clone());
-    }
-    if let Some(v) = fill {
-        put(&mut attrs, "fill", Value::Bool(v));
-    }
-    if let Some(v) = form {
-        put(&mut attrs, "form", v.clone());
-    }
-    if let Some(v) = gradient {
-        put(&mut attrs, "gradient", Value::Bool(v));
+    if let Some(v) = preset {
+        put(&mut attrs, "preset", v.clone());
     }
     if let Some(v) = selector {
         put(&mut attrs, "selector", s(v));
     }
-    if let Some(v) = shape {
-        put(&mut attrs, "shape", v.clone());
-    }
     if let Some(v) = size {
         put(&mut attrs, "size", s(v));
-    }
-    if let Some(v) = spokes {
-        put(&mut attrs, "spokes", Value::from(v));
-    }
-    if let Some(v) = spores {
-        put(&mut attrs, "spores", Value::from(v));
-    }
-    if let Some(v) = stroke {
-        put(&mut attrs, "stroke", Value::from(v));
-    }
-    if let Some(v) = teeth {
-        put(&mut attrs, "teeth", Value::from(v));
-    }
-    if let Some(v) = tooth {
-        put(&mut attrs, "tooth", v.clone());
     }
     let mut node = Map::new();
     if !attrs.is_empty() {

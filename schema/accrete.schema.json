@@ -592,7 +592,7 @@
       "type": "object"
     },
     "Glyph": {
-      "description": "A generated SVG glyph: the geometry (and its cache key) is parameters, the motion is an\northogonal effect. See ADR 0104.",
+      "description": "A preset animated SVG glyph. See ADR 0109 (replacing ADR 0104's generated geometry).",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -624,41 +624,16 @@
             "null"
           ]
         },
-        "effect": {
+        "preset": {
           "anyOf": [
             {
-              "$ref": "#/$defs/GlyphEffect"
+              "$ref": "#/$defs/GlyphPreset"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Motion effect; absent = shape's default (ring/breathe, gear/spin, block/blink)."
-        },
-        "fill": {
-          "description": "Paint the closed shape; absent = false for ring/gear, true for block.",
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "form": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/GlyphForm"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Ring geometry: circle or square; absent = circle (square for block)."
-        },
-        "gradient": {
-          "description": "Use a `currentColor` → transparent gradient paint; absent = false.",
-          "type": [
-            "boolean",
-            "null"
-          ]
+          "description": "Preset icon; absent = `thinking`."
         },
         "selector": {
           "type": [
@@ -666,104 +641,73 @@
             "null"
           ]
         },
-        "shape": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/GlyphShape"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Shape: ring, gear, or block (a filled square alias). Absent = ring."
-        },
         "size": {
           "description": "CSS length for both sides; absent = `1em`.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "spokes": {
-          "description": "Gear radial spokes; absent = 0.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "spores": {
-          "description": "Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "stroke": {
-          "description": "Stroke thickness on the 24-unit viewBox; absent = 1.6.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "teeth": {
-          "description": "Gear tooth count; absent = 8.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "tooth": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/GlyphTooth"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Gear tooth profile; absent = square."
         }
       },
       "type": "object"
     },
-    "GlyphEffect": {
-      "description": "The three motion effects a glyph (and a text tail) can run: breathe, blink, spin.",
+    "GlyphPreset": {
+      "description": "The preset animated icons a `glyph` node can draw. The artwork and motion live in\n`ui_core::components::glyph` and `component.css`; the wire only names the preset.",
       "enum": [
-        "breathe",
-        "blink",
-        "spin"
-      ],
-      "type": "string"
-    },
-    "GlyphForm": {
-      "description": "A ring's geometry: a circle or a square. With `fill: true` the square is the text block.",
-      "enum": [
-        "circle",
-        "square"
-      ],
-      "type": "string"
-    },
-    "GlyphShape": {
-      "description": "The three drawn shapes a `glyph` can be: a ring (circle or square outline/fill), a gear\n(teeth with optional inner spores and spokes), or a block (the filled square alias).",
-      "enum": [
-        "ring",
-        "gear",
-        "block"
-      ],
-      "type": "string"
-    },
-    "GlyphTooth": {
-      "description": "A gear tooth's profile: square (radial-sided) or pointed (the Rust-logo-like taper).",
-      "enum": [
-        "square",
-        "pointed"
+        "tool",
+        "workflow",
+        "search",
+        "thinking",
+        "streaming",
+        "document",
+        "code",
+        "database",
+        "voice",
+        "browser",
+        "image",
+        "inference",
+        "memory",
+        "done",
+        "retry",
+        "retry_warn",
+        "rate_limit",
+        "upload",
+        "download",
+        "cloud_sync",
+        "save",
+        "verify",
+        "send",
+        "export",
+        "reconnect",
+        "live",
+        "record_mic",
+        "record_video",
+        "notify",
+        "locate",
+        "delete",
+        "connect",
+        "boost",
+        "pairing",
+        "pay",
+        "bill",
+        "analytics",
+        "metrics",
+        "write",
+        "sort",
+        "translate",
+        "archive",
+        "approve",
+        "delivery",
+        "deploy",
+        "security",
+        "biometric",
+        "alert",
+        "merge",
+        "container",
+        "key",
+        "polish",
+        "swipe",
+        "maintenance"
       ],
       "type": "string"
     },
@@ -1869,14 +1813,30 @@
           ]
         },
         "tail": {
-          "description": "Streaming tail indicator while text changes (block, gear, ring); omitted when absent.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextTailPreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Typing-cursor preset while text changes (`dot`, `bar`, `sparkle`, `ring`, `block`, `dots`);\nomitted when absent."
         }
       },
       "type": "object"
+    },
+    "TextTailPreset": {
+      "description": "The six typing-cursor presets for `TextAttr.tail` (icons2). The markup and motion live in\n`ui_core::widgets::text` and `component.css`; the wire only names the preset.",
+      "enum": [
+        "dot",
+        "bar",
+        "sparkle",
+        "ring",
+        "block",
+        "dots"
+      ],
+      "type": "string"
     },
     "Throttle": {
       "additionalProperties": false,
@@ -1891,6 +1851,24 @@
       "required": [
         "throttle"
       ],
+      "type": "object"
+    },
+    "TileViewSource": {
+      "additionalProperties": false,
+      "description": "A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `Source`, except\nthat an omitted scope means `local` (view state belongs to the page by default).",
+      "properties": {
+        "default": true,
+        "path": true,
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "slot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "Tiles": {
@@ -2050,6 +2028,17 @@
             }
           ],
           "description": "What advances the window. Only meaningful with a `window`: a stepper with nothing to step is\na frame error at load, not a clock that ticks for nobody."
+        },
+        "view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TileViewSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Generic row query state (ADR 0108): sort keys, filter predicate and paging over the\n`tiles` list. The value is read through the ordinary `Source` rules, with a local default\nscope because view state is page-local unless a host publishes it; `default` carries the\ninitial view (or the whole literal when no `slot` is named). Absent = identity view."
         },
         "window": {
           "anyOf": [
