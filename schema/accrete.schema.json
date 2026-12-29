@@ -1751,6 +1751,104 @@
       },
       "type": "object"
     },
+    "Tag": {
+      "additionalProperties": false,
+      "description": "A path-valued tag with a producer-fed multi-level option menu (ADR 0111).",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TagAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "options": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Producer-written menu channel: `[\"option\", level, [[id, name], ...]]`."
+        },
+        "sink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sink"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current value: `[[id, name], ...]`."
+        }
+      },
+      "type": "object"
+    },
+    "TagAttr": {
+      "additionalProperties": false,
+      "description": "A tag's attrs: the displayed path capsule and the lazy option menu it opens.",
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "clearable": {
+          "description": "Draw the clear/delete control when a path is set (default true).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "leaf_only": {
+          "description": "Show only the leaf name in the capsule instead of the whole path (default false).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "placeholder": {
+          "description": "Text shown when the path is empty (default `＋`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Text": {
       "properties": {
         "attrs": {
@@ -2515,6 +2613,19 @@
       "properties": {
         "type": {
           "const": "glyph",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Tag",
+      "properties": {
+        "type": {
+          "const": "tag",
           "type": "string"
         }
       },

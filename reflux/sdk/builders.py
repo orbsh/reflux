@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "text", "tiles", "tree", "upload"]
+__all__ = ["addon", "button", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "tree", "upload"]
 
 def frame(
     *children: Accrete,
@@ -332,3 +332,23 @@ def glyph(
     """Build a `glyph` node (the wire type `glyph`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, preset=preset, selector=selector, size=size)
     return parse(drop_none(type='glyph', attrs=attrs, id=id), Glyph)
+
+
+def tag(
+    *,
+    classes: list[str] | str | None = None,
+    clearable: bool | None = None,
+    leaf_only: bool | None = None,
+    placeholder: str | None = None,
+    selector: str | None = None,
+    source: Any = None,
+    sink: Any = None,
+    options: Any = None,
+    id: str | None = None,
+) -> Tag:
+    """Build a `tag` node (the wire type `tag`)."""
+    attrs = drop_none(**{'class': as_classes(classes)}, clearable=clearable, leaf_only=leaf_only, placeholder=placeholder, selector=selector)
+    source = as_source(source)
+    sink = as_sink(sink)
+    options = as_source(options)
+    return parse(drop_none(type='tag', attrs=attrs, source=source, sink=sink, options=options, id=id), Tag)

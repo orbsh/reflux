@@ -242,6 +242,17 @@
         "source": true,
         "default": true
       }
+    },
+    "tag": {
+      "expose": true,
+      "positional": null,
+      "children": false,
+      "item": false,
+      "channels": {
+        "source": true,
+        "sink": true,
+        "default": true
+      }
     }
   }
 }

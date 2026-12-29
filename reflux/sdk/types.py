@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -374,6 +374,25 @@ class SubmitSet(RootModel[SubmitMode | list[SubmitMode]]):
     )
 
 
+class TagAttr(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    clearable: bool | None = Field(
+        None,
+        description='Draw the clear/delete control when a path is set (default true).',
+    )
+    leaf_only: bool | None = Field(
+        None,
+        description='Show only the leaf name in the capsule instead of the whole path (default false).',
+    )
+    placeholder: str | None = Field(
+        None, description='Text shown when the path is empty (default `＋`).'
+    )
+    selector: str | None = None
+
+
 class TextTailPreset(Enum):
     dot = 'dot'
     bar = 'bar'
@@ -561,6 +580,23 @@ class PickerKind(RootModel[PickerBare | PickerStated]):
 class Spot(BaseModel):
     h: SpotH
     v: SpotV
+
+
+class Tag(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    attrs: TagAttr | None = None
+    id: str | None = None
+    options: Source | None = Field(
+        None,
+        description='Producer-written menu channel: `["option", level, [[id, name], ...]]`.',
+    )
+    sink: Sink | None = None
+    source: Source | None = Field(
+        None, description='Current value: `[[id, name], ...]`.'
+    )
+    type: Literal['tag'] = 'tag'
 
 
 class TextAttr(BaseModel):
@@ -918,7 +954,7 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -943,6 +979,7 @@ Source.model_rebuild()
 Stamp.model_rebuild()
 Step1.model_rebuild()
 Step2.model_rebuild()
+TagAttr.model_rebuild()
 Throttle.model_rebuild()
 TileViewSource.model_rebuild()
 ToggleOpen.model_rebuild()
@@ -955,6 +992,7 @@ Image.model_rebuild()
 LoomAttr.model_rebuild()
 Path.model_rebuild()
 Spot.model_rebuild()
+Tag.model_rebuild()
 TextAttr.model_rebuild()
 TilesAttr.model_rebuild()
 FrameAttr.model_rebuild()

@@ -121,6 +121,14 @@ NODES: dict[str, dict] = {
             }
         ],
     },
+    # Native tag (fluxen ADR 0111): a path value plus a producer-fed option channel and a sink.
+    "tag": {
+        "type": "tag",
+        "attrs": {"placeholder": "添加标签", "leaf_only": False, "clearable": True},
+        "source": {"default": [["1", "待办"]]},
+        "options": {"slot": "gate.tag.options"},
+        "sink": {"dest": "gate.tag"},
+    },
     # A static tree (ADR 0063 + 0020): `children` are the roots — a row's `id` is its path — and
     # `items` are the row templates. The fixture takes the static form, the way `frame` does.
     "tree": {

@@ -977,3 +977,48 @@ pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, selector: Option<&
     put(&mut node, "type", s("glyph"));
     Value::Object(node)
 }
+
+/// Build a `tag` node (the wire type `tag`).
+pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<bool>, placeholder: Option<&str>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, options: Option<Source>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    let mut class_list: Vec<&str> = Vec::new();
+    if let Some(v) = classes {
+        class_list.extend_from_slice(v);
+    }
+    if !class_list.is_empty() {
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = clearable {
+        put(&mut attrs, "clearable", Value::Bool(v));
+    }
+    if let Some(v) = leaf_only {
+        put(&mut attrs, "leaf_only", Value::Bool(v));
+    }
+    if let Some(v) = placeholder {
+        put(&mut attrs, "placeholder", s(v));
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    let source = emit_read(source);
+    let sink = emit_write(sink);
+    let options = emit_read(options);
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if let Some(v) = options {
+        put(&mut node, "options", v.clone());
+    }
+    if let Some(v) = sink {
+        put(&mut node, "sink", v.clone());
+    }
+    if let Some(v) = source {
+        put(&mut node, "source", v.clone());
+    }
+    put(&mut node, "type", s("tag"));
+    Value::Object(node)
+}
