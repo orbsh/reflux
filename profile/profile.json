@@ -253,6 +253,18 @@
         "sink": true,
         "default": true
       }
+    },
+    "chart": {
+      "expose": true,
+      "positional": null,
+      "children": false,
+      "item": false,
+      "channels": {
+        "data": true,
+        "updates": true,
+        "sink": true,
+        "default": true
+      }
     }
   }
 }

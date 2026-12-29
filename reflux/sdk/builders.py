@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "tree", "upload"]
+__all__ = ["addon", "button", "chart", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "tree", "upload"]
 
 def frame(
     *children: Accrete,
@@ -352,3 +352,20 @@ def tag(
     sink = as_sink(sink)
     options = as_source(options)
     return parse(drop_none(type='tag', attrs=attrs, source=source, sink=sink, options=options, id=id), Tag)
+
+
+def chart(
+    *,
+    classes: list[str] | str | None = None,
+    selector: str | None = None,
+    data: Any = None,
+    updates: Any = None,
+    sink: Any = None,
+    id: str | None = None,
+) -> Chart:
+    """Build a `chart` node (the wire type `chart`)."""
+    attrs = drop_none(**{'class': as_classes(classes)}, selector=selector)
+    data = as_source(data)
+    updates = as_source(updates)
+    sink = as_sink(sink)
+    return parse(drop_none(type='chart', attrs=attrs, data=data, updates=updates, sink=sink, id=id), Chart)

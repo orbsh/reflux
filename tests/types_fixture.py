@@ -121,6 +121,14 @@ NODES: dict[str, dict] = {
             }
         ],
     },
+    # Native FoF chart (fluxen ADR 0112): payload/delta slots plus an interaction sink.
+    "chart": {
+        "type": "chart",
+        "attrs": {"class": ["chart"]},
+        "data": {"slot": "gate.chart"},
+        "updates": {"slot": "gate.chart_updates"},
+        "sink": {"dest": "gate.chart.select"},
+    },
     # Native tag (fluxen ADR 0111): a path value plus a producer-fed option channel and a sink.
     "tag": {
         "type": "tag",

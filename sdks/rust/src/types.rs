@@ -1022,3 +1022,39 @@ pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<
     put(&mut node, "type", s("tag"));
     Value::Object(node)
 }
+
+/// Build a `chart` node (the wire type `chart`).
+pub fn chart(classes: Option<&[&str]>, selector: Option<&str>, data: Option<Source>, updates: Option<Source>, sink: Option<Sink>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    let mut class_list: Vec<&str> = Vec::new();
+    if let Some(v) = classes {
+        class_list.extend_from_slice(v);
+    }
+    if !class_list.is_empty() {
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = selector {
+        put(&mut attrs, "selector", s(v));
+    }
+    let data = emit_read(data);
+    let updates = emit_read(updates);
+    let sink = emit_write(sink);
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = data {
+        put(&mut node, "data", v.clone());
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if let Some(v) = sink {
+        put(&mut node, "sink", v.clone());
+    }
+    if let Some(v) = updates {
+        put(&mut node, "updates", v.clone());
+    }
+    put(&mut node, "type", s("chart"));
+    Value::Object(node)
+}

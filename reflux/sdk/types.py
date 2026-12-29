@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Chart", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -35,6 +35,14 @@ class Align(Enum):
 class ButtonAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     oneshot: bool | None = False
+    selector: str | None = None
+
+
+class ChartAttr(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    class_: list[str] | None = Field(None, alias='class')
     selector: str | None = None
 
 
@@ -496,6 +504,18 @@ class Addon(BaseModel):
     type: Literal['addon'] = 'addon'
 
 
+class Chart(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    attrs: ChartAttr | None = None
+    data: Source | None = None
+    id: str | None = None
+    sink: Sink | None = None
+    updates: Source | None = None
+    type: Literal['chart'] = 'chart'
+
+
 class Emit(RootModel[Debounce | Throttle]):
     root: Debounce | Throttle = Field(
         ...,
@@ -954,13 +974,14 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag | Chart], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
 Accept.model_rebuild()
 AddonAttrs.model_rebuild()
 ButtonAttr.model_rebuild()
+ChartAttr.model_rebuild()
 ClassAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
@@ -986,6 +1007,7 @@ ToggleOpen.model_rebuild()
 TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
+Chart.model_rebuild()
 GlyphAttr.model_rebuild()
 Header.model_rebuild()
 Image.model_rebuild()

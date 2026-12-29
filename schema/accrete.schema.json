@@ -159,6 +159,81 @@
       },
       "type": "object"
     },
+    "Chart": {
+      "additionalProperties": false,
+      "description": "A native FoF chart (ADR 0112): in-process scene, state and interaction.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChartAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sink"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ChartAttr": {
+      "additionalProperties": false,
+      "description": "Attrs for the native FoF `chart` component: class and selector only. No inline style and no\nopaque module options; chart styling comes from the payload/style tokens, and the FoF table\nview is a fluxen `tiles` concern (ADR 0108 / 0112).",
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ClassAttr": {
       "properties": {
         "class": {
@@ -2626,6 +2701,19 @@
       "properties": {
         "type": {
           "const": "tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Chart",
+      "properties": {
+        "type": {
+          "const": "chart",
           "type": "string"
         }
       },

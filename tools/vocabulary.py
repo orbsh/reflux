@@ -38,8 +38,8 @@ TYPES_PATH = ROOT / "reflux" / "sdk" / "types.py"
 SHARED_FIELDS = {"type", "attrs", "source", "sink", "children", "item", "id"}
 # What stays hidden is decided by the profile (`style`): traits are classes, and `class` is a
 # builder keyword like any other. `selector` is data a producer must be able to write (ADR 0031 §4).
-CHANNELS = ("source", "data", "sink")
-READ_CHANNELS = ("source", "data")
+CHANNELS = ("source", "data", "updates", "sink")
+READ_CHANNELS = ("source", "data", "updates")
 
 
 class ModelError(SystemExit):
