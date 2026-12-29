@@ -51,8 +51,6 @@
     },
     "frame": {
       "card": "box is-card",
-      "message-user": "nogrow as-end primary box is-card",
-      "message-assistant": "nogrow as-start box is-card",
       "nav-bar": "pad-x-lg primary fill nav-bar",
       "scroll-page": "scrolly",
       "tool-row": "gap-sm span-all",
@@ -65,7 +63,7 @@
       "body": "pad-x-lg"
     },
     "tiles": {
-      "chat": "box ac-stretch gap scrolly",
+      "chat": "box ac-stretch gap",
       "stack": "grid rx-views gap-sm"
     }
   },

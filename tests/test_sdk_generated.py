@@ -215,14 +215,14 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(sdk.dump(sdk.frame(sdk.text("x"), variant="card"))["attrs"], {"class": ["box", "is-card"]})
         # A variant bundle splits into one class per name on the wire — the wire's `class` is a
         # list of classes, not a list of space-joined strings.
-        bubble = sdk.dump(sdk.frame(sdk.text("x"), variant="message-user"))["attrs"]
+        bar = sdk.dump(sdk.frame(sdk.text("x"), variant="nav-bar"))["attrs"]
         self.assertEqual(
-            bubble["class"],
-            ["nogrow", "as-end", "primary", "box", "is-card"],
+            bar["class"],
+            ["pad-x-lg", "primary", "fill", "nav-bar"],
         )
         self.assertEqual(sdk.dump(sdk.link("对话", href="/chat"))["attrs"], {"href": "/chat"})
         chat = sdk.dump(sdk.tiles(variant="chat"))["attrs"]
-        self.assertEqual(chat["class"], ["box", "ac-stretch", "gap", "scrolly"])
+        self.assertEqual(chat["class"], ["box", "ac-stretch", "gap"])
         with self.assertRaises(ValueError) as caught:
             sdk.text("x", variant="heading-9")
         self.assertIn("heading-1", str(caught.exception))  # the refusal lists the set

@@ -147,8 +147,6 @@ fn read(given: Option<Source>, constant: Option<&str>) -> Option<Value> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameVariant {
     Card,
-    MessageUser,
-    MessageAssistant,
     NavBar,
     ScrollPage,
     ToolRow,
@@ -165,8 +163,6 @@ impl FrameVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
             Self::Card => &["box", "is-card"],
-            Self::MessageUser => &["nogrow", "as-end", "primary", "box", "is-card"],
-            Self::MessageAssistant => &["nogrow", "as-start", "box", "is-card"],
             Self::NavBar => &["pad-x-lg", "primary", "fill", "nav-bar"],
             Self::ScrollPage => &["scrolly"],
             Self::ToolRow => &["gap-sm", "span-all"],
@@ -194,7 +190,7 @@ pub enum TilesVariant {
 impl TilesVariant {
     pub fn tokens(self) -> &'static [&'static str] {
         match self {
-            Self::Chat => &["box", "ac-stretch", "gap", "scrolly"],
+            Self::Chat => &["box", "ac-stretch", "gap"],
             Self::Stack => &["grid", "rx-views", "gap-sm"],
         }
     }
