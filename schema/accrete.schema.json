@@ -640,6 +640,17 @@
           "$ref": "#/$defs/Place",
           "description": "Where the body sits (ADR 0089). Absent = `inline`."
         },
+        "resize": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FrameResize"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An edge the user may drag to resize this box locally (ADR 0113). Absent = fixed size."
+        },
         "selector": {
           "type": [
             "string",
@@ -660,6 +671,31 @@
           "description": "`viewport` only: the body's width. Absent = whatever the class says.",
           "type": [
             "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FrameResize": {
+      "additionalProperties": false,
+      "description": "Browser-local frame resizing (ADR 0113): dragging the named edge changes the box's own\nwidth/height; no server round-trip. `min`/`max` are CSS pixels; absent means 24px / unbounded.",
+      "properties": {
+        "edge": {
+          "$ref": "#/$defs/ResizeEdge",
+          "default": "top"
+        },
+        "max": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min": {
+          "format": "double",
+          "type": [
+            "number",
             "null"
           ]
         }
@@ -1585,6 +1621,16 @@
         "keep",
         "clear",
         "default"
+      ],
+      "type": "string"
+    },
+    "ResizeEdge": {
+      "description": "Which edge of a frame is draggable (ADR 0113). The edge picks the axis too: top/bottom resize\nheight, left/right resize width.",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right"
       ],
       "type": "string"
     },

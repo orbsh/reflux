@@ -20,6 +20,7 @@ def frame(
     head_pos: Spot | dict[str, Any] | None = None,
     horizontal: bool | None = None,
     place: Place | str | None = None,
+    resize: FrameResize | dict[str, Any] | None = None,
     selector: str | None = None,
     width: str | None = None,
     left: str | None = None,
@@ -34,7 +35,7 @@ def frame(
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, place=place, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, place=place, resize=resize, selector=selector, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     open = as_open(open)

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Chart", "Emit", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Chart", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
 
 
 
@@ -291,6 +291,13 @@ class ResetMode(Enum):
     default = 'default'
 
 
+class ResizeEdge(Enum):
+    top = 'top'
+    bottom = 'bottom'
+    left = 'left'
+    right = 'right'
+
+
 class Rule(Enum):
     outer_horizontal = 'outer-horizontal'
     outer_vertical = 'outer-vertical'
@@ -523,6 +530,15 @@ class Emit(RootModel[Debounce | Throttle]):
     )
 
 
+class FrameResize(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    edge: ResizeEdge | None = ResizeEdge('top')
+    max: float | None = None
+    min: float | None = None
+
+
 class GlyphAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     preset: GlyphPreset | None = Field(
@@ -708,6 +724,10 @@ class FrameAttr(BaseModel):
     horizontal: bool | None = None
     place: Place | None = Field(
         None, description='Where the body sits (ADR 0089). Absent = `inline`.'
+    )
+    resize: FrameResize | None = Field(
+        None,
+        description='An edge the user may drag to resize this box locally (ADR 0113). Absent = fixed size.',
     )
     selector: str | None = None
     style: dict[str, Any] | None = Field(
@@ -1008,6 +1028,7 @@ TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
 Chart.model_rebuild()
+FrameResize.model_rebuild()
 GlyphAttr.model_rebuild()
 Header.model_rebuild()
 Image.model_rebuild()

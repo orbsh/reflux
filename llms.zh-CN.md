@@ -53,7 +53,7 @@ if __name__ == "__main__":
 
 | 构造器 | 位置参数 | 关键字（常用） | 对应 Fluxen 说明 |
 |:--|:--|:--|:--|
-| `frame` | `*children` | `id`、`source`、`sink`、`head`、`open`、`place`、`direction`、`dismiss`、`width`、`left/right/top/bottom`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 / §4 `frame` |
+| `frame` | `*children` | `id`、`source`、`sink`、`head`、`open`、`place`、`direction`、`dismiss`、`resize`、`width`、`left/right/top/bottom`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 / §4 `frame` |
 | `tiles` | `*children` | `id`、`source`、`items`、`variant`、`classes`、`dir`、`wrap`、`window`、`step`、`fields`、`header`、`selector` | §4 `tiles` |
 | `tree` | `*children` | `id`、`source`、`sink`、`items`、`classes`、`check`、`collapsed`、`deletable`、`draggable`、`guides`、`indent`、`selector` | §4 `tree` |
 | `entry` | `*children` | `id`、`horizontal`、`classes`、`selector` | §4 `entry` |
