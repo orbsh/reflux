@@ -539,6 +539,10 @@ class Image(BaseModel):
 
 
 class LoomAttr(BaseModel):
+    box: bool | None = Field(
+        None,
+        description='Shaped-loom box (ADR 0115): draws the card edge and uniform padding (`boxed`, since `box`\nis a Rust keyword).',
+    )
     class_: list[str] | None = Field(None, alias='class')
     enter_modifier: EnterModifier | None = Field(
         None,
@@ -555,6 +559,10 @@ class LoomAttr(BaseModel):
     sends: int | None = Field(
         None,
         description="How many sends this loom has: absent or `-1` = unlimited, `0` = locked from the start. Each send\ntakes one; at zero the loom's fields are disabled and it refuses to send (ADR 0032 §5).",
+    )
+    stack: bool | None = Field(
+        None,
+        description="Lay the loom's children as a vertical stack instead of one row.",
     )
     submit: SubmitSet | None = Field(
         None, description='When to send. Absent = `[enter]`.'

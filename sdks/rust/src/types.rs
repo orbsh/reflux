@@ -355,8 +355,11 @@ pub fn payload(value: Option<Value>) -> Value {
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, role: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], box: Option<bool>, classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, role: Option<&str>, sends: Option<i64>, stack: Option<bool>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
+    if let Some(v) = box {
+        put(&mut attrs, "box", Value::Bool(v));
+    }
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
@@ -378,6 +381,9 @@ pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option
     }
     if let Some(v) = sends {
         put(&mut attrs, "sends", Value::from(v));
+    }
+    if let Some(v) = stack {
+        put(&mut attrs, "stack", Value::Bool(v));
     }
     if let Some(v) = submit {
         put(&mut attrs, "submit", array(&v.iter().map(|item| s(*item)).collect::<Vec<Value>>()));

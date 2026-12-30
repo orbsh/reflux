@@ -71,12 +71,14 @@ def payload(
 
 def loom(
     *children: Accrete,
+    box: bool | None = None,
     classes: list[str] | str | None = None,
     enter_modifier: EnterModifier | str | None = None,
     flatten: bool | None = None,
     reset: ResetMode | str | None = None,
     role: str | None = None,
     sends: int | None = None,
+    stack: bool | None = None,
     submit: list[str] | str | None = None,
     source: Any = None,
     sink: Any = None,
@@ -84,7 +86,7 @@ def loom(
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, enter_modifier=enter_modifier, flatten=flatten, reset=reset, role=role, sends=sends, submit=as_set(submit))
+    attrs = drop_none(box=box, **{'class': as_classes(classes)}, enter_modifier=enter_modifier, flatten=flatten, reset=reset, role=role, sends=sends, stack=stack, submit=as_set(submit))
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, tag=tag), Loom)
