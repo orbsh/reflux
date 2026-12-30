@@ -407,12 +407,9 @@ class ProfileTest(unittest.TestCase):
             sdk.input(tag="q", children=["not a node"])
         with self.assertRaises(pydantic.ValidationError):
             sdk.parse({"type": "input", "children": [{"type": "nope"}]})
-        # Picker's dead children field is gone: the schema refuses it on the wire and the builder
-        # has no keyword for it.
-        with self.assertRaises(pydantic.ValidationError):
-            sdk.parse({"type": "picker", "children": []})
-        with self.assertRaises(TypeError):
-            sdk.picker(children=[])
+        # Picker children are the default option rows (ADR 0115), not the field's layout.
+        picker = sdk.parse({"type": "picker", "children": [{"type": "text", "source": {"default": "A"}}]})
+        self.assertEqual(len(picker.children), 1)
 
     def test_a_grid_is_tiles_with_typed_attrs(self):
         """ADR 0031 §4 / 0035 / 0099: `fields` projects an entry's fields; `dir`, `overflow`, `window`, `step`,

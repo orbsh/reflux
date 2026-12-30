@@ -903,21 +903,25 @@ class Picker(BaseModel):
         extra='forbid',
     )
     attrs: PickerAttr | None = None
+    children: list[Accrete] | None = Field(
+        None,
+        description="Default option rows, the same shape as `tiles.children` (ADR 0115): shown while the\n`options` list slot has never been written; once it is written the slot's rows win\n(one owner, ADR 0067). Not the field's value (`source`) and not its templates (`roles`).",
+    )
     emit: Emit | None = Field(
         None,
         description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
     )
     id: str | None = None
-    items: list[Accrete] | None = Field(
-        None,
-        description="Row templates for menu rows (ADR 0090): a template per role, plus one default.\nA template is a node tree with an optional hole (`{type: picker}`); no hole appends\nthe row after the template's own children. Applies to menu rows only, not the folded\nface or `pill` segments.",
-    )
     kind: PickerKind | None = Field(
         None,
         description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
     )
     options: Source | None = Field(
         None, description='Second value: the option rows (list plane).'
+    )
+    roles: list[Accrete] | None = Field(
+        None,
+        description="Row templates for menu rows (ADR 0090), called roles (ADR 0115): a template per role,\nplus one default. A template is a node tree with an optional hole (`{type: picker}`); no\nhole appends the row after the template's own children. Applies to menu rows only, not the\nfolded face or `pill` segments.",
     )
     source: Source | None = None
     tag: str | None = Field(

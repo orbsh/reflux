@@ -270,9 +270,9 @@ def picker(
     role: str | None = None,
     source: Any = None,
     emit: Emit | dict[str, Any] | None = None,
-    items: list[Accrete] | None = None,
     kind: PickerKind | str | dict[str, Any] | None = None,
     options: Any = None,
+    roles: list[Accrete] | None = None,
     tag: str | None = None,
     id: str | None = None,
 ) -> Picker:
@@ -280,7 +280,7 @@ def picker(
     attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, expand=expand, multiple=multiple, pill=pill, role=role)
     source = as_source(source)
     options = as_source(options)
-    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, items=items, kind=kind, tag=tag), Picker)
+    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, roles=roles, tag=tag), Picker)
 
 
 def text(

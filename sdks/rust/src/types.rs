@@ -815,7 +815,7 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, roles: Option<Value>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -854,14 +854,14 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = items {
-        put(&mut node, "items", v.clone());
-    }
     if let Some(v) = kind {
         put(&mut node, "kind", v.clone());
     }
     if let Some(v) = options {
         put(&mut node, "options", v.clone());
+    }
+    if let Some(v) = roles {
+        put(&mut node, "roles", v.clone());
     }
     if let Some(v) = source {
         put(&mut node, "source", v.clone());
