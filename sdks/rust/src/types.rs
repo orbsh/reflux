@@ -46,19 +46,11 @@ fn ordered_pairs(fields: &[(String, Value)], order: &[&str]) -> Value {
     Value::Object(map)
 }
 
-/// The read direction of one value (ADR 0039): where it comes from, who is authoritative about it,
-/// which member of it, and what to show while the slot is empty.
+/// The read direction of one value, lowered into a `slot` map binding (ADR 0117).
 ///
-/// Written as a struct literal, so a call site names what it sets:
-///
-/// ```ignore
-/// Source { slot: Some("draft".into()), ..Default::default() }
-/// ```
-///
-/// `scope` is a closed set with `remote` as its default, and it is always written: the Python side
-/// declares `scope: Scope = 'remote'`, so a value with no scope named serializes as `"remote"` and
-/// the Rust object must read the same bytes. The narrowing this SDK carries: `default` is a
-/// `String` (a structured default is built by hand).
+/// Kept under the SDK's long-standing `Source` name: a call site writes
+/// `Source { slot: Some("draft".into()), ..Default::default() }`, and the emitted object uses the
+/// `SlotBind` field order (`default, name, path, scope`) from the generated type layer.
 #[derive(Clone, Default)]
 pub struct Source {
     pub slot: Option<String>,
@@ -68,51 +60,52 @@ pub struct Source {
 }
 
 impl Source {
-    /// The wire's object, keys in the type layer's declaration order.
     pub fn value(&self) -> Value {
         let mut fields: Vec<(String, Value)> = Vec::new();
         if let Some(v) = &self.default {
             fields.push(("default".to_string(), s(v)));
         }
+        if let Some(v) = &self.slot {
+            fields.push(("name".to_string(), s(v)));
+        }
         if let Some(v) = &self.path {
             fields.push(("path".to_string(), s(v)));
         }
-        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
-        if let Some(v) = &self.slot {
-            fields.push(("slot".to_string(), s(v)));
+        if let Some(v) = &self.scope {
+            fields.push(("scope".to_string(), s(v)));
         }
-        ordered_pairs(&fields, SOURCE_ORDER)
+        ordered_pairs(&fields, SLOTBIND_ORDER)
     }
 }
 
-/// The write direction of one value (ADR 0039): where it goes, and who is authoritative about it.
+/// The write direction of one value, lowered into a `dest` map binding (ADR 0117).
 ///
-/// No `default`: a write has no value of its own to fall back on, and the wire refuses one. `dest`
-/// is what an uplink is called (ADR 0023), so a `Sink` is the same object an outflow carries.
+/// Kept under the SDK's long-standing `Sink` name; the emitted object uses the `DestBind` field
+/// order (`merge, name, scope`). `dest` is what an uplink is called (ADR 0023).
 #[derive(Clone, Default)]
 pub struct Sink {
     pub dest: Option<String>,
     pub scope: Option<String>,
-    pub path: Option<String>,
+    pub merge: Option<bool>,
 }
 
 impl Sink {
-    /// The wire's object, keys in the type layer's declaration order.
     pub fn value(&self) -> Value {
         let mut fields: Vec<(String, Value)> = Vec::new();
+        if let Some(v) = self.merge {
+            fields.push(("merge".to_string(), Value::Bool(v)));
+        }
         if let Some(v) = &self.dest {
-            fields.push(("dest".to_string(), s(v)));
+            fields.push(("name".to_string(), s(v)));
         }
-        if let Some(v) = &self.path {
-            fields.push(("path".to_string(), s(v)));
+        if let Some(v) = &self.scope {
+            fields.push(("scope".to_string(), s(v)));
         }
-        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
-        ordered_pairs(&fields, SINK_ORDER)
+        ordered_pairs(&fields, DESTBIND_ORDER)
     }
 }
 
-/// A channel with nothing to say is absent, not an empty object (`scope` is always written, so it
-/// never counts as something to say).
+/// A channel with nothing to say is absent, not an empty object.
 fn emit_read(source: Option<Source>) -> Option<Value> {
     let source = source?;
     if source.slot.is_none() && source.default.is_none() && source.path.is_none() {
@@ -121,10 +114,10 @@ fn emit_read(source: Option<Source>) -> Option<Value> {
     Some(source.value())
 }
 
-/// The same rule for a write: an address is a `dest`, a `path`, or both — neither is no channel.
+/// The same rule for a write: a destination is what a write says.
 fn emit_write(sink: Option<Sink>) -> Option<Value> {
     let sink = sink?;
-    if sink.dest.is_none() && sink.path.is_none() {
+    if sink.dest.is_none() && sink.merge.is_none() {
         return None;
     }
     Some(sink.value())
@@ -139,6 +132,7 @@ fn read(given: Option<Source>, constant: Option<&str>) -> Option<Value> {
     }
     emit_read(Some(source))
 }
+
 
 /// The closed set of variant names the profile declares for `frame`.
 ///
@@ -224,11 +218,11 @@ impl TextVariant {
 }
 
 
-const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
-const SINK_ORDER: &[&str] = &["dest", "merge", "scope"];
+const SLOTBIND_ORDER: &[&str] = &["default", "name", "path", "scope"];
+const DESTBIND_ORDER: &[&str] = &["merge", "name", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, place: Option<&str>, resize: Option<Value>, role: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, open: Option<Value>, place: Option<&str>, resize: Option<Value>, role: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -285,8 +279,19 @@ pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>
     if let Some(v) = bottom {
         put(&mut attrs, "bottom", s(v));
     }
+    let mut slot = Map::new();
+    let mut dest = Map::new();
+    if let Some(v) = open {
+        if v.is_boolean() || v.get("toggle").is_some() {
+            put(&mut attrs, "open", v);
+        } else {
+            put(&mut slot, "open", v);
+        }
+    }
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -294,48 +299,47 @@ pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>
     if !children.is_empty() {
         put(&mut node, "children", array(children));
     }
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
+    }
     if let Some(v) = head {
         put(&mut node, "head", v.clone());
     }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = open {
-        put(&mut node, "open", v.clone());
-    }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("frame"));
     Value::Object(node)
 }
 
 /// Build a `addon` node (the wire type `addon`).
-pub fn addon(value: Option<&str>, attrs: Option<Value>, data: Option<Source>, sink: Option<Sink>, options: Option<Value>, tag: Option<&str>, updates: Option<Source>, url: Option<&str>) -> Value {
+pub fn addon(value: Option<&str>, attrs: Option<Value>, data: Option<Source>, sink: Option<Sink>, updates: Option<Source>, element: Option<&str>, options: Option<Value>, url: Option<&str>) -> Value {
+    let mut slot = Map::new();
+    let mut dest = Map::new();
     let data = read(data, value);
+    if let Some(v) = data { put(&mut slot, "data", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let updates = emit_read(updates);
+    if let Some(v) = updates { put(&mut slot, "updates", v); }
     let mut node = Map::new();
     if let Some(v) = attrs {
         put(&mut node, "attrs", v);
     }
-    if let Some(v) = data {
-        put(&mut node, "data", v.clone());
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
+    }
+    if let Some(v) = element {
+        put(&mut node, "element", s(v));
     }
     if let Some(v) = options {
         put(&mut node, "options", v.clone());
     }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = tag {
-        put(&mut node, "tag", s(v));
-    }
-    if let Some(v) = updates {
-        put(&mut node, "updates", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     if let Some(v) = url {
         put(&mut node, "url", s(v));
@@ -355,9 +359,9 @@ pub fn payload(value: Option<Value>) -> Value {
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], box: Option<bool>, classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, role: Option<&str>, sends: Option<i64>, stack: Option<bool>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], box_: Option<bool>, classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, role: Option<&str>, sends: Option<i64>, stack: Option<bool>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
-    if let Some(v) = box {
+    if let Some(v) = box_ {
         put(&mut attrs, "box", Value::Bool(v));
     }
     let mut class_list: Vec<&str> = Vec::new();
@@ -388,8 +392,12 @@ pub fn loom(children: &[Value], box: Option<bool>, classes: Option<&[&str]>, ent
     if let Some(v) = submit {
         put(&mut attrs, "submit", array(&v.iter().map(|item| s(*item)).collect::<Vec<Value>>()));
     }
+    let mut slot = Map::new();
+    let mut dest = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -397,14 +405,14 @@ pub fn loom(children: &[Value], box: Option<bool>, classes: Option<&[&str]>, ent
     if !children.is_empty() {
         put(&mut node, "children", array(children));
     }
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
+    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     if let Some(v) = tag {
         put(&mut node, "tag", s(v));
@@ -432,6 +440,7 @@ pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, r
     if let Some(v) = width {
         put(&mut attrs, "width", s(v));
     }
+    let slot = Map::new();
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -441,6 +450,9 @@ pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, r
     }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
+    }
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("svg"));
     Value::Object(node)
@@ -462,7 +474,9 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
     let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -470,15 +484,15 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("path"));
     Value::Object(node)
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, role: Option<&str>, rules: Option<Value>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, roles: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, role: Option<&str>, rules: Option<Value>, step: Option<Value>, tree: Option<bool>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, roles: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = check {
         put(&mut attrs, "check", s(v));
@@ -541,14 +555,15 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
     if let Some(v) = tree {
         put(&mut attrs, "tree", Value::Bool(v));
     }
-    if let Some(v) = view {
-        put(&mut attrs, "view", v.clone());
-    }
     if let Some(v) = window {
         put(&mut attrs, "window", v.clone());
     }
+    let mut slot = Map::new();
+    let mut dest = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -556,17 +571,17 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
     if !children.is_empty() {
         put(&mut node, "children", array(children));
     }
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
+    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
     if let Some(v) = roles {
         put(&mut node, "roles", v.clone());
     }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("tiles"));
     Value::Object(node)
@@ -616,7 +631,9 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
     let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -629,8 +646,8 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("button"));
     Value::Object(node)
@@ -652,7 +669,9 @@ pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, r
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
     let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -665,8 +684,8 @@ pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, r
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("link"));
     Value::Object(node)
@@ -695,7 +714,9 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
     if let Some(v) = width {
         put(&mut attrs, "width", s(v));
     }
+    let mut slot = Map::new();
     let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -703,15 +724,15 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("image"));
     Value::Object(node)
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn input(classes: Option<&[&str]>, emit: Option<Value>, horizontal: Option<bool>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, role: Option<&str>, source: Option<Source>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -720,14 +741,29 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&s
     if !class_list.is_empty() {
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
+    if let Some(v) = emit {
+        put(&mut attrs, "emit", v.clone());
+    }
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
+    }
+    if let Some(v) = kind {
+        put(&mut attrs, "kind", v.clone());
+    }
+    if let Some(v) = multiline {
+        put(&mut attrs, "multiline", Value::Bool(v));
+    }
+    if let Some(v) = newline {
+        put(&mut attrs, "newline", v.clone());
     }
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let placeholder = emit_read(placeholder);
+    if let Some(v) = placeholder { put(&mut slot, "placeholder", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -737,26 +773,11 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&s
             put(&mut node, "children", array(v));
         }
     }
-    if let Some(v) = emit {
-        put(&mut node, "emit", v.clone());
-    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = kind {
-        put(&mut node, "kind", v.clone());
-    }
-    if let Some(v) = multiline {
-        put(&mut node, "multiline", Value::Bool(v));
-    }
-    if let Some(v) = newline {
-        put(&mut node, "newline", v.clone());
-    }
-    if let Some(v) = placeholder {
-        put(&mut node, "placeholder", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     if let Some(v) = tag {
         put(&mut node, "tag", s(v));
@@ -766,8 +787,11 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&s
 }
 
 /// Build a `upload` node (the wire type `upload`).
-pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, source: Option<Source>, accept: Option<&str>, multiple: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn upload(accept: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bool>, multiple: Option<bool>, role: Option<&str>, source: Option<Source>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
+    if let Some(v) = accept {
+        put(&mut attrs, "accept", s(v));
+    }
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
         class_list.extend_from_slice(v);
@@ -778,15 +802,18 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
     }
+    if let Some(v) = multiple {
+        put(&mut attrs, "multiple", Value::Bool(v));
+    }
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let placeholder = emit_read(placeholder);
+    if let Some(v) = placeholder { put(&mut slot, "placeholder", v); }
     let mut node = Map::new();
-    if let Some(v) = accept {
-        put(&mut node, "accept", s(v));
-    }
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
@@ -798,14 +825,8 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = multiple {
-        put(&mut node, "multiple", Value::Bool(v));
-    }
-    if let Some(v) = placeholder {
-        put(&mut node, "placeholder", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     if let Some(v) = tag {
         put(&mut node, "tag", s(v));
@@ -815,7 +836,7 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, options: Option<Source>, roles: Option<Value>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, emit: Option<Value>, expand: Option<bool>, kind: Option<Value>, multiple: Option<bool>, pill: Option<bool>, prefetch: Option<i64>, role: Option<&str>, source: Option<Source>, options: Option<Source>, roles: Option<Value>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -830,8 +851,14 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
     if let Some(v) = direction {
         put(&mut attrs, "direction", v.clone());
     }
+    if let Some(v) = emit {
+        put(&mut attrs, "emit", v.clone());
+    }
     if let Some(v) = expand {
         put(&mut attrs, "expand", Value::Bool(v));
+    }
+    if let Some(v) = kind {
+        put(&mut attrs, "kind", v.clone());
     }
     if let Some(v) = multiple {
         put(&mut attrs, "multiple", Value::Bool(v));
@@ -839,32 +866,33 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
     if let Some(v) = pill {
         put(&mut attrs, "pill", Value::Bool(v));
     }
+    if let Some(v) = prefetch {
+        put(&mut attrs, "prefetch", Value::from(v));
+    }
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
+    let dest = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let options = emit_read(options);
+    if let Some(v) = options { put(&mut slot, "options", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
-    if let Some(v) = emit {
-        put(&mut node, "emit", v.clone());
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
     }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = kind {
-        put(&mut node, "kind", v.clone());
-    }
-    if let Some(v) = options {
-        put(&mut node, "options", v.clone());
-    }
     if let Some(v) = roles {
         put(&mut node, "roles", v.clone());
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     if let Some(v) = tag {
         put(&mut node, "tag", s(v));
@@ -898,7 +926,9 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
     if let Some(v) = tail {
         put(&mut attrs, "tail", v.clone());
     }
+    let mut slot = Map::new();
     let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -906,8 +936,8 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("text"));
     Value::Object(node)
@@ -978,24 +1008,26 @@ pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
+    let mut dest = Map::new();
     let source = emit_read(source);
+    if let Some(v) = source { put(&mut slot, "value", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let options = emit_read(options);
+    if let Some(v) = options { put(&mut slot, "options", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
+    }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = options {
-        put(&mut node, "options", v.clone());
-    }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("tag"));
     Value::Object(node)
@@ -1014,24 +1046,26 @@ pub fn chart(classes: Option<&[&str]>, role: Option<&str>, data: Option<Source>,
     if let Some(v) = role {
         put(&mut attrs, "role", s(v));
     }
+    let mut slot = Map::new();
+    let mut dest = Map::new();
     let data = emit_read(data);
+    if let Some(v) = data { put(&mut slot, "data", v); }
     let updates = emit_read(updates);
+    if let Some(v) = updates { put(&mut slot, "updates", v); }
     let sink = emit_write(sink);
+    if let Some(v) = sink { put(&mut dest, "value", v); }
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
     }
-    if let Some(v) = data {
-        put(&mut node, "data", v.clone());
+    if !dest.is_empty() {
+        put(&mut node, "dest", Value::Object(dest));
     }
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = updates {
-        put(&mut node, "updates", v.clone());
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
     }
     put(&mut node, "type", s("chart"));
     Value::Object(node)

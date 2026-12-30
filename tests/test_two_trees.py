@@ -67,7 +67,7 @@ def texts(nodes: list[dict]) -> list[str]:
             return
         if not isinstance(node, dict):
             return
-        source = node.get("source")
+        source = (node.get("slot") or {}).get("value")
         if isinstance(source, dict) and isinstance(source.get("default"), str):
             out.append(source["default"])
         walk(node.get("children") or [])

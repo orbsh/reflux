@@ -47,7 +47,8 @@ from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
-from reflux.sdk.types import Accrete, Source
+from reflux.sdk import Source
+from reflux.sdk.types import Accrete
 from reflux.slots import Slot, Slots
 
 from . import scene
@@ -159,7 +160,7 @@ def slots_of(ctx: Context) -> Slots:
 
 PAGE = "/demo"
 ROW_ID = "demo-row"
-TEXT_VALUE = "/source/default"  # pointer into a text node stored in a slot
+TEXT_VALUE = "/slot/value/default"  # pointer into a text node stored in a slot
 PIN_TAG = "snippet"  # the rail only takes cargo tagged this way (ADR 0034)
 
 

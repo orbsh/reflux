@@ -17,7 +17,7 @@ GOLDEN_ACTIONS = [
         "slot": "",
         "data": {
             "type": "frame",
-            "children": [{"type": "text", "source": {"default": "hi"}}],
+            "children": [{"type": "text", "slot": {"value": {"default": "hi"}}}],
         },
     },
     {
@@ -27,14 +27,14 @@ GOLDEN_ACTIONS = [
         "data": {
             "type": "frame",
             "id": "r1",
-            "children": [{"type": "text", "source": {"default": "one"}}],
+            "children": [{"type": "text", "slot": {"value": {"default": "one"}}}],
         },
     },
     {
         "action": "patch",
         "slot": "rows",
         "id": "r1",
-        "path": "/children/0/source/default",
+        "path": "/children/0/slot/value/default",
         "op": "append",
         "value": "!",
     },
@@ -46,9 +46,7 @@ GOLDEN_ACTIONS = [
 ]
 
 GOLDEN_HEX = (
-    "0400000008018f082668690304726f7773012008027231018f08366f6e651604726f7773027231"
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c740116210805707269636500170200"
-    "0570726963651304736c6f7413010c050201310161050201320162"
+    "0400000004018e01000576616c7565082668690304726f777300012004027231018e01000576616c756508366f6e651604726f77730272311e2f6368696c6472656e2f302f736c6f742f76616c75652f64656661756c7401162108057072696365001702000570726963651304736c6f7413010c050201310161050201320162"
 )
 
 
@@ -72,7 +70,7 @@ class TestAccCodec(unittest.TestCase):
                 "data": {
                     "type": "tiles",
                     "attrs": {"class": ["gap"], "min_column": "180px"},
-                    "children": [{"type": "text", "source": {"default": "card"}}],
+                    "children": [{"type": "text", "slot": {"value": {"default": "card"}}}],
                 },
             }
         ]

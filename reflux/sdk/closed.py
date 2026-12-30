@@ -28,7 +28,7 @@ from functools import cache, lru_cache
 from typing import Any, get_args
 
 from .profile import hidden_attrs
-from .types import Accrete, Sink, Source
+from .types import Accrete, DestBind, SlotBind
 
 __all__ = ["arms", "attrs_keys", "node_keys", "problem", "value_fields"]
 
@@ -108,25 +108,21 @@ def address_keys() -> dict[type, frozenset[str]]:
     Two models, not one: `slot` on a write and `default` on a write are what the wire refuses, and
     this table is how the refusal shows up before the server sees the frame.
     """
-    return {Source: _wire_keys(Source), Sink: _wire_keys(Sink)}
+    return {SlotBind: _wire_keys(SlotBind), DestBind: _wire_keys(DestBind)}
 
 
 @lru_cache(maxsize=1)
 def value_fields() -> dict[str, dict[str, type]]:
-    """Per node type: each value-carrying field and the direction it carries (`source`, `sink`, and
-    named second values, which are reads).
-
-    Read off the generated models, not listed by hand: a node that grows a fourth value makes this
-    table grow with it, and `problem` then closes that field for free.
-    """
+    """Per node type: its channel maps and the binding model each map's entries follow (ADR 0117)."""
     out: dict[str, dict[str, type]] = {}
     for tag, cls in arms().items():
-        out[tag] = {
-            field.alias or name: kind
-            for name, field in cls.model_fields.items()
-            for kind in (Source, Sink)
-            if any(part is kind for part in get_args(field.annotation))
-        }
+        fields = {field.alias or name: field for name, field in cls.model_fields.items()}
+        maps: dict[str, type] = {}
+        if "slot" in fields:
+            maps["slot"] = SlotBind
+        if "dest" in fields:
+            maps["dest"] = DestBind
+        out[tag] = maps
     return out
 
 
@@ -161,8 +157,8 @@ def problem(node: Any, where: str = "node") -> str | None:
                 if not isinstance(classy, list) or not all(isinstance(c, str) for c in classy):
                     return f"{where}: class must be a list of class names"
 
-    # A value's shape follows its direction (ADR 0039): a read is a `Source`, a write a `Sink`, and
-    # a key from the other direction is a frame the server would refuse.
+    # Channel maps (ADR 0117): slot entries are read bindings (`SlotBind`), dest entries are write
+    # bindings (`DestBind`), and each entry must stay inside its binding's key set.
     for field, kind in value_fields()[tag].items():
         entry = node.get(field)
         if entry is None:
@@ -170,10 +166,13 @@ def problem(node: Any, where: str = "node") -> str | None:
         if not isinstance(entry, dict):
             return f"{where}: {field} is {type(entry).__name__}, not an object"
         keys = address_keys()[kind]
-        extra = set(entry) - keys
-        if extra:
-            allowed = "/".join(sorted(keys))
-            return f"{where}.{field}: {_names(extra)} is not a field of a {kind.__name__.lower()} ({allowed})"
+        for channel, bind in entry.items():
+            if not isinstance(bind, dict):
+                return f"{where}.{field}.{channel}: a binding is an object, got {type(bind).__name__}"
+            extra = set(bind) - keys
+            if extra:
+                allowed = "/".join(sorted(keys))
+                return f"{where}.{field}.{channel}: {_names(extra)} is not a field of a {kind.__name__.lower()} ({allowed})"
 
     for field in ("children", "item"):
         kids = node.get(field)

@@ -48,13 +48,18 @@ def slots(page: dict, key: str) -> set[str]:
     A read is spelled `source` on most nodes and `data` on an `addon` (ADR 0059: the module, not the
     renderer, reads it) — one direction, two wire keys, so asking for reads asks for both.
     """
-    field = "dest" if key == "sink" else "slot"
-    keys = ("source", "data", "updates") if key == "source" else (key,)
+    if key == "sink":
+        return {
+            bind.get("name")
+            for node in walk(page)
+            for bind in (node.get("dest") or {}).values()
+            if isinstance(bind, dict) and bind.get("name")
+        }
     return {
-        node[name][field]
+        bind.get("name")
         for node in walk(page)
-        for name in keys
-        if isinstance(node.get(name), dict) and node[name].get(field)
+        for bind in (node.get("slot") or {}).values()
+        if isinstance(bind, dict) and bind.get("name")
     }
 
 
@@ -96,7 +101,7 @@ class DemoCase(unittest.TestCase):
         """The control's status line as it stands after the frames so far."""
         text = ""
         for op in ops(self.device.frames, "set", "demo.beat"):
-            text = ((op.get("data") or {}).get("source") or {}).get("default", text)
+            text = (((op.get("data") or {}).get("slot") or {}).get("value") or {}).get("default", text)
         return text
 
     def control(self) -> str:
@@ -105,7 +110,7 @@ class DemoCase(unittest.TestCase):
         for op in ops(self.device.frames, "set", "demo.control"):
             for node in walk(op.get("data") or {}):
                 if node.get("type") == "button":
-                    label = ((node.get("source") or {}).get("default")) or label
+                    label = (((node.get("slot") or {}).get("value") or {}).get("default")) or label
         return label
 
 
@@ -138,7 +143,7 @@ class PageShape(DemoCase):
         rail = [node for node in walk(page) if node.get("id") == "rail"]
         self.assertEqual(len(rail), 1)
         self.assertEqual(rail[0]["attrs"]["accept"], {"tag": "snippet"})
-        self.assertEqual(rail[0]["sink"]["dest"], "demo.pin")
+        self.assertEqual(rail[0]["dest"]["value"]["name"], "demo.pin")
 
     def test_the_control_region_is_seeded_once_per_device(self):
         self.device.frames.clear()
@@ -158,7 +163,7 @@ class PageShape(DemoCase):
 class Script(DemoCase):
     def test_every_beat_runs_in_order_and_says_so(self):
         frames = self.run_inline()
-        lines = [((op["data"].get("source") or {}).get("default")) for op in ops(frames, "set", "demo.beat")]
+        lines = [((((op["data"] or {}).get("slot") or {}).get("value") or {}).get("default")) for op in ops(frames, "set", "demo.beat")]
         expected = [f"{index}/{len(demo.BEATS)} · {label}" for index, (label, _) in enumerate(demo.BEATS, start=1)]
         self.assertEqual(lines[: len(expected)], expected)
         self.assertTrue(lines[-1].startswith("完"))
@@ -204,36 +209,36 @@ class Script(DemoCase):
         frames = self.run_inline()
         sets = ops(frames, "set", "demo.trend")
         self.assertEqual(len(sets), 1)
-        self.assertEqual(len(sets[0]["data"]["source"]["default"]["data"]), 45)  # 15 days, three departments
+        self.assertEqual(len(sets[0]["data"]["slot"]["value"]["default"]["data"]), 45)  # 15 days, three departments
         updates = ops(frames, "append", "demo.trend_updates")
         self.assertEqual(len(updates), len(scene.TAIL_DAYS))
-        first = updates[0]["data"]["source"]["default"]["data"]
+        first = updates[0]["data"]["slot"]["value"]["default"]["data"]
         self.assertEqual(len(first), 3)
         self.assertEqual(first[0], {"day": "09-18", "avg": 3.53, "dept": "研发部"})
-        self.assertEqual(updates[-1]["data"]["source"]["default"]["data"][-1]["day"], "10-02")
+        self.assertEqual(updates[-1]["data"]["slot"]["value"]["default"]["data"][-1]["day"], "10-02")
 
     def test_the_radars_carry_five_six_and_seven_axes(self):
         frames = self.run_inline()
         dims = {
-            slot: len({row["dim"] for row in ops(frames, "set", f"demo.{slot}")[0]["data"]["source"]["default"]["data"]})
+            slot: len({row["dim"] for row in ops(frames, "set", f"demo.{slot}")[0]["data"]["slot"]["value"]["default"]["data"]})
             for slot in ("radar_rd", "radar_mkt", "radar_ops")
         }
         self.assertEqual(dims, {"radar_rd": 5, "radar_mkt": 6, "radar_ops": 7})
 
     def test_payloads_are_what_the_modules_read(self):
         frames = self.run_inline()
-        car = ops(frames, "set", "demo.intro_car")[0]["data"]["source"]["default"]
+        car = ops(frames, "set", "demo.intro_car")[0]["data"]["slot"]["value"]["default"]
         self.assertEqual(car["assets"]["scene"], "/assets/splatviewer/truck.ksplat")
         self.assertEqual(car["camera"], scene.TRUCK_CAMERA)
-        self.assertEqual(ops(frames, "set", "demo.intro_shoe")[0]["data"]["source"]["default"]["assets"]["shoe"], "/assets/3dbrowser/MaterialsVariantsShoe.glb")
-        code = ops(frames, "set", "demo.patch_code")[0]["data"]["source"]["default"]
+        self.assertEqual(ops(frames, "set", "demo.intro_shoe")[0]["data"]["slot"]["value"]["default"]["assets"]["shoe"], "/assets/3dbrowser/MaterialsVariantsShoe.glb")
+        code = ops(frames, "set", "demo.patch_code")[0]["data"]["slot"]["value"]["default"]
         self.assertEqual((code["lang"], code["event"]), ("rust", "demo.save"))
         self.assertEqual(code["code"], scene.PATCH_CODE)
 
     def test_the_graph_grows_and_ends_with_a_focus(self):
         frames = self.run_inline()
-        initial = [op["data"]["source"]["default"] for op in ops(frames, "set", "demo.graph")]
-        deltas = [op["data"]["source"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
+        initial = [op["data"]["slot"]["value"]["default"] for op in ops(frames, "set", "demo.graph")]
+        deltas = [op["data"]["slot"]["value"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
         sizes = [len(snapshot["nodes"]) for snapshot in [*initial, *deltas]]
         self.assertEqual(sizes, sorted(sizes))  # cumulative snapshots only ever add
         self.assertEqual(sizes[-1], len(scene.GRAPH_NODES))
@@ -244,7 +249,7 @@ class Script(DemoCase):
         nodes = ops(frames, "set", "demo.review_form")
         self.assertEqual(len(nodes), 1)
         form = nodes[0]["data"]
-        self.assertEqual((form["type"], form["sink"]["dest"], form["attrs"]["submit"]), ("loom", "demo.review", ["enter", "button"]))
+        self.assertEqual((form["type"], form["dest"]["value"]["name"], form["attrs"]["submit"]), ("loom", "demo.review", ["enter", "button"]))
         tables = ops(frames, "set", "demo.review_table")
         self.assertEqual(len(tables), 1)
         table = tables[0]["data"]
@@ -392,7 +397,7 @@ class Uplinks(DemoCase):
     def echo(self) -> str:
         text = ""
         for op in ops(self.device.frames, "set", "demo.echo"):
-            text = ((op.get("data") or {}).get("source") or {}).get("default", text)
+            text = (((op.get("data") or {}).get("slot") or {}).get("value") or {}).get("default", text)
         return text
 
 

@@ -77,7 +77,7 @@ def texts(node) -> list[str]:
         return []
     here = []
     if node.get("type") == "text":
-        here.append(str(node.get("source", {}).get("default", "")))
+        here.append(str(((node.get("slot") or {}).get("value") or {}).get("default", "")))
     return here + texts(node.get("children")) + texts(node.get("data"))
 
 

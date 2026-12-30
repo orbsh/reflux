@@ -28,8 +28,9 @@ from tests.fakes import run_sync, FakeDevice
 def sinks(node: object, out: list) -> list:
     """Every sink address in a drawn tree, in order."""
     if isinstance(node, dict):
-        if "sink" in node:
-            out.append(node["sink"])
+        for bind in (node.get("dest") or {}).values():
+            if isinstance(bind, dict):
+                out.append(bind)
         for kid in node.get("children") or []:
             sinks(kid, out)
     elif isinstance(node, (list, tuple)):
@@ -73,7 +74,7 @@ class AClosureIsALandingPoint(unittest.TestCase):
 
     def test_the_frame_carries_a_name_not_a_function(self) -> None:
         addresses = sinks(drawn_page(self.device), [])
-        self.assertEqual([a["dest"] for a in addresses], ["/.add"])
+        self.assertEqual([a["name"] for a in addresses], ["/.add"])
 
     def test_the_name_resolves_to_the_closure(self) -> None:
         self.assertTrue(run_sync(self.app.dests.dispatch(self.device, {"dest": "/.add", "data": 7})))
@@ -82,7 +83,7 @@ class AClosureIsALandingPoint(unittest.TestCase):
     def test_the_closure_gets_the_value_and_writes_its_own_slots(self) -> None:
         run_sync(self.app.dests.dispatch(self.device, {"dest": "/.add", "data": 3}))
         written = [op for frame in self.device.frames for op in frame if op.get("slot") == "rows"]
-        self.assertEqual(written[-1]["data"]["source"]["default"], "row 3")
+        self.assertEqual(written[-1]["data"]["slot"]["value"]["default"], "row 3")
 
     def test_a_name_the_page_did_not_draw_is_refused(self) -> None:
         self.assertFalse(run_sync(self.app.dests.dispatch(self.device, {"dest": "/.nope", "data": 1})))
@@ -111,7 +112,7 @@ class AHeadClosureIsNamed(unittest.TestCase):
 
         def find_menu(node):
             if isinstance(node, dict):
-                if node.get("sink", {}).get("dest") == "/.menu":
+                if ((node.get("dest") or {}).get("value") or {}).get("name") == "/.menu":
                     return node
                 for value in node.values():
                     found = find_menu(value)
@@ -151,7 +152,7 @@ class TheTableIsOneDraws(unittest.TestCase):
 
         device = FakeDevice(app=app)
         run_sync(app._draw(device))
-        self.assertEqual([a["dest"] for a in sinks(drawn_page(device), [])], ["/.pick", "/.pick"])
+        self.assertEqual([a["name"] for a in sinks(drawn_page(device), [])], ["/.pick", "/.pick"])
 
     def test_two_different_closures_are_two_names(self) -> None:
         # A per-row handler is a different closure per row: that is what a name per instance buys.
@@ -173,7 +174,7 @@ class TheTableIsOneDraws(unittest.TestCase):
 
         device = FakeDevice(app=app)
         run_sync(app._draw(device))
-        self.assertEqual([a["dest"] for a in sinks(drawn_page(device), [])], ["/.hit", "/.hit#2"])
+        self.assertEqual([a["name"] for a in sinks(drawn_page(device), [])], ["/.hit", "/.hit#2"])
 
     def test_a_page_turn_replaces_the_table(self) -> None:
         app = create_app()

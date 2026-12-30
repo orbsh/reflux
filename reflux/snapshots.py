@@ -199,9 +199,14 @@ def _has_dynamic_wire(node: Any) -> bool:
         if "sink" in node:
             return True
         for key in ("slot", "dest"):
-            value = node.get(key)
-            if isinstance(value, str) and value:
-                return True
+            maps = node.get(key)
+            if isinstance(maps, dict):
+                for bind in maps.values():
+                    if isinstance(bind, dict):
+                        if isinstance(bind.get("name"), str) and bind["name"]:
+                            return True
+                        if "__landing__" in bind:
+                            return True
         return any(_has_dynamic_wire(value) for value in node.values())
     return False
 
@@ -549,6 +554,11 @@ def _sinks(value: Any) -> Iterator[str]:
         sink = value.get("sink")
         if isinstance(sink, dict) and isinstance(sink.get("dest"), str):
             yield sink["dest"]
+        dest = value.get("dest")
+        if isinstance(dest, dict):
+            for bind in dest.values():
+                if isinstance(bind, dict) and isinstance(bind.get("name"), str):
+                    yield bind["name"]
         for child in value.values():
             yield from _sinks(child)
     elif isinstance(value, (list, tuple)):

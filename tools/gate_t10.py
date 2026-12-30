@@ -45,7 +45,7 @@ def python_turns() -> list[tuple[str, dict]]:
     import examples.zh.demo_app as demo
     from reflux import wire
     from reflux.sdk import h
-    from reflux.sdk.types import Source
+    from reflux.sdk import Source
 
     return [
         ("echo", wire.draw(wire.set("echo", h.text("hello")))),

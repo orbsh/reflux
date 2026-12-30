@@ -95,7 +95,7 @@ h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # gated clo
 - `source=` takes a `Slot` handle, a bound `Signal`/`Computed`, a `Source(...)`, or a bare constant where the type allows one. Container types (`frame`, `loom`, `tiles`, `tree`, `input`) refuse a bare constant: pass a `Slot`, or a `Source(slot=...)` / `Source(default=...)` object.
 - `frame` is the only area node (no `panel`): `head` is an optional always-visible node, `open` is explicit body visibility (`True`/`False`, `{"toggle": True|False}` local switch, or a boolean read channel — a `Slot`/`Source` is lowered to `{"slot": ...}`), and `place` is `inline | anchor | viewport` (`attrs`). An attached/overlay body needs `head` plus stateful `open`; `viewport` + `open=slot` is a modal (`dismiss=` optional).
 - `sink=` exists on `frame` (drop landing), `loom`, `tree`, `addon`. It takes a `Slot`, a `Sink(...)`, or a callable closure / `gated(closure)`. A callable sink is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page is drawn and is replaced on the next page turn.
-- The wire shapes are Fluxen's `Source`/`Sink` objects (Fluxen's guide §2); reflux's builders accept those models directly, and a `Slot` handle stands for its name.
+- Channels ride per-node `slot` / `dest` maps (ADR 0117): a read binding is `SlotBind {default, name, path, scope}` and a write binding is `DestBind {merge, name, scope}`. reflux's builders still take the `source`/`sink` keyword surface and `Source`/`Sink` models and lower them into those maps; a `Slot` handle stands for its name.
 
 ### `variant=` presets (reflux profile tokens)
 

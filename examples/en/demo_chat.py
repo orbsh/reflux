@@ -9,7 +9,7 @@ and it is six pieces of behaviour, one per section — each asserted in `tests/t
    away. The transcript is also the page tree's (the rows), so the backend keeps only what the model
    needs: turns, and how many of them the window holds.
 2. **streaming** — one task per reply (`asyncio`) appends chunks with
-   `reply.patch("/source/default", chunk, op="append")` — a `Slot`, not a name in a string. The frame
+   `reply.patch("/slot/value/default", chunk, op="append")` — a `Slot`, not a name in a string. The frame
    queue is the device's, so one client's slow write never holds a model call or another device, and
    waiting for the model suspends this coroutine rather than a thread.
 3. **single flight** — a second message while one is streaming is refused *with a reason on the
@@ -44,7 +44,7 @@ from .demo_slots import DemoSlots, slots_of
 
 __all__ = ["MAX_CHARS", "WINDOW", "Chat", "OpenAI", "Scripted", "Turn", "composer", "on_disconnect", "page", "prompt_of", "register", "send", "settings", "share_http", "stream"]
 
-TEXT_VALUE = "/source/default"  # pointer into a text node stored in a slot
+TEXT_VALUE = "/slot/value/default"  # pointer into a text node stored in a slot
 MAX_CHARS = 4096  # an application limit, not a wire limit
 WINDOW = 12  # turns of context the model sees; older ones are dropped
 

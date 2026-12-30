@@ -63,7 +63,7 @@ class Root:
     Pointer (RFC 6901) and one value, no node, no name. Only `patch` has a meaning here — there is no
     list to append to, no row to move, and replacing the whole frame is `create`.
 
-        ctx.root.patch("/children/0/children/1/source/default", "华东")
+        ctx.root.patch("/children/0/children/1/slot/value/default", "华东")
     """
 
     def __init__(self, ctx: Any) -> None:

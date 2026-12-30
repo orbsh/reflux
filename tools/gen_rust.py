@@ -85,19 +85,11 @@ fn ordered_pairs(fields: &[(String, Value)], order: &[&str]) -> Value {
     Value::Object(map)
 }
 
-/// The read direction of one value (ADR 0039): where it comes from, who is authoritative about it,
-/// which member of it, and what to show while the slot is empty.
+/// The read direction of one value, lowered into a `slot` map binding (ADR 0117).
 ///
-/// Written as a struct literal, so a call site names what it sets:
-///
-/// ```ignore
-/// Source { slot: Some("draft".into()), ..Default::default() }
-/// ```
-///
-/// `scope` is a closed set with `remote` as its default, and it is always written: the Python side
-/// declares `scope: Scope = 'remote'`, so a value with no scope named serializes as `"remote"` and
-/// the Rust object must read the same bytes. The narrowing this SDK carries: `default` is a
-/// `String` (a structured default is built by hand).
+/// Kept under the SDK's long-standing `Source` name: a call site writes
+/// `Source { slot: Some("draft".into()), ..Default::default() }`, and the emitted object uses the
+/// `SlotBind` field order (`default, name, path, scope`) from the generated type layer.
 #[derive(Clone, Default)]
 pub struct Source {
     pub slot: Option<String>,
@@ -107,51 +99,52 @@ pub struct Source {
 }
 
 impl Source {
-    /// The wire's object, keys in the type layer's declaration order.
     pub fn value(&self) -> Value {
         let mut fields: Vec<(String, Value)> = Vec::new();
         if let Some(v) = &self.default {
             fields.push(("default".to_string(), s(v)));
         }
+        if let Some(v) = &self.slot {
+            fields.push(("name".to_string(), s(v)));
+        }
         if let Some(v) = &self.path {
             fields.push(("path".to_string(), s(v)));
         }
-        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
-        if let Some(v) = &self.slot {
-            fields.push(("slot".to_string(), s(v)));
+        if let Some(v) = &self.scope {
+            fields.push(("scope".to_string(), s(v)));
         }
-        ordered_pairs(&fields, SOURCE_ORDER)
+        ordered_pairs(&fields, SLOTBIND_ORDER)
     }
 }
 
-/// The write direction of one value (ADR 0039): where it goes, and who is authoritative about it.
+/// The write direction of one value, lowered into a `dest` map binding (ADR 0117).
 ///
-/// No `default`: a write has no value of its own to fall back on, and the wire refuses one. `dest`
-/// is what an uplink is called (ADR 0023), so a `Sink` is the same object an outflow carries.
+/// Kept under the SDK's long-standing `Sink` name; the emitted object uses the `DestBind` field
+/// order (`merge, name, scope`). `dest` is what an uplink is called (ADR 0023).
 #[derive(Clone, Default)]
 pub struct Sink {
     pub dest: Option<String>,
     pub scope: Option<String>,
-    pub path: Option<String>,
+    pub merge: Option<bool>,
 }
 
 impl Sink {
-    /// The wire's object, keys in the type layer's declaration order.
     pub fn value(&self) -> Value {
         let mut fields: Vec<(String, Value)> = Vec::new();
+        if let Some(v) = self.merge {
+            fields.push(("merge".to_string(), Value::Bool(v)));
+        }
         if let Some(v) = &self.dest {
-            fields.push(("dest".to_string(), s(v)));
+            fields.push(("name".to_string(), s(v)));
         }
-        if let Some(v) = &self.path {
-            fields.push(("path".to_string(), s(v)));
+        if let Some(v) = &self.scope {
+            fields.push(("scope".to_string(), s(v)));
         }
-        fields.push(("scope".to_string(), s(self.scope.as_deref().unwrap_or("remote"))));
-        ordered_pairs(&fields, SINK_ORDER)
+        ordered_pairs(&fields, DESTBIND_ORDER)
     }
 }
 
-/// A channel with nothing to say is absent, not an empty object (`scope` is always written, so it
-/// never counts as something to say).
+/// A channel with nothing to say is absent, not an empty object.
 fn emit_read(source: Option<Source>) -> Option<Value> {
     let source = source?;
     if source.slot.is_none() && source.default.is_none() && source.path.is_none() {
@@ -160,10 +153,10 @@ fn emit_read(source: Option<Source>) -> Option<Value> {
     Some(source.value())
 }
 
-/// The same rule for a write: an address is a `dest`, a `path`, or both — neither is no channel.
+/// The same rule for a write: a destination is what a write says.
 fn emit_write(sink: Option<Sink>) -> Option<Value> {
     let sink = sink?;
-    if sink.dest.is_none() && sink.path.is_none() {
+    if sink.dest.is_none() && sink.merge.is_none() {
         return None;
     }
     Some(sink.value())
@@ -178,6 +171,7 @@ fn read(given: Option<Source>, constant: Option<&str>) -> Option<Value> {
     }
     emit_read(Some(source))
 }
+
 '''
 
 JS_TYPE = {
@@ -199,6 +193,19 @@ def camel(name: str) -> str:
 def wire_name(name: str) -> str:
     """The type layer spells the wire's `class` as `class_` (a Python keyword); the wire does not."""
     return "class" if name == "class_" else name
+
+
+RUST_KEYWORDS = {
+    "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn",
+    "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",
+    "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe",
+    "use", "where", "while", "async", "await", "dyn", "abstract", "become", "box", "do",
+    "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "try",
+}
+
+
+def rust_ident(name: str) -> str:
+    return f"{name}_" if name in RUST_KEYWORDS else name
 
 
 def rust_type(kind: str) -> str:
@@ -273,7 +280,7 @@ def address_orders(orders: dict[str, list[str]]) -> list[str]:
     read carries `default`, a write carries `dest`, and neither may grow the other's key.
     """
     lines: list[str] = [""]
-    for name in ("Source", "Sink"):
+    for name in ("SlotBind", "DestBind"):
         order = orders.get(name) or []
         if not order:
             raise SystemExit(f"the type layer has no `{name}` class — regenerate with tools/gen_sdk.py")
@@ -290,17 +297,17 @@ def signature(model) -> list[str]:
         params.append("value: Option<&str>")
     for param in model.params:
         if param.lane in ("attrs", "extra", "attrsbag"):
-            params.append(f"{param.kwarg}: {rust_type(param.rkind)}")
+            params.append(f"{rust_ident(param.kwarg)}: {rust_type(param.rkind)}")
         elif param.lane in ("channel", "value"):
             if param.wire == "open":
                 # Frame.open is a mixed union (bool | {toggle} | Source): take any JSON value so a
                 # literal bool, a toggle map, or a Source object all pass through unchanged.
-                params.append(f"{param.kwarg}: Option<Value>")
+                params.append(f"{rust_ident(param.kwarg)}: Option<Value>")
                 continue
             # One direction of a value: a complete address for that direction, or nothing. A
             # named second value (`options`, `placeholder`, `theme`) is a read.
             kind = "Sink" if param.kwarg == "sink" else "Source"
-            params.append(f"{param.kwarg}: Option<{kind}>")
+            params.append(f"{rust_ident(param.kwarg)}: Option<{kind}>")
         elif param.lane == "item":
             params.append("item: Option<&[Value]>")
         elif param.lane == "id":
@@ -324,7 +331,7 @@ def field_lines(param, map_name: str, name: str) -> list[str]:
     rather than "leave it out". The one call this side cannot express is passing `None` to suppress a
     defaulted field — no caller does, and the wire reads the same either way.
     """
-    kw = param.kwarg
+    kw = rust_ident(param.kwarg)
     if param.default is not None:
         if param.rkind == "bool":
             literal = "true" if param.default == "True" else "false"
@@ -361,7 +368,7 @@ def attrs_block(model) -> list[str]:
                 ]
             if param is not None:
                 lines += [
-                    f"    if let Some(v) = {param.kwarg} {{",
+                    f"    if let Some(v) = {rust_ident(param.kwarg)} {{",
                     "        class_list.extend_from_slice(v);",
                     "    }",
                 ]
@@ -374,28 +381,59 @@ def attrs_block(model) -> list[str]:
         param = by_wire.get(name)
         if param is None:
             continue
+        if param.wire == "open":
+            continue
         lines += field_lines(param, "attrs", name)
     return lines
 
 
 def values_block(model) -> list[str]:
-    """One line per channel / named value: the direction's address as an object, or nothing."""
+    """Bind channels and named values into the node's `slot` / `dest` maps (ADR 0117)."""
     lines: list[str] = []
+    has_slot = "slot" in model.node_order
+    has_dest = "dest" in model.node_order
+    if has_slot:
+        lines.append("    let mut slot = Map::new();")
+    if has_dest:
+        lines.append("    let mut dest = Map::new();")
+    # Frame.open is mixed: literal bool/toggle stays attrs.open; an address lands in slot.open.
+    for param in model.attrs:
+        if param.lane == "attrs" and param.wire == "open":
+            lines += [
+                "    if let Some(v) = open {",
+                '        if v.is_boolean() || v.get("toggle").is_some() {',
+                '            put(&mut attrs, "open", v);',
+                "        } else {",
+                '            put(&mut slot, "open", v);',
+                "        }",
+                "    }",
+            ]
     for channel in model.channels:
         if channel.name in ("source", "data") and model.positional == "value":
-            # The positional value IS the read's constant default, on whichever wire key the node
-            # spells its read with (ADR 0059: an `addon` reads `data`).
             lines.append(f"    let {channel.name} = read({channel.name}, value);")
         elif channel.name == "sink":
             lines.append("    let sink = emit_write(sink);")
         else:
             lines.append(f"    let {channel.name} = emit_read({channel.name});")
+        target_map, target_key = channel.target_map, channel.target_key
+        if (target_map == "slot" and has_slot) or (target_map == "dest" and has_dest):
+            lines.append(
+                f"    if let Some(v) = {channel.name} {{ put(&mut {target_map}, \"{target_key}\", v); }}"
+            )
     for param in model.values:
-        if param.wire == "open":
-            continue  # mixed literal/toggle/Source value: already a `Value`, no address lowering
+        target = vocabulary.value_target(model.wire, param.wire)
+        if param.wire == "open" or target is None:
+            continue
+        target_map, target_key = target
         lines.append(f"    let {param.kwarg} = emit_read({param.kwarg});")
+        if (target_map == "slot" and has_slot) or (target_map == "dest" and has_dest):
+            lines.append(
+                f"    if let Some(v) = {param.kwarg} {{ put(&mut {target_map}, \"{target_key}\", v); }}"
+            )
+    for name in ("slot", "dest"):
+        if not any(f"put(&mut {name}," in line for line in lines):
+            lines = [line.replace(f"let mut {name} =", f"let {name} =") for line in lines]
     return lines
-
 
 def node_block(model, has_attrs: bool) -> list[str]:
     by_wire = {wire_name(p.wire): p for p in model.params if p.lane in ("channel", "value", "extra")}
@@ -428,6 +466,10 @@ def node_block(model, has_attrs: bool) -> list[str]:
             ]
         elif name == "type":
             lines.append(f'    put(&mut node, "type", s("{model.wire}"));')
+        elif name == "slot":
+            lines += ["    if !slot.is_empty() {", '        put(&mut node, "slot", Value::Object(slot));', "    }"]
+        elif name == "dest":
+            lines += ["    if !dest.is_empty() {", '        put(&mut node, "dest", Value::Object(dest));', "    }"]
         else:
             param = by_wire.get(name)
             if param is not None:

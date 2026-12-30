@@ -233,7 +233,7 @@ class TestSeed(unittest.TestCase):
         self.assertEqual(len(frames), 1, "a second draw must not repeat the seed")
         self.assertEqual(frames[0]["action"], "set")
         self.assertEqual(frames[0]["slot"], settings.CONFIG)
-        self.assertEqual(frames[0]["data"]["source"]["default"], dict(settings.settings.state))
+        self.assertEqual(frames[0]["data"]["slot"]["value"]["default"], dict(settings.settings.state))
 
     def test_the_seed_carries_the_stored_choice(self):
         with tempfile.TemporaryDirectory() as where:
@@ -243,7 +243,7 @@ class TestSeed(unittest.TestCase):
             device = FakeDevice(app=create_app())
             settings.seed(device.app.context(device))
             landed = body(device)[settings.CONFIG]
-            self.assertEqual(landed["source"]["default"]["round"], "21")
+            self.assertEqual(landed["slot"]["value"]["default"]["round"], "21")
             settings.settings.state = dict(settings.DEFAULTS)
 
 
@@ -263,7 +263,7 @@ class TestThePage(unittest.TestCase):
         looms = [node for node in self.walk(self.drawn()) if node.get("type") == "loom"]
         self.assertEqual(len(looms), 1)
         loom = looms[0]
-        self.assertEqual(loom["sink"], {"dest": settings.CONFIG, "merge": True, "scope": "both"})
+        self.assertEqual(loom["dest"]["value"], {"merge": True, "name": settings.CONFIG, "scope": "both"})
         self.assertEqual(loom["attrs"]["submit"], ["change"])
         self.assertEqual(loom["attrs"]["reset"], "keep")
 

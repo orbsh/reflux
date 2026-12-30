@@ -35,11 +35,29 @@ SCHEMA_PATH = ROOT / "schema" / "accrete.schema.json"
 PROFILE_PATH = ROOT / "profile" / "profile.json"
 TYPES_PATH = ROOT / "reflux" / "sdk" / "types.py"
 
-SHARED_FIELDS = {"type", "attrs", "source", "sink", "children", "item", "id"}
+SHARED_FIELDS = {"type", "attrs", "source", "sink", "slot", "dest", "children", "item", "id"}
 # What stays hidden is decided by the profile (`style`): traits are classes, and `class` is a
 # builder keyword like any other. `selector` is data a producer must be able to write (ADR 0031 §4).
 CHANNELS = ("source", "data", "updates", "sink")
 READ_CHANNELS = ("source", "data", "updates")
+
+# ADR 0117: logical builder channels land inside the node's `slot` / `dest` maps.
+# (map property, map key) for each logical channel.
+CHANNEL_TARGETS = {
+    "source": ("slot", "value"),
+    "data": ("slot", "data"),
+    "updates": ("slot", "updates"),
+    "sink": ("dest", "value"),
+}
+
+# Logical named second values that moved into `slot` maps (kept as builder keywords).
+SHAPED_VALUES = {
+    "picker": {"options": ("slot", "options")},
+    "tag": {"options": ("slot", "options")},
+    "input": {"placeholder": ("slot", "placeholder")},
+    "upload": {"placeholder": ("slot", "placeholder")},
+    "addon": {"updates": ("slot", "updates")},
+}
 
 
 class ModelError(SystemExit):
@@ -179,10 +197,11 @@ class Channel:
     constant is `{default: …}`, a write with one is a slot name, so only a read can have it.
     """
 
-    __slots__ = ("default", "name")
+    __slots__ = ("default", "name", "target_map", "target_key")
 
     def __init__(self, name: str, default: bool):
         self.name, self.default = name, default
+        self.target_map, self.target_key = CHANNEL_TARGETS[name]
 
 
 class TypeModel:
@@ -393,9 +412,12 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
         positional = entry.get("positional")
         facts = entry.get("channels") or {}
         offered = [name for name in CHANNELS if facts.get(name)]
-        stray = [name for name in offered if name not in props]
+        stray = [
+            name for name in offered
+            if CHANNEL_TARGETS[name][0] not in props
+        ]
         if stray:
-            # A channel the schema does not carry on this node is a frame error on the wire; a
+            # A channel map the schema does not carry on this node is a frame error on the wire; a
             # builder that offered it would emit a field serde drops.
             raise ModelError(f"{const}: the profile declares channels the schema does not have: {', '.join(stray)}")
         if positional == "value" and not any(name in offered for name in READ_CHANNELS):
@@ -440,6 +462,12 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
         model.params.extend(model.attrs)
         for name in offered:
             model.params.append(Param(name, "Any", None, "json", "channel", name))
+        for kw, (tmap, tkey) in (SHAPED_VALUES.get(const) or {}).items():
+            if tmap not in props:
+                raise ModelError(f"{const}: shaped value {kw!r} needs schema {tmap!r}")
+            param = Param(kw, "Any", None, "json", "value", kw)
+            model.values.append(param)
+            model.params.append(param)
 
         for name, sub in props.items():
             if name in SHARED_FIELDS or name in offered:
@@ -463,6 +491,11 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
         models.append(model)
 
     return models
+
+
+def value_target(node_type: str, kw: str) -> tuple[str, str] | None:
+    """Where a logical second-value keyword lands in the node's slot/dest maps."""
+    return (SHAPED_VALUES.get(node_type) or {}).get(kw)
 
 
 def current() -> list[TypeModel]:

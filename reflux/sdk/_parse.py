@@ -17,12 +17,29 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
-from pydantic import TypeAdapter
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from . import profile
-from .types import Accrete, Sink, Source
+from .types import Accrete, Scope
 
-__all__ = ["as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
+__all__ = ["Source", "Sink", "as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
+
+
+class Source(BaseModel):
+    """User-facing read address (legacy keyword surface; lands in a `slot` map binding)."""
+    model_config = ConfigDict(extra="forbid")
+    slot: str | None = None
+    scope: Scope = "remote"
+    path: Any | None = None
+    default: Any | None = None
+
+
+class Sink(BaseModel):
+    """User-facing write address (legacy keyword surface; lands in a `dest` map binding)."""
+    model_config = ConfigDict(extra="forbid")
+    dest: str | None = None
+    scope: Scope = "remote"
+    merge: bool | None = None
 
 
 @cache
@@ -37,14 +54,96 @@ def parse(obj: Any, cls: Any = None) -> Any:
     demand that exact one. An unknown `type`, a missing one, or a field of the wrong shape raises —
     the boundary is where a producer's mistake should surface.
     """
-    if _carries_landing(obj):
+    prepared = _prepare_tree(obj)
+    if _carries_landing(prepared):
         # A callable sink is not a name yet, so this tree is not wire-shaped yet: it validates when
         # the app draws it, which is the first moment a name can exist (`App._name_landings`).
-        return obj
+        return prepared
     adapter = _adapter(cls or Accrete)
-    if isinstance(obj, (list, tuple)):
-        return [adapter.validate_python(item) for item in obj]
-    return adapter.validate_python(obj)
+    if isinstance(prepared, (list, tuple)):
+        return [adapter.validate_python(item) for item in prepared]
+    return adapter.validate_python(prepared)
+
+
+_READ_KEYS = {"source": "value", "data": "data", "updates": "updates"}
+_READ_KEY_TYPES = {
+    "source": {"frame", "addon", "loom", "svg", "path", "tiles", "button", "link", "image", "input", "text", "picker", "upload", "tag"},
+    "data": {"addon", "chart"},
+    "updates": {"addon", "chart"},
+}
+_TYPE_VALUE_KEYS = {
+    "picker": {"options": "options"},
+    "tag": {"options": "options"},
+    "input": {"placeholder": "placeholder"},
+    "upload": {"placeholder": "placeholder"},
+}
+_DEST_KEYS = {"sink": "value"}
+_DEST_KEY_TYPES = {"sink": {"frame", "addon", "loom", "tiles", "tag", "chart"}}
+
+
+def _assemble_node(node: dict[str, Any]) -> dict[str, Any]:
+    """Fold legacy builder keywords (`source`, `sink`, `options`, `open`, …) into ADR 0117 maps."""
+    if "type" not in node:
+        return node
+    kind = node.get("type")
+
+    slot = dict(node.get("slot") or {})
+    dest = dict(node.get("dest") or {})
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in ("slot", "dest"):
+            continue
+        if key in _READ_KEYS and kind in _READ_KEY_TYPES[key]:
+            if value is not None:
+                slot[_READ_KEYS[key]] = value
+            continue
+        if key in _DEST_KEYS and kind in _DEST_KEY_TYPES[key]:
+            if value is not None:
+                dest[_DEST_KEYS[key]] = value
+            continue
+        if key == "open" and kind == "frame":
+            if isinstance(value, bool) or (isinstance(value, dict) and "toggle" in value):
+                out["attrs"] = {**(out.get("attrs") or {}), "open": value}
+            elif value is not None:
+                slot["open"] = value
+            continue
+        special = (_TYPE_VALUE_KEYS.get(kind) or {}).get(key)
+        if special is not None:
+            if value is not None:
+                slot[special] = value
+            continue
+        if key == "attrs" and isinstance(value, dict) and "open" in value:
+            attrs = dict(value)
+            opened = attrs.get("open")
+            if isinstance(opened, dict) and "toggle" not in opened:
+                slot["open"] = opened
+                attrs.pop("open")
+            if not attrs:
+                continue
+            out[key] = attrs
+            continue
+        out[key] = value
+    if slot:
+        out["slot"] = slot
+    if dest:
+        out["dest"] = dest
+    for k in ("children", "head", "item"):
+        if isinstance(out.get(k), (list, tuple)):
+            out[k] = _prepare_tree(list(out[k]))
+        elif isinstance(out.get(k), dict):
+            out[k] = _prepare_tree(out[k])
+    return out
+
+
+def _prepare_tree(node: Any) -> Any:
+    if isinstance(node, dict):
+        node = _assemble_node(node)
+        if isinstance(node.get("children"), (list, tuple)):
+            node["children"] = _prepare_tree(list(node["children"]))
+        return node
+    if isinstance(node, (list, tuple)):
+        return [_prepare_tree(kid) for kid in node]
+    return node
 
 
 def _carries_landing(node: Any) -> bool:
@@ -52,6 +151,11 @@ def _carries_landing(node: Any) -> bool:
     if isinstance(node, dict):
         sink = node.get("sink")
         if isinstance(sink, dict) and "__landing__" in sink:
+            return True
+        dest = node.get("dest")
+        if isinstance(dest, dict) and any(
+            isinstance(b, dict) and "__landing__" in b for b in dest.values()
+        ):
             return True
         return any(_carries_landing(kid) for kid in node.values())
     if isinstance(node, (list, tuple)):
@@ -119,14 +223,21 @@ def _address(
     if value is None:
         return {}
     if isinstance(value, model):
-        return value.model_dump(exclude_none=True)
+        data = value.model_dump(exclude_none=True)
+        if key in ("slot", "dest"):
+            name = data.pop(key, None)
+            if name is not None:
+                data["name"] = name
+        # Keep the binding key order of the generated type layer (default,name,path,scope /
+        # merge,name,scope).
+        return {k: data[k] for k in ("default", "name", "path", "scope", "merge") if k in data}
     from ..slots import (
         Slot,  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
     )
 
     if isinstance(value, Slot):
         value.declare()  # the name is used here; `/status` lists names in use
-        return {key: value.name}
+        return {"name": value.name}
     if constant:
         return {"default": value}
     raise TypeError(
@@ -181,7 +292,7 @@ def as_sink(value: Any = None) -> dict[str, Any] | None:
     which device the frame is for, because a name for a closure can only be a per-connection name.
     """
     if isinstance(value, str):
-        return {"dest": value} if value else None
+        return {"name": value, "scope": "remote"} if value else None
     landing = getattr(value, "__landing__", None)
     if landing is True:  # `gated(fn)`
         return {"__landing__": value.fn, "__auth__": bool(value.auth)}

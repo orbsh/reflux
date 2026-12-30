@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "Window", "Addon", "Chart", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "SizeAttr", "SlotBind", "SlotMap", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "ToggleOpen", "UploadAttr", "Window", "DestBind", "DestMap", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "InputAttr", "LoomAttr", "OpenAttr", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "Addon", "Chart", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Upload", "Accrete", "Scope"]
 
 
 
@@ -305,18 +305,6 @@ class Rule(Enum):
     inner_vertical = 'inner-vertical'
 
 
-class Sink(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    dest: str | None = None
-    merge: bool | None = Field(
-        None,
-        description="Local half only (ADR 0106): merge the payload object's members into the root of the `vals`\nslot value (siblings kept; a `null` member removes that key), instead of storing the\n`Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.",
-    )
-    scope: Scope = 'remote'
-
-
 class SizeAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     height: str | None = None
@@ -324,17 +312,18 @@ class SizeAttr(BaseModel):
     width: str | None = None
 
 
-class Source(BaseModel):
+class SlotBind(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     default: Any | None = None
-    path: Any | None = Field(
-        None,
-        description='A data path expression over the slot\'s value (ADR 0106): a string expression (`$.a.b`) or a\nJSON literal template (`{a: "$.b"}`) evaluated with `$` bound to the value the channel\ncarries. The shape belongs to the producer, the read adapts it.',
-    )
-    scope: Scope = 'remote'
-    slot: str | None = None
+    name: str | None = None
+    path: Any | None = None
+    scope: Scope | None = None
+
+
+class SlotMap(RootModel[dict[str, SlotBind]]):
+    root: dict[str, SlotBind]
 
 
 class SpotH(Enum):
@@ -424,21 +413,19 @@ class Throttle(BaseModel):
     throttle: conint(ge=0)
 
 
-class TileViewSource(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    default: Any | None = None
-    path: Any | None = None
-    scope: Scope | None = None
-    slot: str | None = None
-
-
 class ToggleOpen(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     toggle: bool
+
+
+class UploadAttr(BaseModel):
+    accept: str | None = None
+    class_: list[str] | None = Field(None, alias='class')
+    horizontal: bool | None = None
+    multiple: bool | None = None
+    role: str | None = None
 
 
 class Window(BaseModel):
@@ -448,48 +435,17 @@ class Window(BaseModel):
     size: conint(ge=1)
 
 
-class Addon(BaseModel):
-    attrs: AddonAttrs | None = Field(
-        None,
-        description='Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and\nis ignored here; `class`/`style` are ordinary attributes, not typed size/class fields.',
-    )
-    data: Source | None = Field(
-        None,
-        description="Accrete's declaration of the download direction. The slot carries a `payload` node; the\nhost unwraps `payload.value` (or uses an inline `default`) and gives the module that value.\nThis is the **initial** snapshot: after mount, changes come through `updates`, never by\nresending this value. Fixed data-slot plane; there is no `kind` parameter.",
-    )
-    options: Any | None = Field(
-        None,
-        description="The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`.",
-    )
-    sink: Sink | None = Field(
-        None,
-        description="Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through\n`ctx.emit`; the module never names a slot or a dest.",
-    )
-    tag: str | None = Field(
-        None,
-        description='The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.',
-    )
-    updates: Source | None = Field(
-        None,
-        description="The update direction after initialization: a normal list slot. Each appended row is one\ndelta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.\nAbsent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`\nparameter (the field's role already names the plane).",
-    )
-    url: str = Field(
-        ...,
-        description='The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).',
-    )
-    type: Literal['addon'] = 'addon'
-
-
-class Chart(BaseModel):
+class DestBind(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    attrs: ChartAttr | None = None
-    data: Source | None = None
-    id: str | None = None
-    sink: Sink | None = None
-    updates: Source | None = None
-    type: Literal['chart'] = 'chart'
+    merge: bool | None = None
+    name: str | None = None
+    scope: Scope | None = None
+
+
+class DestMap(RootModel[dict[str, DestBind]]):
+    root: dict[str, DestBind]
 
 
 class Emit(RootModel[Debounce | Throttle]):
@@ -534,8 +490,18 @@ class Header(BaseModel):
 class Image(BaseModel):
     attrs: ImageAttr | None = None
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['image'] = 'image'
+
+
+class InputAttr(BaseModel):
+    class_: list[str] | None = Field(None, alias='class')
+    emit: Emit | None = None
+    horizontal: bool | None = None
+    kind: InputKind | None = None
+    multiline: bool | None = None
+    newline: EnterModifier | None = None
+    role: str | None = None
 
 
 class LoomAttr(BaseModel):
@@ -569,17 +535,17 @@ class LoomAttr(BaseModel):
     )
 
 
-class Open(RootModel[bool | ToggleOpen | Source]):
-    root: bool | ToggleOpen | Source = Field(
+class OpenAttr(RootModel[bool | ToggleOpen]):
+    root: bool | ToggleOpen = Field(
         ...,
-        description="A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the\nbody slot being empty.",
+        description='Static `open` configuration (ADR 0117): Fixed/Toggle stay attrs, Bound moved to `slot.open`.',
     )
 
 
 class Path(BaseModel):
     attrs: ClassAttr | None = None
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['path'] = 'path'
 
 
@@ -600,14 +566,14 @@ class Tag(BaseModel):
         extra='forbid',
     )
     attrs: TagAttr | None = None
-    id: str | None = None
-    options: Source | None = Field(
+    dest: DestMap | None = Field(
         None,
-        description='Producer-written menu channel: `["option", level, [[id, name], ...]]`.',
+        description='ADR 0117 uplink map: `value` (old sink for add/delete gestures).',
     )
-    sink: Sink | None = None
-    source: Source | None = Field(
-        None, description='Current value: `[[id, name], ...]`.'
+    id: str | None = None
+    slot: SlotMap | None = Field(
+        None,
+        description='ADR 0117 channel maps: `value` (current path), `options` (producer-written menu).',
     )
     type: Literal['tag'] = 'tag'
 
@@ -693,14 +659,53 @@ class TilesAttr(BaseModel):
         None,
         description='Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty\nexpansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary\nlist/grid.',
     )
-    view: TileViewSource | None = Field(
-        None,
-        description='Generic row query state (ADR 0108): sort keys, filter predicate and paging over the\n`tiles` list. The value is read through the ordinary `Source` rules, with a local default\nscope because view state is page-local unless a host publishes it; `default` carries the\ninitial view (or the whole literal when no `slot` is named). Absent = identity view.',
-    )
     window: Window | None = Field(
         None,
         description='Absent = every item is laid out and nothing steers; present = that many consecutive items\nare on stage at once, starting at the cursor (ADR 0031 §4).',
     )
+
+
+class Addon(BaseModel):
+    attrs: AddonAttrs | None = Field(
+        None,
+        description='Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and\nis ignored here; `class`/`style` are ordinary attributes, not typed size/class fields.',
+    )
+    dest: DestMap | None = Field(
+        None, description='ADR 0117 uplink map: `value` (old sink from `host.send`).'
+    )
+    element: str | None = Field(
+        None,
+        description='The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.',
+    )
+    options: Any | None = Field(
+        None,
+        description="The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`.",
+    )
+    slot: SlotMap | None = Field(
+        None,
+        description='ADR 0117 channel maps: `data` (initial snapshot, old `data`/source) and `updates` (delta rows).',
+    )
+    url: str = Field(
+        ...,
+        description='The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).',
+    )
+    type: Literal['addon'] = 'addon'
+
+
+class Chart(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    attrs: ChartAttr | None = None
+    dest: DestMap | None = Field(
+        None, description='ADR 0117 uplink map: `value` (old sink for chart gestures).'
+    )
+    id: str | None = None
+    slot: SlotMap | None = Field(
+        None,
+        description='ADR 0117 channel maps: `data` (initial snapshot) and `updates` (delta rows).',
+    )
+    type: Literal['chart'] = 'chart'
 
 
 class FrameAttr(BaseModel):
@@ -727,6 +732,10 @@ class FrameAttr(BaseModel):
         description='`inline` only: where the head sits on the body border (`{h: left, v: top}` = top-left\ncorner). Absent = the head stays in normal flow before the body (ADR 0097).',
     )
     horizontal: bool | None = None
+    open: OpenAttr | None = Field(
+        None,
+        description='Static visibility: `true`/`false` or `{toggle: initial}` (ADR 0117). A bound open state\nlives in `slot.open`, not here.',
+    )
     place: Place | None = Field(
         None, description='Where the body sits (ADR 0089). Absent = `inline`.'
     )
@@ -765,10 +774,12 @@ class PickerAttr(BaseModel):
         None,
         description='Where the folded menu opens relative to the trigger (ADR 0097): `{h: left, v: bottom}` is\nbelow and start-aligned (the default); `{h: left, v: top}` opens above.',
     )
+    emit: Emit | None = None
     expand: bool | None = Field(
         None,
         description="Whether the options fold away behind the current choice (`true`) or stand in the page as they are\n(the default). Open and closed is the renderer's own state — it never travels.",
     )
+    kind: PickerKind | None = None
     multiple: bool | None = Field(
         None,
         description='Whether more than one option may be chosen. A single choice is one key; several are a list of them,\nwhich is what the field then packs.',
@@ -777,13 +788,17 @@ class PickerAttr(BaseModel):
         None,
         description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
     )
+    prefetch: conint(ge=0, le=255) | None = Field(
+        None,
+        description='Live-option prefetch depth (ADR 0116): `load` asks request this many levels below the\nbranch path; `0` disables hover/focus prefetch (expand-only). Absent = 2.',
+    )
     role: str | None = None
 
 
 class Text(BaseModel):
     attrs: TextAttr | None = None
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['text'] = 'text'
 
 
@@ -794,7 +809,7 @@ class Button(BaseModel):
         description="The button's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
     )
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['button'] = 'button'
 
 
@@ -817,20 +832,18 @@ class Frame(BaseModel):
         None,
         description='The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —\none owner). A frame filled by the world is written empty here and gets every row as an\naction; a static frame pushes nothing.',
     )
+    dest: DestMap | None = Field(
+        None, description='ADR 0117 uplink map: `value` (old sink for drop gestures).'
+    )
     head: Accrete | None = Field(
         None,
         description='The always-visible head (ADR 0089): a summary line, a trigger, or a field label. Optional;\nthe body is `children`/`source`. The head is never replaced by `source` and stays visible\nwhile `open` hides the body.',
     )
     id: str | None = None
-    open: Open | None = Field(
+    slot: SlotMap | None = Field(
         None,
-        description="The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred\nfrom whether the body content is empty.",
+        description='ADR 0117 channel map: `value` (old source for body list slot).',
     )
-    sink: Sink | None = Field(
-        None,
-        description='The landing uplink (ADR 0034): where a drop on this box goes — an event name or\na local slot, the same channel `dock` had.',
-    )
-    source: Source | None = None
     type: Literal['frame'] = 'frame'
 
 
@@ -838,32 +851,16 @@ class Input(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    attrs: ClassAttr | None = None
+    attrs: InputAttr | None = None
     children: list[Accrete] | None = Field(
         None,
         description="The field's internal layout template (ADR 0082, revised 2026-12-23): layout content, not\nthe value. A nested `input` node is the hole where the real editable control is placed\n(a position token; its own field properties are ignored, and its `attrs.class` lands on\nthe control's root). No hole = children draw before the editable element (implicit\ntrailing hole); more than one hole is an error and draws nothing. Content, not the value:\n`source`/`tag` still own the value and children take no part in packing or reset. A tag\nlist that arrives at runtime is a slot-bound `tiles` or `frame` child.",
     )
-    emit: Emit | None = Field(
-        None,
-        description="When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is\nwhat makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.\nTiming, not addressing: `source`/`tag` say where the value lives, this says when it is heard.",
-    )
     id: str | None = None
-    kind: InputKind | None = Field(
+    slot: SlotMap | None = Field(
         None,
-        description="What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field\nhas one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own\ndiscriminator on the wire. Absent = text.",
+        description='ADR 0117 channel maps: `value` (old source) and `placeholder`.',
     )
-    multiline: bool | None = Field(
-        None, description='Multi-line is a layout of the field, not a different node.'
-    )
-    newline: EnterModifier | None = Field(
-        None,
-        description="Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = the\nbrowser's native Enter newline. Set = only that chord inserts a newline (the field inserts\nit in place and stops there); other chords fall through to the nearest loom's `enter`\ntrigger. Ignored on single-line fields.",
-    )
-    placeholder: Source | None = Field(
-        None,
-        description='Second value: the placeholder text (literal or slot) — the channel\n`textarea` used to carry on its own type.',
-    )
-    source: Source | None = None
     tag: str | None = Field(
         None,
         description="The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
@@ -878,16 +875,16 @@ class Link(BaseModel):
         description="The link's label content, composed as nodes; `source` is the string fallback when absent\n(ADR 0077).",
     )
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['link'] = 'link'
 
 
 class Loom(BaseModel):
     attrs: LoomAttr | None = None
     children: list[Accrete] | None = None
+    dest: DestMap | None = None
     id: str | None = None
-    sink: Sink | None = None
-    source: Source | None = Field(
+    slot: SlotMap | None = Field(
         None,
         description="An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field\ntakes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It\ncarries values, never structure — `children` stay the static shape they are. Absent = the\nfields keep their `source.default` and the loom writes nothing back to any slot.\n\nThe slot is read from the value plane (`vals`), which the page writes with a `scope: local`\nsink; a record that arrives from a server comes as a node, not here (ADR 0066), so `scope` on\nthis channel has no remote half.",
     )
@@ -907,23 +904,19 @@ class Picker(BaseModel):
         None,
         description="Default option rows, the same shape as `tiles.children` (ADR 0115): shown while the\n`options` list slot has never been written; once it is written the slot's rows win\n(one owner, ADR 0067). Not the field's value (`source`) and not its templates (`roles`).",
     )
-    emit: Emit | None = Field(
+    dest: DestMap | None = Field(
         None,
-        description="When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them.",
+        description='ADR 0117 uplink event map (query/load/pick reserved for ADR 0116).',
     )
     id: str | None = None
-    kind: PickerKind | None = Field(
-        None,
-        description='Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows.',
-    )
-    options: Source | None = Field(
-        None, description='Second value: the option rows (list plane).'
-    )
     roles: list[Accrete] | None = Field(
         None,
         description="Row templates for menu rows (ADR 0090), called roles (ADR 0115): a template per role,\nplus one default. A template is a node tree with an optional hole (`{type: picker}`); no\nhole appends the row after the template's own children. Applies to menu rows only, not the\nfolded face or `pill` segments.",
     )
-    source: Source | None = None
+    slot: SlotMap | None = Field(
+        None,
+        description='ADR 0117 channel maps: `value` (old source) and `options` (candidate rows).',
+    )
     tag: str | None = Field(
         None,
         description="The field's name inside an enclosing loom (same rule as `input`).",
@@ -935,7 +928,7 @@ class Svg(BaseModel):
     attrs: SizeAttr | None = None
     children: list[Accrete] | None = None
     id: str | None = None
-    source: Source | None = None
+    slot: SlotMap | None = Field(None, description='ADR 0117 channel map: `value`.')
     type: Literal['svg'] = 'svg'
 
 
@@ -945,16 +938,18 @@ class Tiles(BaseModel):
         None,
         description="The default items, one node per item: the list while the source's slot has never been\nwritten (ADR 0067 — one owner).",
     )
+    dest: DestMap | None = Field(
+        None, description='ADR 0117 uplink map: `value` (old sink for tree gestures).'
+    )
     id: str | None = None
     roles: list[Accrete] | None = Field(
         None,
         description="Row templates, called roles (ADR 0115), one template per `role`, plus one\ndefault for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
     )
-    sink: Sink | None = Field(
+    slot: SlotMap | None = Field(
         None,
-        description='Where a tree-mode tiles sends its structural gestures (move/delete/check), the same\nsink contract as the retired-in-favour-of-this `tree` node (ADR 0115).',
+        description='ADR 0117 channel maps: `value` (old source) and `view` (old attrs.view).',
     )
-    source: Source | None = None
     type: Literal['tiles'] = 'tiles'
 
 
@@ -962,26 +957,15 @@ class Upload(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    accept: str | None = Field(
-        None,
-        description='Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.',
-    )
-    attrs: ClassAttr | None = None
+    attrs: UploadAttr | None = None
     children: list[Accrete] | None = Field(
         None,
         description="The choose button's label content, composed as nodes; `placeholder` is the string fallback\nwhen absent (ADR 0077).",
     )
     id: str | None = None
-    multiple: bool | None = Field(
+    slot: SlotMap | None = Field(
         None,
-        description='Several files at once: the field value is a list of records rather than one record.',
-    )
-    placeholder: Source | None = Field(
-        None, description='The button label (literal or slot). Absent = "Upload".'
-    )
-    source: Source | None = Field(
-        None,
-        description='The current value (a record, or a list of records with `multiple`) and its prefill.',
+        description='ADR 0117 channel maps: `value` (record/list + prefill) and `placeholder` (button label).',
     )
     tag: str | None = Field(
         None,
@@ -1012,29 +996,30 @@ PickerStated2.model_rebuild()
 PickerStated3.model_rebuild()
 PickerStated4.model_rebuild()
 PickerStated5.model_rebuild()
-Sink.model_rebuild()
 SizeAttr.model_rebuild()
-Source.model_rebuild()
+SlotBind.model_rebuild()
 Stamp.model_rebuild()
 Step1.model_rebuild()
 Step2.model_rebuild()
 TagAttr.model_rebuild()
 Throttle.model_rebuild()
-TileViewSource.model_rebuild()
 ToggleOpen.model_rebuild()
+UploadAttr.model_rebuild()
 Window.model_rebuild()
-Addon.model_rebuild()
-Chart.model_rebuild()
+DestBind.model_rebuild()
 FrameResize.model_rebuild()
 GlyphAttr.model_rebuild()
 Header.model_rebuild()
 Image.model_rebuild()
+InputAttr.model_rebuild()
 LoomAttr.model_rebuild()
 Path.model_rebuild()
 Spot.model_rebuild()
 Tag.model_rebuild()
 TextAttr.model_rebuild()
 TilesAttr.model_rebuild()
+Addon.model_rebuild()
+Chart.model_rebuild()
 FrameAttr.model_rebuild()
 Glyph.model_rebuild()
 PickerAttr.model_rebuild()

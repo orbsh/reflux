@@ -104,9 +104,9 @@ class TestTheBuilders(unittest.TestCase):
         node = dump(h.upload(tag="doc", accept=".txt", multiple=True, source={"name": "a.txt", "size": 3}))
         self.assertEqual(node["type"], "upload")
         self.assertEqual(node["tag"], "doc")
-        self.assertEqual(node["accept"], ".txt")
-        self.assertIs(node["multiple"], True)
-        self.assertEqual(node["source"]["default"], {"name": "a.txt", "size": 3})
+        self.assertEqual(node["attrs"]["accept"], ".txt")
+        self.assertIs(node["attrs"]["multiple"], True)
+        self.assertEqual(node["slot"]["value"]["default"], {"name": "a.txt", "size": 3})
         self.assertNotIn("sink", node)  # a field never owns its exit
 
     def test_stamp_and_payload_have_no_id_keyword(self) -> None:

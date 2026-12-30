@@ -123,30 +123,30 @@ class UnionTest(unittest.TestCase):
         """ADR 0039: two directions, two shapes — a read has slot/default, a write has dest."""
         reads = {
             "constant": {"default": "x"},
-            "slot": {"slot": "notice"},
-            "both": {"slot": "draft", "scope": "both"},
-            "local+path": {"slot": "chan", "scope": "local", "path": "$.data"},
-            "whole": {"slot": "s", "scope": "local", "default": "0", "path": "$.n"},
+            "slot": {"name": "notice"},
+            "both": {"name": "draft", "scope": "both"},
+            "local+path": {"name": "chan", "scope": "local", "path": "$.data"},
+            "whole": {"name": "s", "scope": "local", "default": "0", "path": "$.n"},
         }
         for name, entry in reads.items():
             with self.subTest(read=name):
-                node = sdk.parse({"type": "input", "source": entry})
-                self.assertEqual(sdk.dump(node)["source"], {**entry, "scope": entry.get("scope", "remote")})
+                node = sdk.parse({"type": "input", "slot": {"value": entry}})
+                self.assertEqual(sdk.dump(node)["slot"]["value"], entry)
         writes = {
-            "dest": {"dest": "save"},
-            "both": {"dest": "draft", "scope": "both"},
-            "local+merge": {"dest": "chan", "scope": "local", "merge": True},
+            "dest": {"name": "save"},
+            "both": {"name": "draft", "scope": "both"},
+            "local+merge": {"name": "chan", "scope": "local", "merge": True},
         }
         for name, entry in writes.items():
             with self.subTest(write=name):
-                node = sdk.parse({"type": "loom", "sink": entry})
-                self.assertEqual(sdk.dump(node)["sink"], {**entry, "scope": entry.get("scope", "remote")})
+                node = sdk.parse({"type": "loom", "dest": {"value": entry}})
+                self.assertEqual(sdk.dump(node)["dest"]["value"], entry)
         # The two directions do not borrow each other's words.
         for bad in (
-            {"type": "input", "source": {"dest": "s"}},
-            {"type": "input", "source": {"kind": "source"}},
-            {"type": "loom", "sink": {"slot": "s"}},
-            {"type": "loom", "sink": {"dest": "s", "default": "x"}},
+            {"type": "input", "slot": {"value": {"dest": "s"}}},
+            {"type": "input", "slot": {"value": {"kind": "source"}}},
+            {"type": "loom", "dest": {"value": {"slot": "s"}}},
+            {"type": "loom", "dest": {"value": {"name": "s", "default": "x"}}},
         ):
             with self.subTest(node=bad):
                 with self.assertRaises(pydantic.ValidationError):
@@ -156,7 +156,7 @@ class UnionTest(unittest.TestCase):
             sdk.parse({"type": "input", "tag": "f", "sink": {"dest": "s"}})
         # The scope is closed: a typo is an error, not a new namespace.
         with self.assertRaises(pydantic.ValidationError):
-            sdk.parse({"type": "input", "source": {"slot": "s", "scope": "loca"}})
+            sdk.parse({"type": "input", "slot": {"value": {"name": "s", "scope": "loca"}}})
 
     def test_position_attrs_survive(self):
         """serde's #[flatten] hides left/right/top/bottom from `properties`; they are wire fields."""
@@ -169,14 +169,14 @@ class UnionTest(unittest.TestCase):
                          place="viewport", dismiss=True)
         wire = sdk.dump(node)
         self.assertEqual(wire["head"]["type"], "text")
-        self.assertEqual(wire["open"], {"toggle": False})
-        self.assertEqual((wire.get("attrs") or {}).get("place"), "viewport")
-        self.assertTrue((wire.get("attrs") or {}).get("dismiss"))
-        self.assertTrue(sdk.dump(sdk.frame(open=True))["open"])
-        self.assertEqual(sdk.dump(sdk.frame(open=sdk.Source(slot="modal")))["open"],
-                         {"slot": "modal", "scope": "remote"})
-        self.assertEqual(sdk.dump(sdk.frame(open=Slot("modal")))["open"],
-                         {"slot": "modal", "scope": "remote"})
+        self.assertEqual(wire["attrs"]["open"], {"toggle": False})
+        self.assertEqual(wire["attrs"].get("place"), "viewport")
+        self.assertTrue(wire["attrs"].get("dismiss"))
+        self.assertTrue(sdk.dump(sdk.frame(open=True))["attrs"]["open"])
+        self.assertEqual(sdk.dump(sdk.frame(open=sdk.Source(slot="modal")))["slot"]["open"],
+                         {"name": "modal", "scope": "remote"})
+        self.assertEqual(sdk.dump(sdk.frame(open=Slot("modal")))["slot"]["open"],
+                         {"name": "modal"})
 
 
 class ProfileTest(unittest.TestCase):
@@ -263,18 +263,18 @@ class ProfileTest(unittest.TestCase):
     def test_a_constant_is_a_source_default(self):
         """`text("hi")` and `text(source="hi")` are the same node — a constant is not a channel."""
         self.assertEqual(sdk.dump(sdk.text("hi")),
-                         {"source": {"default": "hi", "scope": "remote"}, "type": "text"})
+                         {"slot": {"value": {"default": "hi"}}, "type": "text"})
         self.assertEqual(sdk.dump(sdk.text(source="hi")),
-                         {"source": {"default": "hi", "scope": "remote"}, "type": "text"})
-        # A slot with a fallback is what the wire means by `{slot, default}`, so both is one value.
-        self.assertEqual(sdk.dump(sdk.text("untitled", source=Slot("draft")))["source"],
-                         {"default": "untitled", "scope": "remote", "slot": "draft"})
-        self.assertEqual(sdk.dump(sdk.image("/static/logo.svg"))["source"],
-                         {"default": "/static/logo.svg", "scope": "remote"})
+                         {"slot": {"value": {"default": "hi"}}, "type": "text"})
+        # A slot with a fallback is what the wire means by `{name, default}`, so both is one value.
+        self.assertEqual(sdk.dump(sdk.text("untitled", source=Slot("draft")))["slot"]["value"],
+                         {"default": "untitled", "name": "draft"})
+        self.assertEqual(sdk.dump(sdk.image("/static/logo.svg"))["slot"]["value"],
+                         {"default": "/static/logo.svg"})
 
     def test_a_slot_is_a_name_written_once(self):
-        self.assertEqual(sdk.dump(sdk.text(source=Slot("title")))["source"],
-                         {"scope": "remote", "slot": "title"})
+        self.assertEqual(sdk.dump(sdk.text(source=Slot("title")))["slot"]["value"],
+                         {"name": "title"})
         # A bare string is not a second spelling of a slot: take the handle, or say `sdk.Source(slot=…)`.
         with self.assertRaises(TypeError):
             sdk.frame(source="title")
@@ -282,10 +282,10 @@ class ProfileTest(unittest.TestCase):
     def test_each_direction_reaches_the_wire_where_it_belongs(self):
         # A field has one type and no exit of its own (ADR 0032 §2, revised 2026-11-24): the value
         # it holds is named by `tag`, its exit is the loom's, and its kind is `kind`.
-        self.assertEqual(sdk.dump(sdk.input(tag="name", source=Slot("prefill")))["source"],
-                         {"scope": "remote", "slot": "prefill"})
+        self.assertEqual(sdk.dump(sdk.input(tag="name", source=Slot("prefill")))["slot"]["value"],
+                         {"name": "prefill"})
         typed = sdk.dump(sdk.input(tag="password", kind="password"))
-        self.assertEqual(typed["kind"], "password")
+        self.assertEqual(typed["attrs"]["kind"], "password")
         self.assertNotIn("sink", typed)
         with self.assertRaises(TypeError):
             sdk.input(tag="name", sink="save")  # a field has no sink to give
@@ -293,17 +293,18 @@ class ProfileTest(unittest.TestCase):
         # button. A button is not a party to the send (ADR 0039 §2a), so it refuses one.
         with self.assertRaises(TypeError):
             sdk.button("提交", sink="submit")  # a button has no exit of its own
-        self.assertEqual(sdk.dump(sdk.loom(sink="compose"))["sink"],
-                         {"dest": "compose", "scope": "remote"})
+        self.assertEqual(sdk.dump(sdk.loom(sink="compose"))["dest"]["value"],
+                         {"name": "compose", "scope": "remote"})
         # A local landing is the loom's too: one draw, one write, the reset still applies.
         local = sdk.dump(sdk.loom(sink=sdk.Sink(dest="__CONFIG__", scope="local", merge=True)))
-        self.assertEqual(local["sink"], {"dest": "__CONFIG__", "merge": True, "scope": "local"})
-        self.assertEqual(sdk.dump(sdk.picker(options=Slot("rows")))["options"],
-                         {"scope": "remote", "slot": "rows"})
-        self.assertEqual(sdk.dump(sdk.input(placeholder="写点什么"))["placeholder"],
-                         {"default": "写点什么", "scope": "remote"})
+        self.assertEqual(local["dest"]["value"], {"merge": True, "name": "__CONFIG__", "scope": "local"})
+        self.assertEqual(sdk.dump(sdk.picker(options=Slot("rows")))["slot"]["options"],
+                         {"name": "rows"})
+        self.assertEqual(sdk.dump(sdk.input(placeholder="写点什么"))["slot"]["placeholder"],
+                         {"default": "写点什么"})
         # A channel a type does not accept is not a keyword of its builder — refused where it is built.
-        self.assertEqual(sdk.dump(sdk.tiles(tree=True, sink="x"))["sink"], {"dest": "x", "scope": "remote"})
+        self.assertEqual(sdk.dump(sdk.tiles(tree=True, sink="x"))["dest"]["value"],
+                         {"name": "x", "scope": "remote"})
         for call in (lambda: sdk.text(sink="x"), lambda: sdk.loom(source="x")):
             with self.assertRaises(TypeError):
                 call()
@@ -316,8 +317,8 @@ class ProfileTest(unittest.TestCase):
             sink="compose",
         )
         wire = sdk.dump(node)
-        self.assertEqual(wire["sink"], {"dest": "compose", "scope": "remote"})
-        self.assertEqual([(child["tag"], child.get("multiline")) for child in wire["children"]],
+        self.assertEqual(wire["dest"]["value"], {"name": "compose", "scope": "remote"})
+        self.assertEqual([(child["tag"], (child.get("attrs") or {}).get("multiline")) for child in wire["children"]],
                          [("name", None), ("body", True)])
         self.assertNotIn("attrs", wire)  # absent `submit` means the wire default, `[enter]`
         # A bare string and a one-item list are the same set; both reach the wire as a list.
@@ -326,7 +327,7 @@ class ProfileTest(unittest.TestCase):
                          {"submit": ["enter", "button"]})
         # A field's own value is a read (placeholder), and it has no write to carry.
         field = sdk.dump(sdk.input(tag="note", placeholder="写点什么"))
-        self.assertEqual(field["placeholder"], {"default": "写点什么", "scope": "remote"})
+        self.assertEqual(field["slot"]["placeholder"], {"default": "写点什么"})
         self.assertNotIn("sink", field)
         # `multiline` is a layout of `input`, not a type of its own.
         self.assertFalse(hasattr(sdk, "textarea"))
@@ -334,11 +335,11 @@ class ProfileTest(unittest.TestCase):
     def test_a_value_carries_its_scope_and_path(self):
         # ADR 0031 §1: scope rides the value, so a local read is a `Source`, not a second keyword.
         self.assertEqual(
-            sdk.dump(sdk.text(source=sdk.Source(slot="chan", scope="local", path="$.data")))["source"],
-            {"path": "$.data", "scope": "local", "slot": "chan"},
+            sdk.dump(sdk.text(source=sdk.Source(slot="chan", scope="local", path="$.data")))["slot"]["value"],
+            {"name": "chan", "path": "$.data", "scope": "local"},
         )
-        self.assertEqual(sdk.dump(sdk.text(source=sdk.Source(slot="chan")))["source"],
-                         {"scope": "remote", "slot": "chan"})
+        self.assertEqual(sdk.dump(sdk.text(source=sdk.Source(slot="chan")))["slot"]["value"],
+                         {"name": "chan", "scope": "remote"})
         with self.assertRaises(pydantic.ValidationError):
             sdk.text(source=sdk.Source(slot="chan", scope="loca"))
         # A write's word on a read is not a spelling of it: `dest` belongs to the other direction
@@ -350,12 +351,12 @@ class ProfileTest(unittest.TestCase):
         # ADR 0032 §8: one window, one way — `debounce` or `throttle`, never both, and absent means the
         # reader's 250 ms default (the wire does not spell it out).
         field = sdk.input(tag="q", emit=sdk.Emit(sdk.Debounce(debounce=300)))
-        self.assertEqual(sdk.dump(field)["emit"], {"debounce": 300})
+        self.assertEqual(sdk.dump(field)["attrs"]["emit"], {"debounce": 300})
         self.assertEqual(
-            sdk.dump(sdk.input(tag="q", emit=sdk.Emit(sdk.Throttle(throttle=50))))["emit"],
+            sdk.dump(sdk.input(tag="q", emit=sdk.Emit(sdk.Throttle(throttle=50))))["attrs"]["emit"],
             {"throttle": 50},
         )
-        self.assertNotIn("emit", sdk.dump(sdk.input(tag="q")))
+        self.assertNotIn("emit", (sdk.dump(sdk.input(tag="q")).get("attrs") or {}))
         # The same window in both shapes is not a shape: the model refuses it, and so does the schema.
         with self.assertRaises(pydantic.ValidationError):
             sdk.input(tag="q", emit={"debounce": 1, "throttle": 2})
@@ -384,10 +385,10 @@ class ProfileTest(unittest.TestCase):
             wire = sdk.dump(node)
             self.assertIsInstance(node, cls)
             self.assertEqual(
-                wire["source"]["default"], "发送" if isinstance(node, sdk.types.Button) else "打开"
+                wire["slot"]["value"]["default"], "发送" if isinstance(node, sdk.types.Button) else "打开"
             )
             self.assertEqual([n["type"] for n in wire["children"]], ["text", "text"])
-            self.assertEqual(wire["children"][0]["source"]["default"], "↑")
+            self.assertEqual(wire["children"][0]["slot"]["value"]["default"], "↑")
         self.assertNotIn("children", sdk.dump(sdk.button("plain")))
         self.assertNotIn("children", sdk.dump(sdk.link("plain", href="/x")))
 
@@ -399,8 +400,8 @@ class ProfileTest(unittest.TestCase):
         wire = sdk.dump(node)
         self.assertIsInstance(node, sdk.types.Input)
         self.assertEqual([n["type"] for n in wire["children"]], ["frame"])
-        self.assertEqual(wire["children"][0]["children"][0]["source"]["default"], "rust")
-        self.assertEqual(wire["source"]["slot"], "draft")
+        self.assertEqual(wire["children"][0]["children"][0]["slot"]["value"]["default"], "rust")
+        self.assertEqual(wire["slot"]["value"]["name"], "draft")
         self.assertNotIn("children", sdk.dump(sdk.input(tag="q")))
         # The wire refuses a child outside the union, and so does the model.
         with self.assertRaises(pydantic.ValidationError):
@@ -408,7 +409,7 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(pydantic.ValidationError):
             sdk.parse({"type": "input", "children": [{"type": "nope"}]})
         # Picker children are the default option rows (ADR 0115), not the field's layout.
-        picker = sdk.parse({"type": "picker", "children": [{"type": "text", "source": {"default": "A"}}]})
+        picker = sdk.parse({"type": "picker", "children": [{"type": "text", "slot": {"value": {"default": "A"}}}]})
         self.assertEqual(len(picker.children), 1)
 
     def test_a_grid_is_tiles_with_typed_attrs(self):

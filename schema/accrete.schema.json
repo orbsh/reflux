@@ -14,7 +14,7 @@
       "type": "object"
     },
     "Addon": {
-      "description": "An in-place mount container for an external render module (ADR 0007, renamed to Addon).\nThe core does not interpret `data` — payload semantics belong entirely to the module. The\nplaceholder element is named by `tag`; its attributes are the dynamic `attrs` bag, applied\nverbatim. `data` and `sink` are the Accrete-side declaration of the two data directions.",
+      "description": "An in-place mount container for an external render module (ADR 0007, renamed to Addon).\nThe core does not interpret `data` — payload semantics belong entirely to the module. The\nplaceholder element is named by `element`; its attributes are the dynamic `attrs` bag, applied\nverbatim. `data` and `sink` are the Accrete-side declaration of the two data directions.",
       "properties": {
         "attrs": {
           "anyOf": [
@@ -27,48 +27,37 @@
           ],
           "description": "Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and\nis ignored here; `class`/`style` are ordinary attributes, not typed size/class fields."
         },
-        "data": {
+        "dest": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/DestMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Accrete's declaration of the download direction. The slot carries a `payload` node; the\nhost unwraps `payload.value` (or uses an inline `default`) and gives the module that value.\nThis is the **initial** snapshot: after mount, changes come through `updates`, never by\nresending this value. Fixed data-slot plane; there is no `kind` parameter."
+          "description": "ADR 0117 uplink map: `value` (old sink from `host.send`)."
         },
-        "options": {
-          "description": "The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`."
-        },
-        "sink": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Sink"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through\n`ctx.emit`; the module never names a slot or a dest."
-        },
-        "tag": {
+        "element": {
           "description": "The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.",
           "type": [
             "string",
             "null"
           ]
         },
-        "updates": {
+        "options": {
+          "description": "The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core\ndoes not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting\nnot one key. Absent/Null = `{}`."
+        },
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The update direction after initialization: a normal list slot. Each appended row is one\ndelta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.\nAbsent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`\nparameter (the field's role already names the plane)."
+          "description": "ADR 0117 channel maps: `data` (initial snapshot, old `data`/source) and `updates` (delta rows)."
         },
         "url": {
           "description": "The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).",
@@ -122,15 +111,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -173,15 +163,16 @@
             }
           ]
         },
-        "data": {
+        "dest": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/DestMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 uplink map: `value` (old sink for chart gestures)."
         },
         "id": {
           "type": [
@@ -189,25 +180,16 @@
             "null"
           ]
         },
-        "sink": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sink"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
-        },
-        "updates": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          ],
+          "description": "ADR 0117 channel maps: `data` (initial snapshot) and `updates` (delta rows)."
         }
       },
       "type": "object"
@@ -292,6 +274,32 @@
       "required": [
         "debounce"
       ],
+      "type": "object"
+    },
+    "DestBind": {
+      "additionalProperties": false,
+      "description": "One write channel of the slot/dest map shape (ADR 0117): `name` is the destination route;\nthe emitting node keeps its own `id` outside this binding.",
+      "properties": {
+        "merge": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "type": "object"
+    },
+    "DestMap": {
+      "additionalProperties": {
+        "$ref": "#/$defs/DestBind"
+      },
+      "description": "A node's `dest` map: event name → write binding. Typed ordered map (ADR 0117 / acc ADR-0021).",
       "type": "object"
     },
     "Dir": {
@@ -450,6 +458,17 @@
             "null"
           ]
         },
+        "dest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DestMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ADR 0117 uplink map: `value` (old sink for drop gestures)."
+        },
         "head": {
           "anyOf": [
             {
@@ -467,37 +486,16 @@
             "null"
           ]
         },
-        "open": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Open"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred\nfrom whether the body content is empty."
-        },
-        "sink": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Sink"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The landing uplink (ADR 0034): where a drop on this box goes — an event name or\na local slot, the same channel `dock` had."
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "ADR 0117 channel map: `value` (old source for body list slot)."
         }
       },
       "type": "object"
@@ -635,6 +633,17 @@
             "boolean",
             "null"
           ]
+        },
+        "open": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenAttr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Static visibility: `true`/`false` or `{toggle: initial}` (ADR 0117). A bound open state\nlives in `slot.open`, not here."
         },
         "place": {
           "$ref": "#/$defs/Place",
@@ -875,15 +884,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -947,7 +957,7 @@
         "attrs": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ClassAttr"
+              "$ref": "#/$defs/InputAttr"
             },
             {
               "type": "null"
@@ -964,6 +974,45 @@
             "null"
           ]
         },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlotMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ADR 0117 channel maps: `value` (old source) and `placeholder`."
+        },
+        "tag": {
+          "description": "The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "InputAttr": {
+      "description": "Static configuration of an `input` (ADR 0117): class/role plus field kind, layout and timing.",
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "emit": {
           "anyOf": [
             {
@@ -972,12 +1021,11 @@
             {
               "type": "null"
             }
-          ],
-          "description": "When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is\nwhat makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.\nTiming, not addressing: `source`/`tag` say where the value lives, this says when it is heard."
+          ]
         },
-        "id": {
+        "horizontal": {
           "type": [
-            "string",
+            "boolean",
             "null"
           ]
         },
@@ -989,11 +1037,9 @@
             {
               "type": "null"
             }
-          ],
-          "description": "What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field\nhas one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own\ndiscriminator on the wire. Absent = text."
+          ]
         },
         "multiline": {
-          "description": "Multi-line is a layout of the field, not a different node.",
           "type": "boolean"
         },
         "newline": {
@@ -1004,32 +1050,9 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = the\nbrowser's native Enter newline. Set = only that chord inserts a newline (the field inserts\nit in place and stops there); other chords fall through to the nearest loom's `enter`\ntrigger. Ignored on single-line fields."
-        },
-        "placeholder": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Second value: the placeholder text (literal or slot) — the channel\n`textarea` used to carry on its own type."
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
           ]
         },
-        "tag": {
-          "description": "The field's name inside an enclosing loom: the loom packs this tag\nas the key, so the sink's address no longer names the field.",
+        "role": {
           "type": [
             "string",
             "null"
@@ -1079,15 +1102,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -1141,26 +1165,26 @@
             "null"
           ]
         },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "sink": {
+        "dest": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sink"
+              "$ref": "#/$defs/DestMap"
             },
             {
               "type": "null"
             }
           ]
         },
-        "source": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
@@ -1237,22 +1261,16 @@
       },
       "type": "object"
     },
-    "Open": {
+    "OpenAttr": {
       "anyOf": [
         {
-          "description": "Literal: always shown / always hidden, no toggle.",
           "type": "boolean"
         },
         {
-          "$ref": "#/$defs/ToggleOpen",
-          "description": "A local switch, with its initial state."
-        },
-        {
-          "$ref": "#/$defs/Source",
-          "description": "A boolean read channel (literal default or slot)."
+          "$ref": "#/$defs/ToggleOpen"
         }
       ],
-      "description": "A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the\nbody slot being empty."
+      "description": "Static `open` configuration (ADR 0117): Fixed/Toggle stay attrs, Bound moved to `slot.open`."
     },
     "Overflow": {
       "description": "Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).\n\n`wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one\nline and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS\ntrait's job); `stack` switches the axis when the tile is narrower than the CSS breakpoint\n(row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D\nlist accepts anything else, and a 2D grid accepts only `grow`.",
@@ -1282,15 +1300,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -1328,44 +1347,22 @@
             "null"
           ]
         },
-        "emit": {
+        "dest": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Emit"
+              "$ref": "#/$defs/DestMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the\ninterval and the colour field have anything to say here: one click is one send, one drag is a\nstream of them."
+          "description": "ADR 0117 uplink event map (query/load/pick reserved for ADR 0116)."
         },
         "id": {
           "type": [
             "string",
             "null"
           ]
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PickerKind"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a\nslider or as its notches, a switch, or a colour field. The kind carries what the component\nitself needs; the options slot carries the rows a menu shows."
-        },
-        "options": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Second value: the option rows (list plane)."
         },
         "roles": {
           "description": "Row templates for menu rows (ADR 0090), called roles (ADR 0115): a template per role,\nplus one default. A template is a node tree with an optional hole (`{type: picker}`); no\nhole appends the row after the template's own children. Applies to menu rows only, not the\nfolded face or `pill` segments.",
@@ -1377,15 +1374,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel maps: `value` (old source) and `options` (candidate rows)."
         },
         "tag": {
           "description": "The field's name inside an enclosing loom (same rule as `input`).",
@@ -1431,11 +1429,31 @@
           ],
           "description": "Where the folded menu opens relative to the trigger (ADR 0097): `{h: left, v: bottom}` is\nbelow and start-aligned (the default); `{h: left, v: top}` opens above."
         },
+        "emit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Emit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "expand": {
           "description": "Whether the options fold away behind the current choice (`true`) or stand in the page as they are\n(the default). Open and closed is the renderer's own state — it never travels.",
           "type": [
             "boolean",
             "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickerKind"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "multiple": {
@@ -1449,6 +1467,16 @@
           "description": "The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.",
           "type": [
             "boolean",
+            "null"
+          ]
+        },
+        "prefetch": {
+          "description": "Live-option prefetch depth (ADR 0116): `load` asks request this many levels below the\nbranch path; `0` disables hover/focus prefetch (expand-only). Absent = 2.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
             "null"
           ]
         },
@@ -1671,26 +1699,6 @@
       ],
       "type": "string"
     },
-    "Sink": {
-      "additionalProperties": false,
-      "description": "The write direction of one value: where it goes, and who is authoritative about it. No `default` — a write\nhas no use for a value it does not have.\n\n`dest` is the word ADR 0023 chose for an uplink target, and it is what an outflow calls the same address\n(`Outflow { dest, id?, data }`), so the emit no longer translates between two names for one thing.",
-      "properties": {
-        "dest": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "merge": {
-          "description": "Local half only (ADR 0106): merge the payload object's members into the root of the `vals`\nslot value (siblings kept; a `null` member removes that key), instead of storing the\n`Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.",
-          "type": "boolean"
-        },
-        "scope": {
-          "$ref": "#/$defs/Scope"
-        }
-      },
-      "type": "object"
-    },
     "SizeAttr": {
       "properties": {
         "class": {
@@ -1723,24 +1731,36 @@
       },
       "type": "object"
     },
-    "Source": {
+    "SlotBind": {
       "additionalProperties": false,
-      "description": "The read direction of one value (ADR 0031 §1-2, ADR 0039): where it comes from, who is authoritative,\nwhich member of it, and what to show when there is none.\n\nNo `slot` means the value is a literal: `default` *is* the value (that is what the retired\n`kind: default` said). With a slot, `default` is what to use while the slot is still empty.",
+      "description": "One read channel of the slot/dest map shape (ADR 0117): `name` is the slot name;\nabsent `name` means the literal `default`.",
       "properties": {
         "default": true,
-        "path": {
-          "description": "A data path expression over the slot's value (ADR 0106): a string expression (`$.a.b`) or a\nJSON literal template (`{a: \"$.b\"}`) evaluated with `$` bound to the value the channel\ncarries. The shape belongs to the producer, the read adapts it."
-        },
-        "scope": {
-          "$ref": "#/$defs/Scope"
-        },
-        "slot": {
+        "name": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "path": true,
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scope"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
+      "type": "object"
+    },
+    "SlotMap": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SlotBind"
+      },
+      "description": "A node's `slot` map: channel name → read binding. Typed ordered map (ADR 0117 / acc ADR-0021):\n`acc::Map<SlotBind>` keeps insertion order and encodes as a declared map cell.",
       "type": "object"
     },
     "Spot": {
@@ -1877,15 +1897,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -1904,43 +1925,33 @@
             }
           ]
         },
+        "dest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DestMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ADR 0117 uplink map: `value` (old sink for add/delete gestures)."
+        },
         "id": {
           "type": [
             "string",
             "null"
           ]
         },
-        "options": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Producer-written menu channel: `[\"option\", level, [[id, name], ...]]`."
-        },
-        "sink": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Sink"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Current value: `[[id, name], ...]`."
+          "description": "ADR 0117 channel maps: `value` (current path), `options` (producer-written menu)."
         }
       },
       "type": "object"
@@ -2006,15 +2017,16 @@
             "null"
           ]
         },
-        "source": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "ADR 0117 channel map: `value`."
         }
       },
       "type": "object"
@@ -2087,24 +2099,6 @@
       ],
       "type": "object"
     },
-    "TileViewSource": {
-      "additionalProperties": false,
-      "description": "A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `Source`, except\nthat an omitted scope means `local` (view state belongs to the page by default).",
-      "properties": {
-        "default": true,
-        "path": true,
-        "scope": {
-          "$ref": "#/$defs/Scope"
-        },
-        "slot": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
     "Tiles": {
       "description": "One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this\nnode with different steppers. `children` are the default items; `items` are the row templates\n(a nested `{type: tiles}` is the hole; no hole appends the row after the template's children).",
       "properties": {
@@ -2128,6 +2122,17 @@
             "null"
           ]
         },
+        "dest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DestMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ADR 0117 uplink map: `value` (old sink for tree gestures)."
+        },
         "id": {
           "type": [
             "string",
@@ -2144,26 +2149,16 @@
             "null"
           ]
         },
-        "sink": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sink"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Where a tree-mode tiles sends its structural gestures (move/delete/check), the same\nsink contract as the retired-in-favour-of-this `tree` node (ADR 0115)."
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "ADR 0117 channel maps: `value` (old source) and `view` (old attrs.view)."
         }
       },
       "type": "object"
@@ -2323,17 +2318,6 @@
           "description": "Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty\nexpansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary\nlist/grid.",
           "type": "boolean"
         },
-        "view": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TileViewSource"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Generic row query state (ADR 0108): sort keys, filter predicate and paging over the\n`tiles` list. The value is read through the ordinary `Source` rules, with a local default\nscope because view state is page-local unless a host publishes it; `default` carries the\ninitial view (or the whole literal when no `slot` is named). Absent = identity view."
-        },
         "window": {
           "anyOf": [
             {
@@ -2365,17 +2349,10 @@
       "additionalProperties": false,
       "description": "An upload field: a tagged field whose value is a file reference (ADR 0074). Like any field it\nhas no exit of its own — the enclosing loom packs its value and owns `submit`/`reset`/`sends`.\nThe bytes never touch the wire: the host's upload hook carries them, the field holds the\nresult `{name, size?, type?, value?}` (one record, or a list with `multiple`).",
       "properties": {
-        "accept": {
-          "description": "Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "attrs": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ClassAttr"
+              "$ref": "#/$defs/UploadAttr"
             },
             {
               "type": "null"
@@ -2398,34 +2375,55 @@
             "null"
           ]
         },
-        "multiple": {
-          "description": "Several files at once: the field value is a list of records rather than one record.",
-          "type": "boolean"
-        },
-        "placeholder": {
+        "slot": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Source"
+              "$ref": "#/$defs/SlotMap"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The button label (literal or slot). Absent = \"Upload\"."
-        },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The current value (a record, or a list of records with `multiple`) and its prefill."
+          "description": "ADR 0117 channel maps: `value` (record/list + prefill) and `placeholder` (button label)."
         },
         "tag": {
           "description": "The field's name inside an enclosing loom (same rule as an input's `tag`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "UploadAttr": {
+      "description": "Static configuration of an `upload` (ADR 0117): class/role plus accept and multiple.",
+      "properties": {
+        "accept": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "horizontal": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "role": {
           "type": [
             "string",
             "null"

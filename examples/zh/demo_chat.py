@@ -6,7 +6,7 @@
 1. **状态随连接** —— 对话挂在 `Device`（`ctx.data`）上，不挂在应用上：socket 本身就是状态，所以刷新
    就是一段新对话，客户端走了也什么都不会漏。对话内容同时就是页面树里那些行，所以后端只留模型需要的：
    轮次，以及窗口装得下几条。
-2. **流式** —— 每次回答一个 **task**（`asyncio`），用 `reply.patch("/source/default", chunk, op="append")` 追加分块 ——
+2. **流式** —— 每次回答一个 **task**（`asyncio`），用 `reply.patch("/slot/value/default", chunk, op="append")` 追加分块 ——
    是 `Slot`，不是字符串里的名字。帧队列是设备自己的，所以一个客户端写得慢既挡不住模型调用，也挡不住另一个设备；
    等模型字节挂起的是这条协程，不是线程。
 3. **单飞** —— 一段还在流时来的第二条消息会被**带着理由拒掉、写在状态行上**，不是悄悄丢掉：输入框没有被禁用，
@@ -38,7 +38,7 @@ from .demo_slots import DemoSlots, slots_of
 
 __all__ = ["MAX_CHARS", "WINDOW", "Chat", "OpenAI", "Scripted", "Turn", "composer", "on_disconnect", "page", "prompt_of", "register", "send", "settings", "share_http", "stream"]
 
-TEXT_VALUE = "/source/default"  # 指向槽里那个文本节点的指针
+TEXT_VALUE = "/slot/value/default"  # 指向槽里那个文本节点的指针
 MAX_CHARS = 4096  # 应用的限制，不是 wire 的限制
 WINDOW = 12  # 模型看得到的上下文轮数；更旧的丢掉
 

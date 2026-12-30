@@ -95,7 +95,7 @@ h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # 带门的
 - `source=` 接受 `Slot` 句柄、绑定后的 `Signal`/`Computed`、`Source(...)`，或在类型允许时接受裸常量。容器类型（`frame`、`loom`、`tiles`、`tree`、`input`）拒绝裸常量：传 `Slot`，或 `Source(slot=...)` / `Source(default=...)` 对象。
 - `frame` 是唯一的区域节点（没有 `panel`）：`head` 是可选的常显节点，`open` 是显式的 body 显隐（`True`/`False`、`{"toggle": True|False}` 本地开关，或布尔读通道——`Slot`/`Source` 会降成 `{"slot": ...}`），`place` 是 `inline | anchor | viewport`（`attrs`）。锚定/浮层需要 `head` 加有状态的 `open`；`viewport` + `open=slot` 是模态（`dismiss=` 可选）。
 - `sink=` 只存在于 `frame`（投放落点）、`loom`、`tree`、`addon`。它接受 `Slot`、`Sink(...)`、或可调用闭包 / `gated(closure)`。可调用 sink 在页面被画时由框架按连接命名（`<path>.<function>`，重复绑定时加 `#2`），下一次页面切换即被替换。
-- wire 形状就是 Fluxen 的 `Source`/`Sink` 对象（Fluxen 说明 §2）；reflux 构造器直接接受这些模型，`Slot` 句柄代表它的名字。
+- 通道落在每个节点的 `slot` / `dest` map 上（ADR 0117）：读绑定是 `SlotBind {default, name, path, scope}`，写绑定是 `DestBind {merge, name, scope}`。reflux 构造器仍接受 `source`/`sink` 关键词面与 `Source`/`Sink` 模型并下沉成这两幅 map；`Slot` 句柄代表它的名字。
 
 ### `variant=` 预设（reflux profile 令牌）
 

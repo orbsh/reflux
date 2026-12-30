@@ -57,7 +57,7 @@ def status_of(frames: list[dict]) -> str:
     for frame in frames:
         for op in frame:
             if op.get("action") == "set" and op.get("slot") == "status":
-                value = ((op.get("data") or {}).get("source") or {})
+                value = (((op.get("data") or {}).get("slot") or {}).get("value") or {})
                 if isinstance(value.get("default"), str):
                     text = value["default"]
     return text

@@ -100,7 +100,8 @@ from .sdk import builders as h
 from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
-from .sdk.types import Accrete, Source
+from .sdk import Source
+from .sdk.types import Accrete
 from .server import CHANNEL, SIGN, UPLOAD, Response, make_server
 from .settle import maybe
 from .signals import drawing
@@ -1611,6 +1612,16 @@ class App:
                         device.app.declare(name)
                     node["sink"] = {"dest": name}
                     named.append(True)
+                dest = node.get("dest")
+                if isinstance(dest, dict):
+                    for channel, bind in dest.items():
+                        if isinstance(bind, dict) and "__landing__" in bind:
+                            name = name_of(bind["__landing__"])
+                            device.landings[name] = (bind["__landing__"], bool(bind.get("__auth__")))
+                            if device.app is not None:
+                                device.app.declare(name)
+                            dest[channel] = {"name": name}
+                            named.append(True)
                 if node.get("children"):
                     node["children"] = walk(node["children"])
                 if node.get("head") is not None:

@@ -59,7 +59,7 @@ class TestTheFrame(unittest.TestCase):
             # carrying one parameter map or a batch of them (fluxen ADR 0037, amended).
             wire.tmpl(
                 "op1",
-                {"action": "set", "slot": "$slot", "data": {"type": "text", "source": {"default": "$p"}}},
+                {"action": "set", "slot": "$slot", "data": {"type": "text", "slot": {"value": {"default": "$p"}}}},
                 params=["slot", "p"],
             ),
             wire.stamp("op1", {"slot": "a", "p": "1"}),
@@ -169,7 +169,7 @@ class TestTheNode(unittest.TestCase):
         # `selector` is *not* hidden: an entry names its fields with it (ADR 0031 §4), so a grid
         # written by hand passes the same boundary the builders go through.
         ingest.check_frame(frame(hand("create", {"type": "entry", "children": [
-            {"type": "text", "attrs": {"role": "name"}, "source": {"default": "a"}},
+            {"type": "text", "attrs": {"role": "name"}, "slot": {"value": {"default": "a"}}},
         ]})))
         ingest.check_frame(frame(hand("create", {"type": "frame", "attrs": {"class": ["primary", "is-border"]}})))
 
@@ -183,25 +183,25 @@ class TestTheNode(unittest.TestCase):
         # refused — and the reason names the key and the set it missed.
         refused(
             self,
-            frame(hand("create", {"type": "text", "source": {"kind": "elsewhere"}})),
-            "'kind' is not a field of a source (default/path/scope/slot)",
+            frame(hand("create", {"type": "text", "slot": {"value": {"kind": "elsewhere"}}})),
+            "'kind' is not a field of a slotbind (default/name/path/scope)",
         )
         refused(
             self,
-            frame(hand("create", {"type": "loom", "sink": {"dest": "s", "payload": ["a"]}})),
-            "'payload' is not a field of a sink",
+            frame(hand("create", {"type": "loom", "dest": {"value": {"name": "s", "payload": ["a"]}}})),
+            "'payload' is not a field of a destbind",
         )
         # The two directions do not borrow each other's words: a write has no `slot` and a read has
         # no `dest`, which is the whole point of splitting the one `Bind` (ADR 0039).
         refused(
             self,
-            frame(hand("create", {"type": "loom", "sink": {"slot": "s"}})),
-            "'slot' is not a field of a sink (dest/merge/scope)",
+            frame(hand("create", {"type": "loom", "dest": {"value": {"slot": "s"}}})),
+            "'slot' is not a field of a destbind (merge/name/scope)",
         )
         refused(
             self,
-            frame(hand("create", {"type": "text", "source": {"dest": "s"}})),
-            "'dest' is not a field of a source (default/path/scope/slot)",
+            frame(hand("create", {"type": "text", "slot": {"value": {"dest": "s"}}})),
+            "'dest' is not a field of a slotbind (default/name/path/scope)",
         )
         # The retired `bind` map is not a field of any node either: a producer speaking the old
         # dialect is refused where it starts, not silently dropped by the renderer's serde.
@@ -259,7 +259,7 @@ class TestTheNode(unittest.TestCase):
         refused(self, frame(hand("create", {"type": "input", "kind": "nope"})), "frame[0] (create).data")
 
     def test_a_defect_deep_in_the_tree_names_its_path(self) -> None:
-        bad = {"type": "frame", "children": [{"type": "text", "source": {"default": "x"}}, {"type": "nope"}]}
+        bad = {"type": "frame", "children": [{"type": "text", "slot": {"value": {"default": "x"}}}, {"type": "nope"}]}
         with self.assertRaises(Refused) as caught:
             ingest.check_frame(frame(hand("create", bad)))
         self.assertIn("children[1]", str(caught.exception))

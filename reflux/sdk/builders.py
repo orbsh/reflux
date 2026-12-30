@@ -19,6 +19,7 @@ def frame(
     grid: Any = None,
     head_pos: Spot | dict[str, Any] | None = None,
     horizontal: bool | None = None,
+    open: OpenAttr | None = None,
     place: Place | str | None = None,
     resize: FrameResize | dict[str, Any] | None = None,
     role: str | None = None,
@@ -30,16 +31,14 @@ def frame(
     source: Any = None,
     sink: Any = None,
     head: Accrete | None = None,
-    open: Any = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
-    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, place=place, resize=resize, role=role, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
+    attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, open=as_open(open), place=place, resize=resize, role=role, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    open = as_open(open)
-    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, open=open, children=list(children) or None, id=id, head=head), Frame)
+    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head), Frame)
 
 
 def addon(
@@ -48,16 +47,16 @@ def addon(
     attrs: dict[str, Any] | None = None,
     data: Any = None,
     sink: Any = None,
-    options: Any | None = None,
-    tag: str | None = None,
     updates: Any = None,
+    element: str | None = None,
+    options: Any | None = None,
     url: str | None = None,
 ) -> Addon:
     """Build a `addon` node (the wire type `addon`)."""
     data = as_source(data, default=value)
     sink = as_sink(sink)
     updates = as_source(updates)
-    return parse(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, options=options, tag=tag, url=url), Addon)
+    return parse(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, element=element, options=options, url=url), Addon)
 
 
 def payload(
@@ -140,7 +139,6 @@ def tiles(
     rules: list[Rule | str] | None = None,
     step: Step | dict[str, Any] | None = None,
     tree: bool | None = None,
-    view: TileViewSource | dict[str, Any] | None = None,
     window: Window | dict[str, Any] | None = None,
     source: Any = None,
     sink: Any = None,
@@ -149,7 +147,7 @@ def tiles(
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, role=role, rules=rules, step=step, tree=tree, view=view, window=window), variant, 'tiles')
+    attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, role=role, rules=rules, step=step, tree=tree, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, roles=roles), Tiles)
@@ -220,43 +218,43 @@ def image(
 def input(
     *,
     classes: list[str] | str | None = None,
-    horizontal: bool | None = None,
-    role: str | None = None,
-    source: Any = None,
     emit: Emit | dict[str, Any] | None = None,
+    horizontal: bool | None = None,
     kind: InputKind | str | None = None,
     multiline: bool | None = None,
     newline: EnterModifier | str | None = None,
+    role: str | None = None,
+    source: Any = None,
     placeholder: Any = None,
     tag: str | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Input:
     """Build a `input` node (the wire type `input`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, role=role)
+    attrs = drop_none(**{'class': as_classes(classes)}, emit=emit, horizontal=horizontal, kind=kind, multiline=multiline, newline=newline, role=role)
     source = as_source(source, constants=False)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, emit=emit, kind=kind, multiline=multiline, newline=newline, tag=tag), Input)
+    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Input)
 
 
 def upload(
     *,
+    accept: str | None = None,
     classes: list[str] | str | None = None,
     horizontal: bool | None = None,
+    multiple: bool | None = None,
     role: str | None = None,
     source: Any = None,
-    accept: str | None = None,
-    multiple: bool | None = None,
     placeholder: Any = None,
     tag: str | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Upload:
     """Build a `upload` node (the wire type `upload`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, role=role)
+    attrs = drop_none(accept=accept, **{'class': as_classes(classes)}, horizontal=horizontal, multiple=multiple, role=role)
     source = as_source(source)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='upload', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, accept=accept, multiple=multiple, tag=tag), Upload)
+    return parse(drop_none(type='upload', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Upload)
 
 
 def picker(
@@ -264,23 +262,24 @@ def picker(
     classes: list[str] | str | None = None,
     dir: Dir | str | None = None,
     direction: Spot | dict[str, Any] | None = None,
+    emit: Emit | dict[str, Any] | None = None,
     expand: bool | None = None,
+    kind: PickerKind | str | dict[str, Any] | None = None,
     multiple: bool | None = None,
     pill: bool | None = None,
+    prefetch: int | None = None,
     role: str | None = None,
     source: Any = None,
-    emit: Emit | dict[str, Any] | None = None,
-    kind: PickerKind | str | dict[str, Any] | None = None,
     options: Any = None,
     roles: list[Accrete] | None = None,
     tag: str | None = None,
     id: str | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
-    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, expand=expand, multiple=multiple, pill=pill, role=role)
+    attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, emit=emit, expand=expand, kind=kind, multiple=multiple, pill=pill, prefetch=prefetch, role=role)
     source = as_source(source)
     options = as_source(options)
-    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, emit=emit, kind=kind, roles=roles, tag=tag), Picker)
+    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, roles=roles, tag=tag), Picker)
 
 
 def text(

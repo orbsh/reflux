@@ -131,7 +131,7 @@ class TestTheGate(unittest.TestCase):
         opened = ops_on(channel, AUTH_OPEN_SLOT)
         self.assertTrue(opened, "the refusal must open the modal visibility slot")
         self.assertEqual(
-            ((opened[-1].get("data") or {}).get("source") or {}).get("default"),
+            (((opened[-1].get("data") or {}).get("slot") or {}).get("value") or {}).get("default"),
             True,
             "the visibility node reads as a boolean true",
         )
@@ -249,7 +249,7 @@ class TestTheToken(unittest.TestCase):
         self.assertTrue(markers, "the empty marker reaches the credential slot")
         self.assertIn("reflux:token", ids(markers[-1].get("data")))
         self.assertEqual(
-            markers[-1]["data"]["children"][0]["source"]["default"],
+            markers[-1]["data"]["children"][0]["slot"]["value"]["default"],
             "",
             "logout says the credential is gone with an EMPTY marker",
         )
@@ -419,5 +419,5 @@ class TheLoginSurface(unittest.TestCase):
         node = h.input(tag="pass", kind="password", id="auth-pass")
         wire = dump(node)
         self.assertNotIn("sink", wire, "a field has no exit of its own")
-        self.assertEqual(wire["kind"], "password")
+        self.assertEqual((wire.get("attrs") or {}).get("kind"), "password")
         self.assertEqual(wire["tag"], "pass", "and its membership, which is what makes it send")

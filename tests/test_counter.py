@@ -31,7 +31,7 @@ def writes(device: FakeDevice, slot: str) -> list:
     for frame in device.frames:
         for operation in frame:
             if operation.get("slot") == slot and operation.get("action") in ("set", "append"):
-                data = operation["data"]["source"]["default"]
+                data = operation["data"]["slot"]["value"]["default"]
                 out.append(data)
     return out
 
@@ -119,7 +119,7 @@ class TheSlotsView(unittest.TestCase):
         node = last["data"]
         self.assertEqual(node["type"], "text")
         self.assertEqual(node["id"], "counter-value", "the id came from the view, not from the writer")
-        self.assertEqual(node["source"]["default"], "1")
+        self.assertEqual(node["slot"]["value"]["default"], "1")
         self.assertIn("rx-heading-1", node["attrs"]["class"], "and the variant, from the same one place")
 
     def test_a_node_is_not_run_through_the_view(self) -> None:
@@ -130,7 +130,7 @@ class TheSlotsView(unittest.TestCase):
         slot = Slot("counter.count", app=app)
         mine = h.text("mine", id="from-the-page")
         self.assertIs(slot.frame(mine), mine, "a node the page wrote is already the node")
-        self.assertEqual(slot.frame(7)["source"]["default"] if isinstance(slot.frame(7), dict) else "model",
+        self.assertEqual(slot.frame(7)["slot"]["value"]["default"] if isinstance(slot.frame(7), dict) else "model",
                          "model", "a value still goes through the view")
 
     def test_a_slot_without_a_view_still_takes_nodes(self) -> None:

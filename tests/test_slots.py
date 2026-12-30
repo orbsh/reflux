@@ -78,8 +78,8 @@ class TheSlot(unittest.TestCase):
     def test_a_slot_stands_for_its_name_in_a_node(self) -> None:
         # A handle reaches the wire as its name in the `Bind` the channel carries (ADR 0031 §1–2).
         node = h.text(source=(self.ctx.slot / "status"))
-        assert node.source is not None  # optional on the wire, never on a node built with one
-        self.assertEqual(node.source.slot, "status")
+        assert node.slot is not None
+        self.assertEqual(node.slot.root["value"].name, "status")
 
     def test_a_declaration_is_recorded_on_the_app(self) -> None:
         (self.ctx.slot / "status").set(h.text("x"))
@@ -125,12 +125,12 @@ class TheValue(unittest.TestCase):
             )
         seed = self.device.frames[0][0]
         self.assertEqual((seed["action"], seed["slot"]), ("set", "counter.count"))
-        self.assertEqual(seed["data"]["source"]["default"], "0", "the seed went through the view")
+        self.assertEqual(seed["data"]["slot"]["value"]["default"], "0", "the seed went through the view")
         self.assertEqual(count.value, 0)
 
         count.value = 3
 
-        self.assertEqual(self.device.frames[1][0]["data"]["source"]["default"], "3", "a write is one frame")
+        self.assertEqual(self.device.frames[1][0]["data"]["slot"]["value"]["default"], "3", "a write is one frame")
         self.assertEqual(count.value, 3)
 
     def test_a_value_with_no_view_is_refused_at_the_end_of_the_draw(self) -> None:
@@ -172,7 +172,7 @@ class TheValue(unittest.TestCase):
         step.value = 2
 
         self.assertEqual(hint.value, "step 2")
-        self.assertEqual(self.device.frames[-1][0]["data"]["source"]["default"], "step 2")
+        self.assertEqual(self.device.frames[-1][0]["data"]["slot"]["value"]["default"], "step 2")
         with self.assertRaises(AttributeError):
             hint.value = "mine"  # type: ignore[misc]
 
@@ -223,15 +223,15 @@ class TheAddressesInNodes(unittest.TestCase):
         self.ctx = self.app.context(FakeDevice())
 
     def test_a_source_handle_reaches_the_wire_as_its_name(self) -> None:
-        self.assertEqual(h.text(source=(self.ctx.slot / "status")).source.slot, "status")
+        self.assertEqual(h.text(source=(self.ctx.slot / "status")).slot.root["value"].name, "status")
 
     def test_a_sink_handle_reaches_the_wire_as_its_name(self) -> None:
         node = h.loom(h.button("send"), sink=self.ctx.slot("chat.send"))
-        self.assertEqual(node.sink.dest, "chat.send")
+        self.assertEqual(node.dest.root["value"].name, "chat.send")
 
     def test_a_bare_value_is_a_constant_on_a_read_and_a_name_on_a_write(self) -> None:
-        self.assertEqual(dump(h.text(source="status"))["source"], {"default": "status", "scope": "remote"})
-        self.assertEqual(dump(h.loom(sink="chat.send"))["sink"], {"dest": "chat.send", "scope": "remote"})
+        self.assertEqual(dump(h.text(source="status"))["slot"]["value"], {"default": "status"})
+        self.assertEqual(dump(h.loom(sink="chat.send"))["dest"]["value"], {"name": "chat.send", "scope": "remote"})
 
     def test_a_read_with_no_constant_refuses_a_bare_string(self) -> None:
         # A `tiles` has no `default` in the profile: a bare value there is neither a constant nor a
@@ -247,7 +247,7 @@ class TheAddressesInNodes(unittest.TestCase):
 
     def test_a_slot_with_no_delivery_can_name_but_not_write(self) -> None:
         handle = Slot("rows")
-        self.assertEqual(h.tiles(source=handle).source.slot, "rows")
+        self.assertEqual(h.tiles(source=handle).slot.root["value"].name, "rows")
         with self.assertRaises(RuntimeError):
             handle.append(h.text("row"))
 

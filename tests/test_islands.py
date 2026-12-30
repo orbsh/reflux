@@ -130,7 +130,7 @@ class TestIslands(unittest.TestCase):
         _hello(app, device, "/")
         node = app.context(device).island(card, key="late", props={"label": "later"})
         self.assertEqual(node.type, "text")
-        self.assertEqual(node.source.default, "later")
+        self.assertEqual(node.slot.root["value"].default, "later")
 
     def test_island_outside_a_draw_is_refused(self) -> None:
         _app, form = self.build()

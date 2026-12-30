@@ -213,7 +213,8 @@ def main() -> int:
         checks.append(
             (
                 "a tiles header names its fields, and its rows come from the list slot",
-                seen.get("head") == ["Name", "qty"] and seen.get("rows") == 2,
+                # one default entry (the fixture's children) cast ahead of the two rows the slot holds
+                seen.get("head") == ["Name", "qty"] and seen.get("rows") == 3,
                 f"head={seen.get('head')} rows={seen.get('rows')}",
             )
         )

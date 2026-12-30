@@ -318,6 +318,8 @@ def builders_text(models: list) -> str:
         def expr(p) -> str:
             if p.rkind == "strlist":
                 value = f"as_classes({p.kwarg})" if p.wire == "class" else f"as_set({p.kwarg})"
+            elif p.wire == "open":
+                value = f"as_open({p.kwarg})"
             else:
                 value = p.kwarg
             if p.wire != p.kwarg:

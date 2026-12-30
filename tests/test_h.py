@@ -38,7 +38,7 @@ class TheSameFrame(unittest.TestCase):
 
     def test_a_list_is_several_nodes_in_order(self) -> None:
         built = h.node([("text", {}, "a"), ("text", {}, "b")])
-        self.assertEqual([dump(node)["source"]["default"] for node in built], ["a", "b"])
+        self.assertEqual([dump(node)["slot"]["value"]["default"] for node in built], ["a", "b"])
 
     def test_a_tree_may_mix_built_nodes_with_data(self) -> None:
         ready = h.text("ready", id="ready")

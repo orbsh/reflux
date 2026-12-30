@@ -42,7 +42,8 @@ from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
-from reflux.sdk.types import Accrete, Source
+from reflux.sdk import Source
+from reflux.sdk.types import Accrete
 from reflux.slots import Slot, Slots
 
 from . import scene
@@ -150,7 +151,7 @@ def slots_of(ctx: Context) -> Slots:
 
 PAGE = "/demo"
 ROW_ID = "demo-row"
-TEXT_VALUE = "/source/default"  # 指向槽里那个文本节点的指针
+TEXT_VALUE = "/slot/value/default"  # 指向槽里那个文本节点的指针
 PIN_TAG = "snippet"  # 轨道只收这样打 tag 的货物（ADR 0034）
 
 

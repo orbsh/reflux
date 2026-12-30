@@ -78,10 +78,10 @@ class TestShapes(unittest.TestCase):
         self.assertIn("appears twice in one tree", str(caught.exception))
 
     def test_patch_defaults_to_replace(self) -> None:
-        op = wire.patch("echo", "/source/default", "x")
+        op = wire.patch("echo", "/slot/value/default", "x")
         self.assertEqual(op["action"], "patch")
         self.assertEqual(op["slot"], "echo")
-        self.assertEqual(op["path"], "/source/default")
+        self.assertEqual(op["path"], "/slot/value/default")
         self.assertEqual(op["op"], "replace")
         self.assertNotIn("id", op)
 
@@ -89,17 +89,17 @@ class TestShapes(unittest.TestCase):
         self.assertEqual(wire.patch("", "/children/0", {})["slot"], "")
 
     def test_patch_append_extends_a_string(self) -> None:
-        self.assertEqual(wire.patch("echo", "/source/default", "!", op="append")["op"], "append")
+        self.assertEqual(wire.patch("echo", "/slot/value/default", "!", op="append")["op"], "append")
 
     def test_patch_can_address_a_row(self) -> None:
-        self.assertEqual(wire.patch("rows", "/source/default", "x", id="row-2")["id"], "row-2")
+        self.assertEqual(wire.patch("rows", "/slot/value/default", "x", id="row-2")["id"], "row-2")
 
     def test_tmpl_carries_the_tree_and_its_params(self) -> None:
         """A template is a tree with `$name` holes plus the names it takes (ADR 0037)."""
         self.assertEqual(
-            wire.tmpl("t1", {"type": "text", "source": {"default": "$label"}}, params=["label"]),
+            wire.tmpl("t1", {"type": "text", "slot": {"value": {"default": "$label"}}}, params=["label"]),
             {"action": "tmpl", "name": "t1", "params": ["label"],
-             "data": {"type": "text", "source": {"default": "$label"}}},
+             "data": {"type": "text", "slot": {"value": {"default": "$label"}}}},
         )
 
     def test_tmpl_accepts_the_tree_as_text(self) -> None:
@@ -150,7 +150,7 @@ class TestRefusals(unittest.TestCase):
 
     def test_an_unknown_patch_op(self) -> None:
         with self.assertRaises(ValueError):
-            wire.patch("echo", "/source/default", "x", op="insert")
+            wire.patch("echo", "/slot/value/default", "x", op="insert")
 
     def test_a_position_that_is_not_an_int(self) -> None:
         with self.assertRaises(ValueError):

@@ -61,7 +61,7 @@ def writes(device: FakeDevice, slot: str) -> list:
     for frame in device.frames:
         for operation in frame:
             if operation.get("slot") == slot and operation.get("action") in ("set", "append"):
-                out.append(operation["data"]["source"]["default"])
+                out.append(operation["data"]["slot"]["value"]["default"])
     return out
 
 
@@ -86,12 +86,12 @@ class ThePage(unittest.TestCase):
         # numbers ARE the ladder (a missing `step` would leave the renderer to invent
         # one, and the five notches would be however many it guessed).
         self.assertEqual(rank["id"], "controls-rank")
-        self.assertEqual(rank["kind"], {"type": "number", "min": 1.0, "max": 5.0, "step": 1.0})
+        self.assertEqual((rank.get("attrs") or {}).get("kind"), {"type": "number", "min": 1.0, "max": 5.0, "step": 1.0})
 
     def test_the_words_are_declared_as_candidates(self) -> None:
         _, device = build()
         word = next(node for node in of_type(device, "picker") if node.get("tag") == "word")
-        self.assertEqual(word["kind"], {"type": "text", "candidates": list(demo_controls.WORDS)})
+        self.assertEqual((word.get("attrs") or {}).get("kind"), {"type": "text", "candidates": list(demo_controls.WORDS)})
 
     def test_the_three_controls_are_fields_of_one_group(self) -> None:
         _, device = build()

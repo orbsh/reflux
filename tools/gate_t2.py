@@ -28,13 +28,13 @@ from cdp import Cdp, console_errors, open_page, report
 from reflux import wire
 from reflux.application import App
 from reflux.sdk import h
-from reflux.sdk.types import Source
+from reflux.sdk import Source
 from reflux.slots import Slot
 
 PAGE = "/"
 
 # A body the tmpl op registers: `{{label}}` is the only template language there is (ADR 0006).
-TEMPLATE_BODY = '{"type":"text","source":{"default":"$label"}}'
+TEMPLATE_BODY = '{"type":"text","slot":{"value":{"default":"$label"}}}'
 
 
 def local_text(slot: str, *, id: str):
@@ -120,11 +120,11 @@ def main() -> int:
         ok = wait(lambda: rows(cdp) == ["row-1", "row-3"])
         checks.append(("remove drops the row by identity", bool(ok), f"rows={rows(cdp)}"))
 
-        send(wire.patch("echo", "/source/default", "patched"))
+        send(wire.patch("echo", "/slot/value/default", "patched"))
         ok = wait(lambda: text_of(cdp, "echo") == "patched")
         checks.append(("patch replace rewrites the pointed value", bool(ok), f"echo={text_of(cdp, 'echo')!r}"))
 
-        send(wire.patch("echo", "/source/default", "!", op="append"))
+        send(wire.patch("echo", "/slot/value/default", "!", op="append"))
         ok = wait(lambda: text_of(cdp, "echo") == "patched!")
         checks.append(("patch append extends a string", bool(ok), f"echo={text_of(cdp, 'echo')!r}"))
 

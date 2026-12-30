@@ -101,24 +101,30 @@ def nodes(node, out: list[dict] | None = None) -> list[dict]:
 
 
 def sources_of(node) -> set[str]:
+    """Every slot name a node reads through its `slot` map (ADR 0117)."""
     return {
-        child[name]["slot"]
+        bind["name"]
         for child in nodes(node)
-        for name in ("source", "data", "updates")
-        if isinstance(child.get(name), dict) and child[name].get("slot")
+        for bind in (child.get("slot") or {}).values()
+        if isinstance(bind, dict) and bind.get("name")
     }
+
+
+def payload_of(op: dict) -> dict:
+    """The value a `frame` payload carries: `slot.value.default`."""
+    return ((((op.get("data") or {}).get("slot") or {}).get("value") or {}).get("default")) or {}
 
 
 def label_of(control: dict | None) -> str:
     """The label a control-slot node carries — the button's own `source.default`."""
     for node in nodes(control or {}):
         if node.get("type") == "button":
-            return ((node.get("source") or {}).get("default")) or ""
+            return (((node.get("slot") or {}).get("value") or {}).get("default")) or ""
     return ""
 
 
 def beat_of(op: dict) -> str:
-    return ((op.get("data") or {}).get("source") or {}).get("default") or ""
+    return (((op.get("data") or {}).get("slot") or {}).get("value") or {}).get("default") or ""
 
 
 # --- phase A: the wire -----------------------------------------------------------------------
@@ -253,16 +259,16 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             # 8 — the four chart specs, exactly as the example ships them.
             trend = ops(frames, "set", "demo.trend")
             radars = {
-                slot: len({row["dim"] for row in ops(frames, "set", f"demo.{slot}")[0]["data"]["source"]["default"]["data"]})
+                slot: len({row["dim"] for row in ops(frames, "set", f"demo.{slot}")[0]["data"]["slot"]["value"]["default"]["data"]})
                 for slot in ("radar_rd", "radar_mkt", "radar_ops")
             }
             checks.append(
                 (
                     "the charts carry a 15-day line and three radars of 5/6/7 axes",
                     len(trend) == 1
-                    and len(trend[0]["data"]["source"]["default"]["data"]) == 45
+                    and len(trend[0]["data"]["slot"]["value"]["default"]["data"]) == 45
                     and radars == {"radar_rd": 5, "radar_mkt": 6, "radar_ops": 7},
-                    f"rows={len(trend[0]['data']['source']['default']['data']) if trend else 0} radars={radars}",
+                    f"rows={len(payload_of(trend[0]).get('data', [])) if trend else 0} radars={radars}",
                 )
             )
 
@@ -272,9 +278,9 @@ def socket_phase() -> list[tuple[str, bool, str]]:
                 (
                     "the line grows fifteen frames, three rows a frame",
                     len(days) == len(scene.TAIL_DAYS)
-                    and all(len(op["data"]["source"]["default"]["data"]) == 3 for op in days)
-                    and days[-1]["data"]["source"]["default"]["data"][-1]["day"] == "10-02",
-                    f"appends={len(days)} last={days[-1]['data']['source']['default']['data'][-1]['day'] if days else None}",
+                    and all(len(op["data"]["slot"]["value"]["default"]["data"]) == 3 for op in days)
+                    and days[-1]["data"]["slot"]["value"]["default"]["data"][-1]["day"] == "10-02",
+                    f"appends={len(days)} last={payload_of(days[-1]).get('data', [])[-1]['day'] if days else None}",
                 )
             )
 
@@ -292,7 +298,7 @@ def socket_phase() -> list[tuple[str, bool, str]]:
                     "the review table, its border switches and three-field form arrive",
                     len(formed) == 1
                     and len(tables) == 1
-                    and form.get("sink", {}).get("dest") == "demo.review"
+                    and ((form.get("dest") or {}).get("value") or {}).get("name") == "demo.review"
                     and [f["key"] for f in (table.get("attrs") or {}).get("fields") or []] == ["score", "name", "dept", "avg", "note"]
                     and (table.get("attrs") or {}).get("rules") == ["inner-horizontal"]
                     and [tag for tag in tagged if tag in review_tags] == review_tags
@@ -303,9 +309,9 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             )
 
             # 11 — the three payloads are the ones the modules read.
-            car = (ops(frames, "set", "demo.intro_car") or [{"data": {}}])[0]["data"].get("source", {}).get("default", {})
-            shoe = (ops(frames, "set", "demo.intro_shoe") or [{"data": {}}])[0]["data"].get("source", {}).get("default", {})
-            code = (ops(frames, "set", "demo.patch_code") or [{"data": {}}])[0]["data"].get("source", {}).get("default", {})
+            car = payload_of((ops(frames, "set", "demo.intro_car") or [{"data": {}}])[0])
+            shoe = payload_of((ops(frames, "set", "demo.intro_shoe") or [{"data": {}}])[0])
+            code = payload_of((ops(frames, "set", "demo.patch_code") or [{"data": {}}])[0])
             checks.append(
                 (
                     "the two models and the editor get their payloads",
@@ -319,8 +325,8 @@ def socket_phase() -> list[tuple[str, bool, str]]:
             )
 
             # 12 — the graph: cumulative snapshots, ending with the focus that a search would land.
-            initial = [op["data"]["source"]["default"] for op in ops(frames, "set", "demo.graph")]
-            deltas = [op["data"]["source"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
+            initial = [op["data"]["slot"]["value"]["default"] for op in ops(frames, "set", "demo.graph")]
+            deltas = [op["data"]["slot"]["value"]["default"] for op in ops(frames, "append", "demo.graph_updates")]
             sizes = [len(snapshot["nodes"]) for snapshot in [*initial, *deltas]]
             focus = deltas[-1].get("focus") if deltas else None
             checks.append(
