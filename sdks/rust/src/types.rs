@@ -472,7 +472,7 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, roles: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = check {
         put(&mut attrs, "check", s(v));
@@ -553,8 +553,8 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
     if let Some(v) = id {
         put(&mut node, "id", s(v));
     }
-    if let Some(v) = items {
-        put(&mut node, "items", v.clone());
+    if let Some(v) = roles {
+        put(&mut node, "roles", v.clone());
     }
     if let Some(v) = sink {
         put(&mut node, "sink", v.clone());

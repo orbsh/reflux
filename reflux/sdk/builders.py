@@ -142,7 +142,7 @@ def tiles(
     window: Window | dict[str, Any] | None = None,
     source: Any = None,
     sink: Any = None,
-    items: list[Accrete] | None = None,
+    roles: list[Accrete] | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Tiles:
@@ -150,7 +150,7 @@ def tiles(
     attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, tree=tree, view=view, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, items=items), Tiles)
+    return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, roles=roles), Tiles)
 
 
 def entry(

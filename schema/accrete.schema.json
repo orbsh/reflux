@@ -2116,8 +2116,8 @@
             "null"
           ]
         },
-        "items": {
-          "description": "Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one\ndefault for rows that match none. A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
+        "roles": {
+          "description": "Row templates, called roles (ADR 0115), one template per `selector`, plus one\ndefault for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
           "items": {
             "$ref": "#"
           },

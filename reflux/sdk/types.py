@@ -934,9 +934,9 @@ class Tiles(BaseModel):
         description="The default items, one node per item: the list while the source's slot has never been\nwritten (ADR 0067 — one owner).",
     )
     id: str | None = None
-    items: list[Accrete] | None = Field(
+    roles: list[Accrete] | None = Field(
         None,
-        description="Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one\ndefault for rows that match none. A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
+        description="Row templates, called roles (ADR 0115), one template per `selector`, plus one\ndefault for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
     )
     sink: Sink | None = Field(
         None,
