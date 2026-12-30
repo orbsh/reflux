@@ -650,10 +650,26 @@ class TextAttr(BaseModel):
 
 
 class TilesAttr(BaseModel):
+    check: str | None = Field(
+        None,
+        description="Tree mode: a JSON Pointer into a row node's wire shape; three-valued selection on parents.",
+    )
     class_: list[str] | None = Field(None, alias='class')
+    collapsed: list[str] | None = Field(
+        None,
+        description='Tree mode: initial closed paths; expansion is browser state and never goes on the wire.',
+    )
+    deletable: bool | None = Field(
+        None,
+        description='Tree mode: draw a delete control per row; a click emits `{op: "delete", path}`.',
+    )
     dir: Dir | None = Field(
         None,
         description="Which way the ITEMS flow (ADR 0035), in flex's sense. `row` is a strip: items left to right,\nand each entry's fields run down it, in the grid's ROW axis. `col` (default) is a list: items\ntop to bottom, each entry's fields across it, in the grid's COLUMN axis — the table every\nframe already draws. `row-reverse` / `col-reverse` keep the shape and reverse the order the\nitems arrive in.",
+    )
+    draggable: bool | None = Field(
+        None,
+        description='Tree mode: rows may be dragged onto another row (re-parent) or onto the background (root).',
     )
     fields: list[FieldModel] | None = Field(
         None,
@@ -663,9 +679,17 @@ class TilesAttr(BaseModel):
         None,
         description='Automatic tail-follow policy (ADR 0098, ADR 0099). Absent means `true`; explicit `false`\nturns it off. It applies only when there is no `window` and the element is a scrolling\nviewport; it is not tied to overflow geometry.',
     )
+    guides: bool | None = Field(
+        None,
+        description='Tree mode: draw one guide line per level across the indent; `true` when absent.',
+    )
     header: Header | None = Field(
         None,
         description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
+    )
+    indent: str | None = Field(
+        None,
+        description='Tree mode: one level of indent; a CSS length, `1rem` when absent.',
     )
     indicator: Indicator | None = Field(
         None,
@@ -687,6 +711,10 @@ class TilesAttr(BaseModel):
     step: Step | None = Field(
         None,
         description='What advances the window. Only meaningful with a `window`: a stepper with nothing to step is\na frame error at load, not a clock that ticks for nobody.',
+    )
+    tree: bool | None = Field(
+        None,
+        description='Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty\nexpansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary\nlist/grid.',
     )
     view: TileViewSource | None = Field(
         None,
@@ -940,6 +968,10 @@ class Tiles(BaseModel):
     items: list[Accrete] | None = Field(
         None,
         description="Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one\ndefault for rows that match none. A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
+    )
+    sink: Sink | None = Field(
+        None,
+        description='Where a tree-mode tiles sends its structural gestures (move/delete/check), the same\nsink contract as the retired-in-favour-of-this `tree` node (ADR 0115).',
     )
     source: Source | None = None
     type: Literal['tiles'] = 'tiles'

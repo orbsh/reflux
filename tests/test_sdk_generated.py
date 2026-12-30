@@ -303,7 +303,8 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(sdk.dump(sdk.input(placeholder="写点什么"))["placeholder"],
                          {"default": "写点什么", "scope": "remote"})
         # A channel a type does not accept is not a keyword of its builder — refused where it is built.
-        for call in (lambda: sdk.text(sink="x"), lambda: sdk.loom(source="x"), lambda: sdk.tiles(sink="x")):
+        self.assertEqual(sdk.dump(sdk.tiles(tree=True, sink="x"))["sink"], {"dest": "x", "scope": "remote"})
+        for call in (lambda: sdk.text(sink="x"), lambda: sdk.loom(source="x")):
             with self.assertRaises(TypeError):
                 call()
 

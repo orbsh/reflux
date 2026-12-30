@@ -140,7 +140,7 @@
       "item": false,
       "channels": {
         "source": true,
-        "sink": false,
+        "sink": true,
         "default": false
       }
     },

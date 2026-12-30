@@ -2126,6 +2126,17 @@
             "null"
           ]
         },
+        "sink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where a tree-mode tiles sends its structural gestures (move/delete/check), the same\nsink contract as the retired-in-favour-of-this `tree` node (ADR 0115)."
+        },
         "source": {
           "anyOf": [
             {
@@ -2141,12 +2152,36 @@
     },
     "TilesAttr": {
       "properties": {
+        "check": {
+          "description": "Tree mode: a JSON Pointer into a row node's wire shape; three-valued selection on parents.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "class": {
           "items": {
             "type": "string"
           },
           "type": [
             "array",
+            "null"
+          ]
+        },
+        "collapsed": {
+          "description": "Tree mode: initial closed paths; expansion is browser state and never goes on the wire.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "deletable": {
+          "description": "Tree mode: draw a delete control per row; a click emits `{op: \"delete\", path}`.",
+          "type": [
+            "boolean",
             "null"
           ]
         },
@@ -2160,6 +2195,13 @@
             }
           ],
           "description": "Which way the ITEMS flow (ADR 0035), in flex's sense. `row` is a strip: items left to right,\nand each entry's fields run down it, in the grid's ROW axis. `col` (default) is a list: items\ntop to bottom, each entry's fields across it, in the grid's COLUMN axis — the table every\nframe already draws. `row-reverse` / `col-reverse` keep the shape and reverse the order the\nitems arrive in."
+        },
+        "draggable": {
+          "description": "Tree mode: rows may be dragged onto another row (re-parent) or onto the background (root).",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "fields": {
           "description": "Absent = each item is a node drawn as it is, one block per item. Present = each item is an\nENTRY and each field projects one of its children into a cell (ADR 0031 §4).",
@@ -2178,6 +2220,13 @@
             "null"
           ]
         },
+        "guides": {
+          "description": "Tree mode: draw one guide line per level across the indent; `true` when absent.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "header": {
           "anyOf": [
             {
@@ -2188,6 +2237,13 @@
             }
           ],
           "description": "Absent = no header row. The cells carry `selector`, so the frame styles its own header."
+        },
+        "indent": {
+          "description": "Tree mode: one level of indent; a CSS length, `1rem` when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "indicator": {
           "anyOf": [
@@ -2244,6 +2300,10 @@
             }
           ],
           "description": "What advances the window. Only meaningful with a `window`: a stepper with nothing to step is\na frame error at load, not a clock that ticks for nobody."
+        },
+        "tree": {
+          "description": "Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty\nexpansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary\nlist/grid.",
+          "type": "boolean"
         },
         "view": {
           "anyOf": [

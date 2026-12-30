@@ -120,28 +120,37 @@ def path(
 
 def tiles(
     *children: Accrete,
+    check: str | None = None,
     classes: list[str] | str | None = None,
+    collapsed: list[str] | None = None,
+    deletable: bool | None = None,
     dir: Dir | str | None = None,
+    draggable: bool | None = None,
     fields: list[Field | dict[str, Any]] | None = None,
     follow: bool | None = None,
+    guides: bool | None = None,
     header: Header | dict[str, Any] | None = None,
+    indent: str | None = None,
     indicator: Indicator | str | None = None,
     min_column: str | None = None,
     overflow: Overflow | str | None = None,
     rules: list[Rule | str] | None = None,
     selector: str | None = None,
     step: Step | dict[str, Any] | None = None,
+    tree: bool | None = None,
     view: TileViewSource | dict[str, Any] | None = None,
     window: Window | dict[str, Any] | None = None,
     source: Any = None,
+    sink: Any = None,
     items: list[Accrete] | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
-    attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, dir=dir, fields=fields, follow=follow, header=header, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, view=view, window=window), variant, 'tiles')
+    attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, rules=rules, selector=selector, step=step, tree=tree, view=view, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
-    return parse(drop_none(type='tiles', attrs=attrs, source=source, children=list(children) or None, id=id, items=items), Tiles)
+    sink = as_sink(sink)
+    return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, items=items), Tiles)
 
 
 def tree(

@@ -472,8 +472,11 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, fields: Option<Value>, follow: Option<bool>, header: Option<Value>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, view: Option<Value>, window: Option<Value>, source: Option<Source>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
+    if let Some(v) = check {
+        put(&mut attrs, "check", s(v));
+    }
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
         class_list.extend_from_slice(v.tokens());
@@ -484,8 +487,17 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     if !class_list.is_empty() {
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
+    if let Some(v) = collapsed {
+        put(&mut attrs, "collapsed", v.clone());
+    }
+    if let Some(v) = deletable {
+        put(&mut attrs, "deletable", Value::Bool(v));
+    }
     if let Some(v) = dir {
         put(&mut attrs, "dir", v.clone());
+    }
+    if let Some(v) = draggable {
+        put(&mut attrs, "draggable", Value::Bool(v));
     }
     if let Some(v) = fields {
         put(&mut attrs, "fields", v.clone());
@@ -493,8 +505,14 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     if let Some(v) = follow {
         put(&mut attrs, "follow", Value::Bool(v));
     }
+    if let Some(v) = guides {
+        put(&mut attrs, "guides", Value::Bool(v));
+    }
     if let Some(v) = header {
         put(&mut attrs, "header", v.clone());
+    }
+    if let Some(v) = indent {
+        put(&mut attrs, "indent", s(v));
     }
     if let Some(v) = indicator {
         put(&mut attrs, "indicator", v.clone());
@@ -514,6 +532,9 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     if let Some(v) = step {
         put(&mut attrs, "step", v.clone());
     }
+    if let Some(v) = tree {
+        put(&mut attrs, "tree", Value::Bool(v));
+    }
     if let Some(v) = view {
         put(&mut attrs, "view", v.clone());
     }
@@ -521,6 +542,7 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
         put(&mut attrs, "window", v.clone());
     }
     let source = emit_read(source);
+    let sink = emit_write(sink);
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
@@ -533,6 +555,9 @@ pub fn tiles(children: &[Value], classes: Option<&[&str]>, dir: Option<Value>, f
     }
     if let Some(v) = items {
         put(&mut node, "items", v.clone());
+    }
+    if let Some(v) = sink {
+        put(&mut node, "sink", v.clone());
     }
     if let Some(v) = source {
         put(&mut node, "source", v.clone());
