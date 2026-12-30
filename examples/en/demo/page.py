@@ -365,11 +365,11 @@ def review_row(key: str, initial: Any, name: str, dept: str, avg: str, note: str
     key, and the header is derived from the fields' titles.
     """
     return h.entry(
-        h.text(str(initial), selector="score"),
-        h.text(name, selector="name"),
-        h.text(dept, selector="dept"),
-        h.text(avg, selector="avg"),
-        h.text(note, selector="note"),
+        h.text(str(initial), role="score"),
+        h.text(name, role="name"),
+        h.text(dept, role="dept"),
+        h.text(avg, role="avg"),
+        h.text(note, role="note"),
         id=f"review-{key}",
     )
 
@@ -388,7 +388,7 @@ def review_table(s: Slots, run: Run) -> Accrete:
     """The review table: rows arrive through their slot, and the border checkboxes choose its rules."""
     return h.tiles(
         fields=REVIEW_FIELDS,
-        header={"selector": "review-head"},
+        header={"role": "review-head"},
         source=s / "review_rows",
         rules=[rule for _, rule, _ in RULE_OPTIONS if rule in run.rules],
         id="review-table",
@@ -449,7 +449,7 @@ def review_form(s: Slots, run: Run) -> Accrete:
                 *(
                     h.input(
                         tag=key,
-                        selector="score",
+                        role="score",
                         kind=kind, source=Source(default=initial),
                         placeholder=f"{name} · {KINDS.get(kind, kind)}",
                         id=f"field-{key}",

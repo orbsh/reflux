@@ -249,7 +249,7 @@ class Script(DemoCase):
         self.assertEqual(len(tables), 1)
         table = tables[0]["data"]
         self.assertEqual([field["key"] for field in table["attrs"]["fields"]], ["score", "name", "dept", "avg", "note"])
-        self.assertEqual(table["attrs"]["header"]["selector"], "review-head")
+        self.assertEqual(table["attrs"]["header"]["role"], "review-head")
         self.assertEqual(table["attrs"]["rules"], ["inner-horizontal"])
         fields = {node["tag"]: node for node in walk(form) if node.get("type") == "input" and node.get("tag")}
         self.assertEqual(sorted(tag for tag in fields if tag in ("cj", "sy", "zw")), ["cj", "sy", "zw"])  # one packed field per row
@@ -285,7 +285,7 @@ class Script(DemoCase):
         rows = [op["data"] for op in ops(frames, "append", "demo.review_rows")]
         self.assertEqual(len(rows), 3)
         for row in rows:
-            self.assertEqual([cell["attrs"]["selector"] for cell in row["children"]], ["score", "name", "dept", "avg", "note"])
+            self.assertEqual([cell["attrs"]["role"] for cell in row["children"]], ["score", "name", "dept", "avg", "note"])
 
 
 class Control(DemoCase):

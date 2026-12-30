@@ -105,7 +105,7 @@ NODES: dict[str, dict] = {
         "attrs": {
             "dir": "col",
             "fields": [{"key": "name", "title": "Name"}, {"key": "qty", "align": "end"}],
-            "header": {"selector": "gate-grid-head", "layers": 1},
+            "header": {"role": "gate-grid-head", "layers": 1},
             "window": {"size": 1},
             "step": {"timer": 4000},
         },
@@ -113,10 +113,10 @@ NODES: dict[str, dict] = {
         "items": [
             {
                 "type": "entry",
-                "attrs": {"selector": "gate-row"},
+                "attrs": {"role": "gate-row"},
                 "children": [
-                    text("name", attrs={"selector": "name"}),
-                    text("1", attrs={"selector": "qty"}),
+                    text("name", attrs={"role": "name"}),
+                    text("1", attrs={"role": "qty"}),
                 ],
             }
         ],
@@ -151,7 +151,7 @@ NODES: dict[str, dict] = {
     # name. No `id` here — an item that does not name itself is keyed by where it arrived.
     "entry": {
         "type": "entry",
-        "children": [text("entry-field", attrs={"selector": "name"})],
+        "children": [text("entry-field", attrs={"role": "name"})],
     },
     # A button's label is its `source`, its uplink its `sink` (ADR 0032 dropped the `submit` kind).
     "button": BUTTON,

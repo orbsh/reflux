@@ -206,7 +206,7 @@ class ProfileTest(unittest.TestCase):
         )
         self.assertEqual(PROFILE["hidden_attrs"], ["style"])
         # `selector` is not hidden: ADR 0031 §4 makes it an entry's field name, so it is data.
-        self.assertEqual(sdk.dump(sdk.text("x", selector="name"))["attrs"], {"selector": "name"})
+        self.assertEqual(sdk.dump(sdk.text("x", role="name"))["attrs"], {"role": "name"})
 
     def test_the_token_lane_is_a_closed_set_of_names(self):
         """`variant=` is a name the profile declares; the class behind it is the profile's."""
@@ -366,11 +366,11 @@ class ProfileTest(unittest.TestCase):
         node = sdk.frame(sdk.text("a"), sdk.text("b"))
         self.assertEqual([n["type"] for n in sdk.dump(node)["children"]], ["text", "text"])
         self.assertIsNone(sdk.dump(sdk.frame()).get("children"))  # an empty container is noise, not a frame
-        grid = sdk.tiles(sdk.entry(sdk.text("a", selector="name")), fields=[{"key": "name"}],
+        grid = sdk.tiles(sdk.entry(sdk.text("a", role="name")), fields=[{"key": "name"}],
                          source=Slot("rows"))
         wire = sdk.dump(grid)
         self.assertEqual([n["type"] for n in wire["children"]], ["entry"])
-        self.assertEqual(wire["children"][0]["children"][0]["attrs"], {"selector": "name"})
+        self.assertEqual(wire["children"][0]["children"][0]["attrs"], {"role": "name"})
 
     def test_label_controls_take_children_beside_the_positional_value(self):
         """ADR 0077: button/link keep the positional string as `source.default` and take label
@@ -422,13 +422,13 @@ class ProfileTest(unittest.TestCase):
             overflow="grow",
             window={"size": 2},
             step={"timer": 4000},
-            header={"selector": "grid-head", "layers": 2},
+            header={"role": "grid-head", "layers": 2},
             fields=[{"key": "name", "title": "Name"}, {"key": "qty", "align": "end"}],
         )
         self.assertEqual(sdk.dump(node)["attrs"], {
             "dir": "row",
             "fields": [{"key": "name", "title": "Name"}, {"key": "qty", "align": "end"}],
-            "header": {"layers": 2, "selector": "grid-head"},
+            "header": {"layers": 2, "role": "grid-head"},
             "step": {"timer": 4000},
             "window": {"size": 2},
             "overflow": "grow",
@@ -440,7 +440,7 @@ class ProfileTest(unittest.TestCase):
         for bad in (lambda: sdk.tiles(dir="both"), lambda: sdk.tiles(overflow="sideways"),
                     lambda: sdk.tiles(step={"ticks": 1}), lambda: sdk.tiles(window={"size": 0}),
                     lambda: sdk.tiles(fields=[{"key": "a", "align": "middle"}]),
-                    lambda: sdk.tiles(header={"selector": "h", "layers": 3})):
+                    lambda: sdk.tiles(header={"role": "h", "layers": 3})):
             with self.assertRaises(pydantic.ValidationError):
                 bad()
 

@@ -498,7 +498,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
         # 折起来的一个：页面上只站当前那个词，点开才是五个（`expand`，ADR 0049）。
         control = h.picker(
             tag=name,
-            selector="cfg",
+            role="cfg",
             expand=True,
             options=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
@@ -508,7 +508,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
         control = h.input(
             tag=name,
             kind="text",
-            selector="cfg",
+            role="cfg",
             source=Source(default=value),
             placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
@@ -519,7 +519,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # 长度是数字，但不是一个区间（ADR 0050）：`input` 的 kind 只说形式，上下限属于滑块那个
             # 组件（`picker`）。空值不再是 0——空着打包 `null`，校验器读成"不设"。
             kind="number",
-            selector="cfg",
+            role="cfg",
             source=Source(default=value),
             placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
@@ -581,7 +581,7 @@ def page(ctx: Context, match) -> Accrete:
                     h.input(
                         tag="sketch",
                         kind="bool",
-                        selector="cfg",
+                        role="cfg",
                         source=Source(default=now["sketch"]),
                         id="cfg-sketch",
                     ),

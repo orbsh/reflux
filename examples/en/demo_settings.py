@@ -512,7 +512,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
         # A folded one: the page shows the word in force, and a click opens the five (ADR 0049).
         control = h.picker(
             tag=name,
-            selector="cfg",
+            role="cfg",
             expand=True,
             source=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
@@ -523,7 +523,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
         control = h.input(
             tag=name,
             kind="text",
-            selector="cfg",
+            role="cfg",
             source=Source(default=value),
             placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
@@ -535,7 +535,7 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # bounds belong to the slider — a `picker`. And an empty number is no longer zero: it packs `null`,
             # which the validator reads as "not set".
             kind="number",
-            selector="cfg",
+            role="cfg",
             source=Source(default=value),
             placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
@@ -601,7 +601,7 @@ def page(ctx: Context, match) -> Accrete:
                     h.input(
                         tag="sketch",
                         kind="bool",
-                        selector="cfg",
+                        role="cfg",
                         source=Source(default=now["sketch"]),
                         id="cfg-sketch",
                     ),

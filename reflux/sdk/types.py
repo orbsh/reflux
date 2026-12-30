@@ -35,7 +35,7 @@ class Align(Enum):
 class ButtonAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     oneshot: bool | None = False
-    selector: str | None = None
+    role: str | None = None
 
 
 class ChartAttr(BaseModel):
@@ -43,7 +43,7 @@ class ChartAttr(BaseModel):
         extra='forbid',
     )
     class_: list[str] | None = Field(None, alias='class')
-    selector: str | None = None
+    role: str | None = None
 
 
 class ClassAttr(BaseModel):
@@ -52,7 +52,7 @@ class ClassAttr(BaseModel):
         None,
         description="The container's own layout direction (same field as FrameAttr; ADR 0010 defect fix:\npreviously only Case knew about horizontal, so the col class of select/rack could not be\noverridden by its own attrs — the parent case's horizontal only governed the parent div).",
     )
-    selector: str | None = None
+    role: str | None = None
 
 
 class DateTimeLang(Enum):
@@ -180,7 +180,7 @@ class ImageAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     desc: str | None = None
     height: str | None = None
-    selector: str | None = None
+    role: str | None = None
     thumb: bool | None = False
     width: str | None = None
 
@@ -207,7 +207,7 @@ class LinkAttr(BaseModel):
         ...,
         description='The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a\npage turn without a reload; anything else is left to the browser. The same value lets the\nruntime mark the link whose path is the page now showing (`aria-current="page"`).',
     )
-    selector: str | None = None
+    role: str | None = None
 
 
 class Overflow(Enum):
@@ -320,7 +320,7 @@ class Sink(BaseModel):
 class SizeAttr(BaseModel):
     class_: list[str] | None = Field(None, alias='class')
     height: str | None = None
-    selector: str | None = None
+    role: str | None = None
     width: str | None = None
 
 
@@ -405,7 +405,7 @@ class TagAttr(BaseModel):
     placeholder: str | None = Field(
         None, description='Text shown when the path is empty (default `＋`).'
     )
-    selector: str | None = None
+    role: str | None = None
 
 
 class TextTailPreset(Enum):
@@ -513,7 +513,7 @@ class GlyphAttr(BaseModel):
     preset: GlyphPreset | None = Field(
         None, description='Preset icon; absent = `thinking`.'
     )
-    selector: str | None = None
+    role: str | None = None
     size: str | None = Field(
         None, description='CSS length for both sides; absent = `1em`.'
     )
@@ -524,7 +524,7 @@ class Header(BaseModel):
         None,
         description='`1` (default) or `2`: how many LINES of header cells there are along the field axis. A\ndirection word (`rows`) named where the header sat, which stopped being true the moment\n`dir: row` made the header a column; a layer is one line whatever axis it runs on.',
     )
-    selector: str
+    role: str
     side: HeaderSide | None = Field(
         None,
         description='Where the header sits on the field axis (ADR 0099): absent = start.',
@@ -551,7 +551,7 @@ class LoomAttr(BaseModel):
     reset: ResetMode | None = Field(
         None, description='What the fields become after a send. Absent = `keep`.'
     )
-    selector: str | None = None
+    role: str | None = None
     sends: int | None = Field(
         None,
         description="How many sends this loom has: absent or `-1` = unlimited, `0` = locked from the start. Each send\ntakes one; at zero the loom's fields are disabled and it refuses to send (ADR 0032 §5).",
@@ -611,7 +611,7 @@ class TextAttr(BaseModel):
         None,
         description='Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;\nused when a sibling component (a `glyph`) shows the moving indicator. Absent = false.',
     )
-    selector: str | None = None
+    role: str | None = None
     tail: TextTailPreset | None = Field(
         None,
         description='Typing-cursor preset while text changes (`dot`, `bar`, `sparkle`, `ring`, `block`, `dots`);\nomitted when absent.',
@@ -654,7 +654,7 @@ class TilesAttr(BaseModel):
     )
     header: Header | None = Field(
         None,
-        description='Absent = no header row. The cells carry `selector`, so the frame styles its own header.',
+        description='Absent = no header row. The cells carry `role`, so the frame styles its own header.',
     )
     indent: str | None = Field(
         None,
@@ -672,11 +672,11 @@ class TilesAttr(BaseModel):
         None,
         description='Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults\nto `grow`. See [`Overflow`].',
     )
+    role: str | None = None
     rules: list[Rule] | None = Field(
         None,
         description='Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of\n`outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in\nphysical screen orientation; the order is not significant. Only meaningful with `fields`\n(the two-dimensional mode); on a one-dimensional list it draws nothing.',
     )
-    selector: str | None = None
     step: Step | None = Field(
         None,
         description='What advances the window. Only meaningful with a `window`: a stepper with nothing to step is\na frame error at load, not a clock that ticks for nobody.',
@@ -726,7 +726,7 @@ class FrameAttr(BaseModel):
         None,
         description='An edge the user may drag to resize this box locally (ADR 0113). Absent = fixed size.',
     )
-    selector: str | None = None
+    role: str | None = None
     style: dict[str, Any] | None = Field(
         None,
         description='Inline style, written as it is. This is the surface `group` had: a frame can\nsay everything a `group` could.',
@@ -769,7 +769,7 @@ class PickerAttr(BaseModel):
         None,
         description='The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,\nalways open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.',
     )
-    selector: str | None = None
+    role: str | None = None
 
 
 class Text(BaseModel):
@@ -794,7 +794,7 @@ class Entry(BaseModel):
     attrs: ClassAttr | None = None
     children: list[Accrete] | None = Field(
         None,
-        description="The fields. A child's `attrs.selector` is the field's name, so a field projects by that\nkey rather than by position — reordering fields cannot move a value to another field.",
+        description="The fields. A child's `attrs.role` is the field's name, so a field projects by that\nkey rather than by position — reordering fields cannot move a value to another field.",
     )
     id: str | None = Field(
         None,
@@ -902,7 +902,7 @@ class Picker(BaseModel):
     id: str | None = None
     items: list[Accrete] | None = Field(
         None,
-        description="Row templates for menu rows (ADR 0090): a template per selector, plus one default.\nA template is a node tree with an optional hole (`{type: picker}`); no hole appends\nthe row after the template's own children. Applies to menu rows only, not the folded\nface or `pill` segments.",
+        description="Row templates for menu rows (ADR 0090): a template per role, plus one default.\nA template is a node tree with an optional hole (`{type: picker}`); no hole appends\nthe row after the template's own children. Applies to menu rows only, not the folded\nface or `pill` segments.",
     )
     kind: PickerKind | None = Field(
         None,
@@ -936,7 +936,7 @@ class Tiles(BaseModel):
     id: str | None = None
     roles: list[Accrete] | None = Field(
         None,
-        description="Row templates, called roles (ADR 0115), one template per `selector`, plus one\ndefault for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
+        description="Row templates, called roles (ADR 0115), one template per `role`, plus one\ndefault for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole\n(`{type: tiles}`); without a hole the row is appended after the template's own children.",
     )
     sink: Sink | None = Field(
         None,

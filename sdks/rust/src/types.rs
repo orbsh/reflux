@@ -228,7 +228,7 @@ const SOURCE_ORDER: &[&str] = &["default", "path", "scope", "slot"];
 const SINK_ORDER: &[&str] = &["dest", "merge", "scope"];
 
 /// Build a `frame` node (the wire type `frame`).
-pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, place: Option<&str>, resize: Option<Value>, selector: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
+pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>, direction: Option<Value>, dismiss: Option<bool>, draggable: Option<Value>, grid: Option<Value>, head_pos: Option<Value>, horizontal: Option<bool>, place: Option<&str>, resize: Option<Value>, role: Option<&str>, width: Option<&str>, left: Option<&str>, right: Option<&str>, top: Option<&str>, bottom: Option<&str>, source: Option<Source>, sink: Option<Sink>, head: Option<Value>, open: Option<Value>, id: Option<&str>, variant: Option<FrameVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = accept {
         put(&mut attrs, "accept", v.clone());
@@ -267,8 +267,8 @@ pub fn frame(children: &[Value], accept: Option<Value>, classes: Option<&[&str]>
     if let Some(v) = resize {
         put(&mut attrs, "resize", v.clone());
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     if let Some(v) = width {
         put(&mut attrs, "width", s(v));
@@ -355,7 +355,7 @@ pub fn payload(value: Option<Value>) -> Value {
 }
 
 /// Build a `loom` node (the wire type `loom`).
-pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, selector: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option<Value>, flatten: Option<bool>, reset: Option<&str>, role: Option<&str>, sends: Option<i64>, submit: Option<&[&str]>, source: Option<Source>, sink: Option<Sink>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -373,8 +373,8 @@ pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option
     if let Some(v) = reset {
         put(&mut attrs, "reset", s(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     if let Some(v) = sends {
         put(&mut attrs, "sends", Value::from(v));
@@ -408,7 +408,7 @@ pub fn loom(children: &[Value], classes: Option<&[&str]>, enter_modifier: Option
 }
 
 /// Build a `svg` node (the wire type `svg`).
-pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, selector: Option<&str>, width: Option<&str>, id: Option<&str>) -> Value {
+pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, role: Option<&str>, width: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -420,8 +420,8 @@ pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, s
     if let Some(v) = height {
         put(&mut attrs, "height", s(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     if let Some(v) = width {
         put(&mut attrs, "width", s(v));
@@ -441,7 +441,7 @@ pub fn svg(children: &[Value], classes: Option<&[&str]>, height: Option<&str>, s
 }
 
 /// Build a `path` node (the wire type `path`).
-pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -453,8 +453,8 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = read(source, value);
     let mut node = Map::new();
@@ -472,7 +472,7 @@ pub fn path(value: Option<&str>, classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `tiles` node (the wire type `tiles`).
-pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, rules: Option<Value>, selector: Option<&str>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, roles: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
+pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, dir: Option<Value>, draggable: Option<bool>, fields: Option<Value>, follow: Option<bool>, guides: Option<bool>, header: Option<Value>, indent: Option<&str>, indicator: Option<Value>, min_column: Option<&str>, overflow: Option<Value>, role: Option<&str>, rules: Option<Value>, step: Option<Value>, tree: Option<bool>, view: Option<Value>, window: Option<Value>, source: Option<Source>, sink: Option<Sink>, roles: Option<Value>, id: Option<&str>, variant: Option<TilesVariant>) -> Value {
     let mut attrs = Map::new();
     if let Some(v) = check {
         put(&mut attrs, "check", s(v));
@@ -523,11 +523,11 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
     if let Some(v) = overflow {
         put(&mut attrs, "overflow", v.clone());
     }
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
+    }
     if let Some(v) = rules {
         put(&mut attrs, "rules", v.clone());
-    }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
     }
     if let Some(v) = step {
         put(&mut attrs, "step", v.clone());
@@ -567,7 +567,7 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
 }
 
 /// Build a `entry` node (the wire type `entry`).
-pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, id: Option<&str>) -> Value {
+pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -579,8 +579,8 @@ pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bo
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let mut node = Map::new();
     if !attrs.is_empty() {
@@ -597,7 +597,7 @@ pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bo
 }
 
 /// Build a `button` node (the wire type `button`).
-pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<bool>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<bool>, role: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -607,8 +607,8 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
     put(&mut attrs, "oneshot", Value::Bool(oneshot.unwrap_or(false)));
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = read(source, value);
     let mut node = Map::new();
@@ -631,7 +631,7 @@ pub fn button(value: Option<&str>, classes: Option<&[&str]>, oneshot: Option<boo
 }
 
 /// Build a `link` node (the wire type `link`).
-pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, selector: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, role: Option<&str>, source: Option<Source>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -643,8 +643,8 @@ pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, s
     if let Some(v) = href {
         put(&mut attrs, "href", s(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = read(source, value);
     let mut node = Map::new();
@@ -667,7 +667,7 @@ pub fn link(value: Option<&str>, classes: Option<&[&str]>, href: Option<&str>, s
 }
 
 /// Build a `image` node (the wire type `image`).
-pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, height: Option<&str>, selector: Option<&str>, thumb: Option<bool>, width: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, height: Option<&str>, role: Option<&str>, thumb: Option<bool>, width: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -682,8 +682,8 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
     if let Some(v) = height {
         put(&mut attrs, "height", s(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     put(&mut attrs, "thumb", Value::Bool(thumb.unwrap_or(false)));
     if let Some(v) = width {
@@ -705,7 +705,7 @@ pub fn image(value: Option<&str>, classes: Option<&[&str]>, desc: Option<&str>, 
 }
 
 /// Build a `input` node (the wire type `input`).
-pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, kind: Option<Value>, multiline: Option<bool>, newline: Option<Value>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -717,8 +717,8 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = emit_read(source);
     let placeholder = emit_read(placeholder);
@@ -760,7 +760,7 @@ pub fn input(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Optio
 }
 
 /// Build a `upload` node (the wire type `upload`).
-pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, source: Option<Source>, accept: Option<&str>, multiple: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
+pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, role: Option<&str>, source: Option<Source>, accept: Option<&str>, multiple: Option<bool>, placeholder: Option<Source>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -772,8 +772,8 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Opti
     if let Some(v) = horizontal {
         put(&mut attrs, "horizontal", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = emit_read(source);
     let placeholder = emit_read(placeholder);
@@ -809,7 +809,7 @@ pub fn upload(classes: Option<&[&str]>, horizontal: Option<bool>, selector: Opti
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, selector: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, expand: Option<bool>, multiple: Option<bool>, pill: Option<bool>, role: Option<&str>, source: Option<Source>, emit: Option<Value>, items: Option<Value>, kind: Option<Value>, options: Option<Source>, tag: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -833,8 +833,8 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
     if let Some(v) = pill {
         put(&mut attrs, "pill", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = emit_read(source);
     let options = emit_read(options);
@@ -868,7 +868,7 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
 }
 
 /// Build a `text` node (the wire type `text`).
-pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, live: Option<bool>, selector: Option<&str>, tail: Option<Value>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
+pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>, live: Option<bool>, role: Option<&str>, tail: Option<Value>, source: Option<Source>, id: Option<&str>, variant: Option<TextVariant>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = variant {
@@ -886,8 +886,8 @@ pub fn text(value: Option<&str>, classes: Option<&[&str]>, format: Option<&str>,
     if let Some(v) = live {
         put(&mut attrs, "live", Value::Bool(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     if let Some(v) = tail {
         put(&mut attrs, "tail", v.clone());
@@ -921,7 +921,7 @@ pub fn stamp(data: Option<Value>, name: Option<&str>) -> Value {
 }
 
 /// Build a `glyph` node (the wire type `glyph`).
-pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, selector: Option<&str>, size: Option<&str>, id: Option<&str>) -> Value {
+pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, role: Option<&str>, size: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -933,8 +933,8 @@ pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, selector: Option<&
     if let Some(v) = preset {
         put(&mut attrs, "preset", v.clone());
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     if let Some(v) = size {
         put(&mut attrs, "size", s(v));
@@ -951,7 +951,7 @@ pub fn glyph(classes: Option<&[&str]>, preset: Option<Value>, selector: Option<&
 }
 
 /// Build a `tag` node (the wire type `tag`).
-pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<bool>, placeholder: Option<&str>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, options: Option<Source>, id: Option<&str>) -> Value {
+pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<bool>, placeholder: Option<&str>, role: Option<&str>, source: Option<Source>, sink: Option<Sink>, options: Option<Source>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -969,8 +969,8 @@ pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<
     if let Some(v) = placeholder {
         put(&mut attrs, "placeholder", s(v));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let source = emit_read(source);
     let sink = emit_write(sink);
@@ -996,7 +996,7 @@ pub fn tag(classes: Option<&[&str]>, clearable: Option<bool>, leaf_only: Option<
 }
 
 /// Build a `chart` node (the wire type `chart`).
-pub fn chart(classes: Option<&[&str]>, selector: Option<&str>, data: Option<Source>, updates: Option<Source>, sink: Option<Sink>, id: Option<&str>) -> Value {
+pub fn chart(classes: Option<&[&str]>, role: Option<&str>, data: Option<Source>, updates: Option<Source>, sink: Option<Sink>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -1005,8 +1005,8 @@ pub fn chart(classes: Option<&[&str]>, selector: Option<&str>, data: Option<Sour
     if !class_list.is_empty() {
         put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
     }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
     }
     let data = emit_read(data);
     let updates = emit_read(updates);

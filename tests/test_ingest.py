@@ -169,7 +169,7 @@ class TestTheNode(unittest.TestCase):
         # `selector` is *not* hidden: an entry names its fields with it (ADR 0031 §4), so a grid
         # written by hand passes the same boundary the builders go through.
         ingest.check_frame(frame(hand("create", {"type": "entry", "children": [
-            {"type": "text", "attrs": {"selector": "name"}, "source": {"default": "a"}},
+            {"type": "text", "attrs": {"role": "name"}, "source": {"default": "a"}},
         ]})))
         ingest.check_frame(frame(hand("create", {"type": "frame", "attrs": {"class": ["primary", "is-border"]}})))
 
