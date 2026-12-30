@@ -243,6 +243,16 @@ class TheBridge(unittest.TestCase):
         finally:
             stop(loop)
 
+    def test_propagation_carries_a_handler_failure_to_the_worker(self) -> None:
+        table = a_table(failing(RuntimeError("broken source")))
+        loop = background_loop()
+        try:
+            asyncio.run_coroutine_threadsafe(table.dispatch("point", None), loop).result(5)
+            with self.assertRaises(RuntimeError):
+                table.dispatch_blocking("point", None, timeout=5, propagate=(Exception,))
+        finally:
+            stop(loop)
+
     def test_a_refusal_travels_back_to_the_worker(self) -> None:
         table = a_table(failing(HookRejected(403, "no")))
         loop = background_loop()

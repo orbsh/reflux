@@ -591,6 +591,10 @@ class Hooks(Group):
             return []
         except Exception as error:  # noqa: BLE001 - a hook cannot take the calling thread down
             logs.event("ext.dispatch.failed", level="warning", hook=name, error=str(error))
+            if propagate and isinstance(error, propagate):
+                # A caller that asked for propagation (a permission projection) gets the raise:
+                # returning [] here would read as "no opinion", which opens what it must not.
+                raise
             return []
 
 
