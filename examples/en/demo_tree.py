@@ -34,7 +34,7 @@ def register(app: Any) -> None:
                 variant="muted",
                 id="tree-blurb",
             ),
-            h.tree(
+            h.tiles(
                 *(
                     h.entry(
                         # The label is the entry's own content; the path is its id.
@@ -43,6 +43,7 @@ def register(app: Any) -> None:
                     )
                     for path in FILES
                 ),
+                tree=True,
                 guides=True,
                 id="filetree",
             ),

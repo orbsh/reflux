@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "TreeAttr", "Window", "Addon", "Chart", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Tree", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "Sink", "SizeAttr", "Source", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "TileViewSource", "ToggleOpen", "Window", "Addon", "Chart", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "LoomAttr", "Open", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Upload", "Accrete", "Scope"]
 
 
 
@@ -439,37 +439,6 @@ class ToggleOpen(BaseModel):
         extra='forbid',
     )
     toggle: bool
-
-
-class TreeAttr(BaseModel):
-    check: str | None = Field(
-        None,
-        description="A JSON Pointer into a row node's wire shape: a leaf's box reads it. A row with children\nshows the fold of its descendants instead (ADR 0063, three-valued selection). Absent = no\nbox at all.",
-    )
-    class_: list[str] | None = Field(None, alias='class')
-    collapsed: list[str] | None = Field(
-        None,
-        description='Initial closed paths; expansion is browser state and never goes on the wire.',
-    )
-    deletable: bool | None = Field(
-        None,
-        description='Draw a delete control per row; a click emits `{op: "delete", path}`.',
-    )
-    draggable: bool | None = Field(
-        None,
-        description='Rows may be dragged onto another row (re-parent) or onto the background (root).',
-    )
-    guides: bool | None = Field(
-        None,
-        description='Draw one guide line per level across the indent; `true` when absent (the IDE file-tree look).',
-    )
-    indent: str | None = Field(
-        None, description='One level of indent; a CSS length, `1rem` when absent.'
-    )
-    selector: str | None = Field(
-        None,
-        description='Which row template draws a row; absent falls back to the untagged template.',
-    )
 
 
 class Window(BaseModel):
@@ -977,21 +946,6 @@ class Tiles(BaseModel):
     type: Literal['tiles'] = 'tiles'
 
 
-class Tree(BaseModel):
-    attrs: TreeAttr | None = None
-    children: list[Accrete] | None = Field(
-        None,
-        description="The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree\nit is. The tree while the source's slot has never been written (ADR 0067).",
-    )
-    id: str | None = None
-    items: list[Accrete] | None = Field(
-        None, description='Row templates, one per `selector` plus a default (ADR 0020).'
-    )
-    sink: Sink | None = None
-    source: Source | None = None
-    type: Literal['tree'] = 'tree'
-
-
 class Upload(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1026,7 +980,7 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Tree | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag | Chart], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag | Chart], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -1056,7 +1010,6 @@ TagAttr.model_rebuild()
 Throttle.model_rebuild()
 TileViewSource.model_rebuild()
 ToggleOpen.model_rebuild()
-TreeAttr.model_rebuild()
 Window.model_rebuild()
 Addon.model_rebuild()
 Chart.model_rebuild()
@@ -1083,5 +1036,4 @@ Loom.model_rebuild()
 Picker.model_rebuild()
 Svg.model_rebuild()
 Tiles.model_rebuild()
-Tree.model_rebuild()
 Upload.model_rebuild()

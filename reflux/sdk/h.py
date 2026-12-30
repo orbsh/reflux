@@ -39,7 +39,6 @@ from .builders import (
     tag,
     text,
     tiles,
-    tree,
     upload,
 )
 from .node import node
@@ -64,7 +63,6 @@ __all__ = [
     "tag",
     "text",
     "tiles",
-    "tree",
     "upload",
 ]
 

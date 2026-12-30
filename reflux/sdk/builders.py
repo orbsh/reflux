@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "chart", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "tree", "upload"]
+__all__ = ["addon", "button", "chart", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "upload"]
 
 def frame(
     *children: Accrete,
@@ -151,28 +151,6 @@ def tiles(
     source = as_source(source, constants=False)
     sink = as_sink(sink)
     return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, items=items), Tiles)
-
-
-def tree(
-    *children: Accrete,
-    check: str | None = None,
-    classes: list[str] | str | None = None,
-    collapsed: list[str] | None = None,
-    deletable: bool | None = None,
-    draggable: bool | None = None,
-    guides: bool | None = None,
-    indent: str | None = None,
-    selector: str | None = None,
-    source: Any = None,
-    sink: Any = None,
-    items: list[Accrete] | None = None,
-    id: str | None = None,
-) -> Tree:
-    """Build a `tree` node (the wire type `tree`)."""
-    attrs = drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, draggable=draggable, guides=guides, indent=indent, selector=selector)
-    source = as_source(source, constants=False)
-    sink = as_sink(sink)
-    return parse(drop_none(type='tree', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, items=items), Tree)
 
 
 def entry(

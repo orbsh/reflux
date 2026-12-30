@@ -32,7 +32,7 @@ def register(app: Any) -> None:
                 variant="muted",
                 id="tree-blurb",
             ),
-            h.tree(
+            h.tiles(
                 *(
                     h.entry(
                         # 字面是这个条目的内容；路径是它的 id。
@@ -41,6 +41,7 @@ def register(app: Any) -> None:
                     )
                     for path in FILES
                 ),
+                tree=True,
                 guides=True,
                 id="filetree",
             ),

@@ -566,62 +566,6 @@ pub fn tiles(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, 
     Value::Object(node)
 }
 
-/// Build a `tree` node (the wire type `tree`).
-pub fn tree(children: &[Value], check: Option<&str>, classes: Option<&[&str]>, collapsed: Option<Value>, deletable: Option<bool>, draggable: Option<bool>, guides: Option<bool>, indent: Option<&str>, selector: Option<&str>, source: Option<Source>, sink: Option<Sink>, items: Option<Value>, id: Option<&str>) -> Value {
-    let mut attrs = Map::new();
-    if let Some(v) = check {
-        put(&mut attrs, "check", s(v));
-    }
-    let mut class_list: Vec<&str> = Vec::new();
-    if let Some(v) = classes {
-        class_list.extend_from_slice(v);
-    }
-    if !class_list.is_empty() {
-        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
-    }
-    if let Some(v) = collapsed {
-        put(&mut attrs, "collapsed", v.clone());
-    }
-    if let Some(v) = deletable {
-        put(&mut attrs, "deletable", Value::Bool(v));
-    }
-    if let Some(v) = draggable {
-        put(&mut attrs, "draggable", Value::Bool(v));
-    }
-    if let Some(v) = guides {
-        put(&mut attrs, "guides", Value::Bool(v));
-    }
-    if let Some(v) = indent {
-        put(&mut attrs, "indent", s(v));
-    }
-    if let Some(v) = selector {
-        put(&mut attrs, "selector", s(v));
-    }
-    let source = emit_read(source);
-    let sink = emit_write(sink);
-    let mut node = Map::new();
-    if !attrs.is_empty() {
-        put(&mut node, "attrs", Value::Object(attrs));
-    }
-    if !children.is_empty() {
-        put(&mut node, "children", array(children));
-    }
-    if let Some(v) = id {
-        put(&mut node, "id", s(v));
-    }
-    if let Some(v) = items {
-        put(&mut node, "items", v.clone());
-    }
-    if let Some(v) = sink {
-        put(&mut node, "sink", v.clone());
-    }
-    if let Some(v) = source {
-        put(&mut node, "source", v.clone());
-    }
-    put(&mut node, "type", s("tree"));
-    Value::Object(node)
-}
-
 /// Build a `entry` node (the wire type `entry`).
 pub fn entry(children: &[Value], classes: Option<&[&str]>, horizontal: Option<bool>, selector: Option<&str>, id: Option<&str>) -> Value {
     let mut attrs = Map::new();

@@ -212,16 +212,6 @@
         "default": true
       }
     },
-    "tree": {
-      "expose": true,
-      "positional": "children",
-      "children": true,
-      "channels": {
-        "source": true,
-        "sink": true,
-        "default": false
-      }
-    },
     "link": {
       "expose": true,
       "positional": "value",
