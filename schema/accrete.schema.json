@@ -1180,6 +1180,10 @@
     },
     "LoomAttr": {
       "properties": {
+        "box": {
+          "description": "Shaped-loom box (ADR 0115): draws the card edge and uniform padding (`boxed`, since `box`\nis a Rust keyword).",
+          "type": "boolean"
+        },
         "class": {
           "items": {
             "type": "string"
@@ -1221,6 +1225,10 @@
             "integer",
             "null"
           ]
+        },
+        "stack": {
+          "description": "Lay the loom's children as a vertical stack instead of one row.",
+          "type": "boolean"
         },
         "submit": {
           "$ref": "#/$defs/SubmitSet",
