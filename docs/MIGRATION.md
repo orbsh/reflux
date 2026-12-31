@@ -53,7 +53,7 @@ Protocol 43 folded the flat `source` / `sink` / `options` / `placeholder` / `dat
 |---|---|---|
 | `h.tree(...)`, `type: "tree"` | `h.tiles(..., tree=True, ...)`, `type: "tiles"` + `attrs.tree` | tree node retired; tree is a tiles mode; gestures use `dest` keys `move`/`delete`/`check` |
 | `h.tiles(items=...)`, `h.picker(items=...)` | `roles=...` | row templates renamed to `roles` |
-| `selector=` kwarg, `attrs.selector` | `role=`, `attrs.role` | node/entry/header/template hooks use `role`; `Field.selectors` (extra cell classes) is unchanged |
+| `selector=` kwarg, `attrs.selector` | `role=`, `attrs.role` | node/entry/header/template hooks use `role`; `Field.selectors` (extra cell classes) is unchanged. **The renderer DOM attribute also moved from `data-selector` to `data-role`** — app CSS/browser gates must update `[data-selector="..."]` selectors or row styling (e.g. user/assistant chat rows) silently stops applying |
 | `h.addon(tag=...)` | `h.addon(element=...)` | addon placeholder element renamed `element` |
 | `h.frame(open=...)` | static bool/toggle in `attrs.open`; bound `Source` in `slot.open` | builder parameter remains, wire splits static vs bound |
 | dead `Picker.children` | `picker.children` = default option rows; `roles` = row templates | ADR 0115 picker defaults |

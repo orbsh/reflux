@@ -40,7 +40,7 @@ fluxen 协议 43 把节点上的平铺字段 `source` / `sink` / `options` / `pl
 |---|---|---|
 | `h.tree(...)`，`type: "tree"` | `h.tiles(..., tree=True, ...)`，`type: "tiles"` + `attrs.tree` | `tree` 节点退役；树是 tiles 的模式；手势走 `dest` 的 `move`/`delete`/`check` |
 | `h.tiles(items=...)` / `h.picker(items=...)` | `roles=...` | 行模板列表改名 `roles` |
-| `selector=` 关键字；`attrs.selector` | `role=`；`attrs.role` | 所有节点、entry/header 钩子、模板统一用 `role`；`Field.selectors` 是额外 cell class，不改 |
+| `selector=` 关键字；`attrs.selector` | `role=`；`attrs.role` | 所有节点、entry/header 钩子、模板统一用 `role`；`Field.selectors` 是额外 cell class，不改。**渲染器 DOM 属性也从 `data-selector` 改为 `data-role`**——应用 CSS/浏览器门里的 `[data-selector="..."]` 选择器要同步改，否则行样式（如聊天消息的 user/assistant 样式）不会生效 |
 | `h.addon(tag=...)` | `h.addon(element=...)` | addon 的 DOM 占位元素字段改名 `element` |
 | `h.frame(open=...)` | `h.frame(open=True/False/{toggle:...})` 进 `attrs.open`；绑定 `Source` 进 `slot.open` | builder 同名参数仍接受，wire 形状分成静态态与绑定态 |
 | `h.picker(children=...)` 旧字段（已死） | `picker.children` 是默认选项行；`roles` 是行模板 | picker 现在拥有 `children` 默认选项行（ADR 0115） |
