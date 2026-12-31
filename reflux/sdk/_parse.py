@@ -127,19 +127,20 @@ def _assemble_node(node: dict[str, Any]) -> dict[str, Any]:
         out["slot"] = slot
     if dest:
         out["dest"] = dest
-    for k in ("children", "head", "item"):
-        if isinstance(out.get(k), (list, tuple)):
-            out[k] = _prepare_tree(list(out[k]))
-        elif isinstance(out.get(k), dict):
-            out[k] = _prepare_tree(out[k])
     return out
 
 
 def _prepare_tree(node: Any) -> Any:
     if isinstance(node, dict):
         node = _assemble_node(node)
-        if isinstance(node.get("children"), (list, tuple)):
-            node["children"] = _prepare_tree(list(node["children"]))
+        # The child regions are walked here, once: `_assemble_node` itself is shallow so a tree is
+        # visited once per parse instead of once per ancestor (thousands of rows would multiply the walk).
+        for key in ("children", "head", "item", "roles"):
+            value = node.get(key)
+            if isinstance(value, (list, tuple)):
+                node[key] = _prepare_tree(list(value))
+            elif isinstance(value, dict):
+                node[key] = _prepare_tree(value)
         return node
     if isinstance(node, (list, tuple)):
         return [_prepare_tree(kid) for kid in node]
