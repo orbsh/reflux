@@ -104,6 +104,20 @@ h.loom(h.button("Secret"), dest={"value": gated(reveal)}, submit=["button"])    
   is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page
   is drawn and is replaced on the next page turn.
 - A field (`input`/`picker`/`upload`) has no `dest`: the enclosing loom owns the exit.
+- **Multiple channels on one node**: each `slot` key binds independently:
+  `h.picker(tag="pick", slot={"value": value, "options": options})`,
+  `h.input(tag="q", slot={"value": draft, "placeholder": hint})`. An entry accepts a `Slot`
+  (`scope / "x"` or `ctx.slot(...)`), a bound `Signal`/`Computed`, a `SlotBind`, or a binding
+  dict; a plain value is that channel's `default`. A dict is a binding only when all its keys are
+  in `{default, name, path, scope}` — any other dict is the channel's default value (e.g.
+  `{"id": 1}` means `default: {"id": 1}`).
+- **Multiple channels on one node**: each `slot` key binds independently:
+  `h.picker(tag="pick", slot={"value": value, "options": options})`,
+  `h.input(tag="q", slot={"value": draft, "placeholder": hint})`. An entry accepts a `Slot`
+  (`scope / "x"` or `ctx.slot(...)`), a bound `Signal`/`Computed`, a `SlotBind`, or a binding
+  dict; a plain value is that channel's `default`. A dict is a binding only when all its keys are
+  in `{default, name, path, scope}` — any other dict is the channel's default value (e.g.
+  `{"id": 1}` means `default: {"id": 1}`).
 
 ### `variant=` presets (reflux profile tokens)
 
@@ -354,6 +368,11 @@ ctx.island(composer, key=..., props=...)                # later, from a handler,
 
 - `@app.island`, `@app.island()`, `@app.island("name")` all record the declaration; `h.island` / `ctx.island` require a declared island and a non-empty key.
 - `scope.signal(name, value, render=)` creates a signal under the island's namespace (`__islands__.<page>.<key>`), so two instances never share state. `scope.ctx` is the delivery; `scope / "name"` is a plain slot. Nested islands scope below their parent.
+- For a component with several channels inside an island, create one signal per channel:
+  `value = scope.signal("value", "")`, `options = scope.signal("options", [])`, then return
+  `h.picker(tag="pick", slot={"value": value, "options": options})`; the slots are
+  `__islands__.<page>.<key>.value` and `...options`. Direct writes use
+  `scope.ctx.slot(scope / "options").set(rows)` or `options.value = rows`.
 - `scope.dispose()` drops the instance's cells/views when it leaves the tree; `.store(key)` values are separate and survive.
 - A dynamic `ctx.island(...)` names its closure landings into the connection's table without clearing the page's; `path="layout"` keeps shell landings in their own namespace.
 - `@app.island(pure=True)` (or `pure={"mod": N}`) makes an island a fragment cache entry: on a pure page in hybrid/static mode `h.island(...)` emits a slot placeholder; the fragment is materialized as its own content-addressed `[set(slot, node)]` frame under `__fragments__.<name>.<digest(name+props)>`, listed by `/_reflux/manifest/<path>` and fetched through `/_reflux/fragment/<name>/<hash>`. Pure island `scope.signal` uses the fragment namespace, so the blob is shared across pages with the same name+props. Closure sinks are refused in pure islands (use named dests/Slots); nested pure islands currently expand inline. Hybrid live draws run the component once for seed writes/views while the page structure keeps only the placeholder.

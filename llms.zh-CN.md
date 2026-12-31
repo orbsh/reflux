@@ -101,6 +101,12 @@ h.loom(h.button("Secret"), dest={"value": gated(reveal)}, submit=["button"])    
   binding dict/`DestBind`，或可调用闭包 / `gated(closure)`。可调用落点在页面被画时由框架按连接命名
   （`<path>.<function>`，重复绑定时加 `#2`），下一次页面切换即被替换。
 - 字段（`input`/`picker`/`upload`）没有 `dest`：出口归外层 loom。
+- **同一节点多个通道**：`slot` 里每个 key 独立绑定：
+  `h.picker(tag="pick", slot={"value": value, "options": options})`、
+  `h.input(tag="q", slot={"value": draft, "placeholder": hint})`。每个 entry 可以是 `Slot`
+  （`scope / "x"` 或 `ctx.slot(...)`）、绑定的 `Signal`/`Computed`、`SlotBind` 或 binding dict；
+  普通值是该通道的 `default`。dict 只有键全在 `{default, name, path, scope}` 里才是 binding，
+  其他 dict 会被当作该通道的默认值（例如 `{"id": 1}` 就是 `default: {"id": 1}`）。
 
 ### `variant=` 预设（reflux profile 令牌）
 
@@ -351,6 +357,7 @@ ctx.island(composer, key=..., props=...)                # 稍后从处理器里�
 
 - `@app.island`、`@app.island()`、`@app.island("name")` 都记录声明；`h.island` / `ctx.island` 需要已声明的 island 和非空 key。
 - `scope.signal(name, value, render=)` 在 island 的命名空间（`__islands__.<page>.<key>`）下创建信号，所以两个实例绝不共享状态。`scope.ctx` 是投递；`scope / "name"` 是普通槽。嵌套 island 的作用域在父级之下。
+- 一个组件有多个通道时，在 island 内为每个通道建一个信号：`value = scope.signal("value", "")`、`options = scope.signal("options", [])`，然后返回 `h.picker(tag="pick", slot={"value": value, "options": options})`；两个槽分别是 `__islands__.<page>.<key>.value` 和 `...options`。直接写用 `scope.ctx.slot(scope / "options").set(rows)` 或 `options.value = rows`。
 - `scope.dispose()` 在实例离开树时丢掉它的 cell/view；`.store(key)` 的值是分开的，会存活。
 - 动态的 `ctx.island(...)` 把它的闭包落点命名进连接的落点表，不清掉页面的；`path="layout"` 让 shell 的落点留在自己的命名空间。
 - `@app.island(pure=True)`（或 `pure={"mod": N}`）让 island 成为片段缓存条目：纯页面在 hybrid/static 下 `h.island(...)` 放槽占位；片段按自身内容寻址物化为 `[set(slot, node)]` 帧，槽 `__fragments__.<name>.<digest(name+props)>`，由 `/_reflux/manifest/<path>` 列出并经 `/_reflux/fragment/<name>/<hash>` 拉取。纯 island 的 `scope.signal` 使用片段命名空间，所以同名同 props 的片段跨页面共享 blob。纯 island 拒绝闭包落点（用命名 dest/Slot）；嵌套纯 island 目前内联展开。hybrid 实时绘制会调用组件一次取种子/登记视图，页面结构仍只有占位。

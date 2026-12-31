@@ -271,7 +271,7 @@ accrete 那侧比应用面宽的其余根变体——区域与版面（`frame`�
 每个类型声明四件事，前两件在类型里，后两件在 profile 里：
 
 - **本地态**：它内部维护什么（输入缓冲、是否展开、当前选中、滚动位置）——渲染器的。
-- **绑定**：读哪个槽（`slot` map 里的绑定，SDK 关键字 `source`）、写到哪个落点（`dest` map 里的绑定，SDK 关键字 `sink`）、上行时带哪些本地态（`loom` 按 `tag` 打的包）——形状来自 accrete 的 `SlotBind` / `DestBind`（ADR 0117 把通道收拢进两幅 map）。
+- **绑定**：读哪个槽（`slot` map 里的绑定，SDK 用 `slot={...}`）、写到哪个落点（`dest` map 里的绑定，SDK 用 `dest={...}`）、上行时带哪些本地态（`loom` 按 `tag` 打的包）——形状来自 accrete 的 `SlotBind` / `DestBind`（ADR 0117 把通道收拢进两幅 map）。一个节点可以同时绑定多个通道（`picker.value + options`、`input.value + placeholder`、`chart.data + updates`、`frame.value + open`），每个 key 独立；SDK 的 entry 可以是 `Slot`（`scope / "x"` / `ctx.slot(...)`）、绑定的 `Signal`/`Computed`、`SlotBind` 或 binding dict，普通值是 `default`，只有键全在 `{default, name, path, scope}` 的 dict 才是 binding，其余 dict 整个作为默认值。island 内每个通道用 `scope.signal("name", ...)` 或 `scope / "name"`，落在同一实例命名空间下的独立槽。
 - **上行时机**：在哪类事件上上行——渲染器与 profile 一起定。
 - **属性**：类型自己的白名单（闭枚举、受限值域）；外观走 `classes` 的 CSS 语义特质，`tokens` 只是可选预设，`style` 对生产端隐藏。
 
