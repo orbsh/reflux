@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse_node, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
@@ -38,7 +38,7 @@ def frame(
     attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, open=as_open(open), place=place, resize=resize, role=role, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head), Frame)
+    return parse_node(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head), Frame)
 
 
 def addon(
@@ -56,7 +56,7 @@ def addon(
     data = as_source(data, default=value)
     sink = as_sink(sink)
     updates = as_source(updates)
-    return parse(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, element=element, options=options, url=url), Addon)
+    return parse_node(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, element=element, options=options, url=url), Addon)
 
 
 def payload(
@@ -65,7 +65,7 @@ def payload(
 ) -> Payload:
     """Build a `payload` node (the wire type `payload`)."""
     attrs = None
-    return parse(drop_none(type='payload', attrs=attrs, value=value), Payload)
+    return parse_node(drop_none(type='payload', attrs=attrs, value=value), Payload)
 
 
 def loom(
@@ -88,7 +88,7 @@ def loom(
     attrs = drop_none(box=box, **{'class': as_classes(classes)}, enter_modifier=enter_modifier, flatten=flatten, reset=reset, role=role, sends=sends, stack=stack, submit=as_set(submit))
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='loom', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, tag=tag), Loom)
+    return parse_node(drop_none(type='loom', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, tag=tag), Loom)
 
 
 def svg(
@@ -101,7 +101,7 @@ def svg(
 ) -> Svg:
     """Build a `svg` node (the wire type `svg`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, height=height, role=role, width=width)
-    return parse(drop_none(type='svg', attrs=attrs, children=list(children) or None, id=id), Svg)
+    return parse_node(drop_none(type='svg', attrs=attrs, children=list(children) or None, id=id), Svg)
 
 
 def path(
@@ -116,7 +116,7 @@ def path(
     """Build a `path` node (the wire type `path`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, role=role)
     source = as_source(source, default=value)
-    return parse(drop_none(type='path', attrs=attrs, source=source, id=id), Path)
+    return parse_node(drop_none(type='path', attrs=attrs, source=source, id=id), Path)
 
 
 def tiles(
@@ -150,7 +150,7 @@ def tiles(
     attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, role=role, rules=rules, step=step, tree=tree, window=window), variant, 'tiles')
     source = as_source(source, constants=False)
     sink = as_sink(sink)
-    return parse(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, roles=roles), Tiles)
+    return parse_node(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, roles=roles), Tiles)
 
 
 def entry(
@@ -162,7 +162,7 @@ def entry(
 ) -> Entry:
     """Build a `entry` node (the wire type `entry`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, role=role)
-    return parse(drop_none(type='entry', attrs=attrs, children=list(children) or None, id=id), Entry)
+    return parse_node(drop_none(type='entry', attrs=attrs, children=list(children) or None, id=id), Entry)
 
 
 def button(
@@ -178,7 +178,7 @@ def button(
     """Build a `button` node (the wire type `button`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, oneshot=oneshot, role=role)
     source = as_source(source, default=value)
-    return parse(drop_none(type='button', attrs=attrs, source=source, children=list(children) if children else None, id=id), Button)
+    return parse_node(drop_none(type='button', attrs=attrs, source=source, children=list(children) if children else None, id=id), Button)
 
 
 def link(
@@ -194,7 +194,7 @@ def link(
     """Build a `link` node (the wire type `link`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, href=href, role=role)
     source = as_source(source, default=value)
-    return parse(drop_none(type='link', attrs=attrs, source=source, children=list(children) if children else None, id=id), Link)
+    return parse_node(drop_none(type='link', attrs=attrs, source=source, children=list(children) if children else None, id=id), Link)
 
 
 def image(
@@ -212,7 +212,7 @@ def image(
     """Build a `image` node (the wire type `image`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, desc=desc, height=height, role=role, thumb=thumb, width=width)
     source = as_source(source, default=value)
-    return parse(drop_none(type='image', attrs=attrs, source=source, id=id), Image)
+    return parse_node(drop_none(type='image', attrs=attrs, source=source, id=id), Image)
 
 
 def input(
@@ -234,7 +234,7 @@ def input(
     attrs = drop_none(**{'class': as_classes(classes)}, emit=emit, horizontal=horizontal, kind=kind, multiline=multiline, newline=newline, role=role)
     source = as_source(source, constants=False)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Input)
+    return parse_node(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Input)
 
 
 def upload(
@@ -254,7 +254,7 @@ def upload(
     attrs = drop_none(accept=accept, **{'class': as_classes(classes)}, horizontal=horizontal, multiple=multiple, role=role)
     source = as_source(source)
     placeholder = as_source(placeholder)
-    return parse(drop_none(type='upload', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Upload)
+    return parse_node(drop_none(type='upload', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Upload)
 
 
 def picker(
@@ -279,7 +279,7 @@ def picker(
     attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, emit=emit, expand=expand, kind=kind, multiple=multiple, pill=pill, prefetch=prefetch, role=role)
     source = as_source(source)
     options = as_source(options)
-    return parse(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, roles=roles, tag=tag), Picker)
+    return parse_node(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, roles=roles, tag=tag), Picker)
 
 
 def text(
@@ -297,7 +297,7 @@ def text(
     """Build a `text` node (the wire type `text`)."""
     attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, live=live, role=role, tail=tail), variant, 'text')
     source = as_source(source, default=value)
-    return parse(drop_none(type='text', attrs=attrs, source=source, id=id), Text)
+    return parse_node(drop_none(type='text', attrs=attrs, source=source, id=id), Text)
 
 
 def stamp(
@@ -307,7 +307,7 @@ def stamp(
 ) -> Stamp:
     """Build a `stamp` node (the wire type `stamp`)."""
     attrs = None
-    return parse(drop_none(type='stamp', attrs=attrs, data=data, name=name), Stamp)
+    return parse_node(drop_none(type='stamp', attrs=attrs, data=data, name=name), Stamp)
 
 
 def glyph(
@@ -320,7 +320,7 @@ def glyph(
 ) -> Glyph:
     """Build a `glyph` node (the wire type `glyph`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, preset=preset, role=role, size=size)
-    return parse(drop_none(type='glyph', attrs=attrs, id=id), Glyph)
+    return parse_node(drop_none(type='glyph', attrs=attrs, id=id), Glyph)
 
 
 def tag(
@@ -340,7 +340,7 @@ def tag(
     source = as_source(source)
     sink = as_sink(sink)
     options = as_source(options)
-    return parse(drop_none(type='tag', attrs=attrs, source=source, sink=sink, options=options, id=id), Tag)
+    return parse_node(drop_none(type='tag', attrs=attrs, source=source, sink=sink, options=options, id=id), Tag)
 
 
 def chart(
@@ -357,7 +357,7 @@ def chart(
     data = as_source(data)
     updates = as_source(updates)
     sink = as_sink(sink)
-    return parse(drop_none(type='chart', attrs=attrs, data=data, updates=updates, sink=sink, id=id), Chart)
+    return parse_node(drop_none(type='chart', attrs=attrs, data=data, updates=updates, sink=sink, id=id), Chart)
 
 
 def chips(
@@ -372,4 +372,4 @@ def chips(
     """Build a `chips` node (the wire type `chips`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, part=part, role=role)
     source = as_source(source, default=value)
-    return parse(drop_none(type='chips', attrs=attrs, source=source, id=id), Chips)
+    return parse_node(drop_none(type='chips', attrs=attrs, source=source, id=id), Chips)

@@ -536,3 +536,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 - [x] `bindings/acc-py`：`Cargo.lock` 的 fluxen 锁从 `8b9e135`（协议 43）升到 `9e05b3c`（协议 44，git db 本地 fetch 更新）；`tools/build_acc.py` 重建 `reflux/_acc.so`（2,333,576 B）；`reflux/acc.py` `PROTOCOL_VERSION` 21 → 44；`tests/test_acc.py` 新增 chips 帧经原生 codec 往返用例（11 例通过）。
 - [x] Python SDK / 示例：`reflux/sdk/h.py` 补出 `chart` 与 `chips`（`h.chips(value=..., part=...)`）；`examples/{en,zh}/demo_chips.py` 新增 `/chips` 页面并注册进参考应用（`/chips` 路由同步到路由断言）；单测 727 例通过。
 - [x] 迁移指南：`docs/MIGRATION.md` 与 `docs/MIGRATION.zh-CN.md`（协议 43/44 的 wire/SDK 变化、`Source`/`Sink` 改为 `from reflux.sdk import ...`、扩展没界面的排查、MVVM API 未变的说明）。
+
+## SDK parse 树遍历迭代化与局部节点校验 — 2026-12-31
+
+- [x] `reflux/sdk/_parse.py`：`_prepare_tree`、`_carries_landing` 改为显式栈迭代（无递归）；新增 `parse_node` 只折叠/校验当前 builder 节点，带闭包落点的结果留在 `_Prepared` dict 子类中并用标志向上传播；`tools/gen_sdk.py` 生成的构造器改调 `parse_node`，手写裸 dict 仍走整树 `parse`（`wire` / `ingest` 边界）。实测 80 层闭包链 `_assemble_node` 调用 3322 → 82（无闭包链为 82），1500 层树 `_prepare_tree` 无递归错误。
+- [x] 新增回归测试：builder closure 链单次组装、1500 层树不递归；`python3 tools/gen_sdk.py --check` 同步，reflux 731 例单测通过。

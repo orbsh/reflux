@@ -471,6 +471,43 @@ class TreePreparationTest(unittest.TestCase):
             _parse._prepare_tree(tree)
         self.assertEqual(calls, 6)
 
+    def test_builder_closure_chain_assembles_each_node_once(self):
+        """A builder node must not re-walk a landing-bearing child subtree at every ancestor."""
+        def sink(ctx):
+            pass
+
+        calls = 0
+        original = _parse._assemble_node
+
+        def counting(node):
+            nonlocal calls
+            calls += 1
+            return original(node)
+
+        with mock.patch.object(_parse, "_assemble_node", counting):
+            node = sdk.text("leaf")
+            for _ in range(80):
+                node = sdk.frame(node, sink=sink)
+            node = sdk.frame(node)
+        self.assertEqual(calls, 82)
+        self.assertTrue(_parse._carries_landing(node))
+
+    def test_prepare_tree_does_not_recurse(self):
+        root = {"type": "frame"}
+        node = root
+        for _ in range(1500):
+            child = {"type": "frame"}
+            node["children"] = [child]
+            node = child
+        prepared = _parse._prepare_tree(root)
+        depth = 0
+        cursor = prepared
+        while cursor.get("children"):
+            depth += 1
+            cursor = cursor["children"][0]
+        self.assertEqual(depth, 1500)
+        self.assertFalse(_parse._carries_landing(prepared))
+
     def test_legacy_keywords_fold_in_deep_child_regions(self):
         """Every region (children/head/item/roles) reaches the folder at any depth."""
         node: dict = {"type": "text", "source": "leaf"}

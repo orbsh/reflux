@@ -300,6 +300,8 @@ SDK 的职责只有三件：
 
 **SDK 的构造器与类型由 schema 与 profile 生成**，不由人手写——这是 I5 的落点，也是「换个语言就能用」的前提。落地的形状（Python 是第一个）：`schema/accrete.schema.json` 是 fluxen 导出物的快照（`tools/sync_schema.py` 在对拍；它要那个仓，所以不进默认门），`profile/profile.json` 是 reflux 的选择与默认；`tools/gen_sdk.py` 用它调 datamodel-codegen 出类型层、再对着实测修形，构造器面按 schema 的类型与 profile 的选择生成，落在 `reflux/sdk/`（`types.py`、`builders.py` 生成；`_parse.py`、`profile.py` 手写）。**为什么要修形**：那份原始输出把 30 个臂里 18 个的 `type` 判别式丢了（实测 `{"type":"float"}` 验成 `Case`），`bind` 压成了 `dict[str, Any]`，`PositionAttr` 的扁平键整批消失——修形是对着实测的，不是口味。生成器自己也有过一处：列表参数（当时叫 `rack.item`）缺省 `None` 时被写成 `list(item)`，一建 `rack` 就 TypeError——那条修法是 `list(item) if item else None`（M1.4 的门第一次建 `rack` 时撞上的）。门：`python3 tools/gen_sdk.py --check` 与 `python3 -m unittest tests.test_sdk_generated`。
 
+**树解析迭代化与局部校验**：`reflux/sdk/_parse.py` 的 `_prepare_tree` 与 `_carries_landing` 都用显式栈各走一趟（不递归，也不写节点标记）；生成的构造器调 `parse_node`，只折叠和校验当前节点，带闭包落点的子节点以 `_Prepared` 字典子类的一个标志向上传播，不再在每个祖先处重走整棵子树。手写裸 dict 仍走整树 `parse`（`wire` / `ingest` 边界），落点命名后边界 `parse` 按内容重新检查，不信任旧标志。实测 80 层闭包链的 `_assemble_node` 调用从 3322 降到 82（无闭包链本来就是 82），1500 层树 `_prepare_tree` 不触发递归上限。
+
 ### 写入层（Python 侧）
 
 词表的寻址层是 `reflux/sdk/builders.py`（生成物）：`b.<类型>(...)` 就是这个组件的构造器（真实签名、真实默认值，边界上校验）。它加的是**形状**——子节点走位置参数（列表会被摊开，视图由循环拼出来是常态），其余关键字与线上同名。它不加词汇：一个导入、不遮蔽内建 `input`、认错一个名字就报出封闭词表。

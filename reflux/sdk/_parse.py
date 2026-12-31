@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 from . import profile
 from .types import Accrete, Scope
 
-__all__ = ["Source", "Sink", "as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "token_attrs"]
+__all__ = ["Source", "Sink", "as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "parse_node", "token_attrs"]
 
 
 class Source(BaseModel):
@@ -130,38 +130,108 @@ def _assemble_node(node: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_CHILD_KEYS = ("children", "head", "item", "roles")
+
+
+class _Prepared(dict):
+    """A prepared node carrying a closure landing, kept as a dict until App names the closure."""
+
+    __slots__ = ("has_landing",)
+
+    def __init__(self, *args: Any, has_landing: bool = True, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.has_landing = has_landing
+
+
+def _own_landing(node: dict[str, Any]) -> bool:
+    sink = node.get("sink")
+    if isinstance(sink, dict) and "__landing__" in sink:
+        return True
+    dest = node.get("dest")
+    return isinstance(dest, dict) and any(
+        isinstance(bind, dict) and "__landing__" in bind for bind in dest.values()
+    )
+
+
 def _prepare_tree(node: Any) -> Any:
-    if isinstance(node, dict):
-        node = _assemble_node(node)
-        # The child regions are walked here, once: `_assemble_node` itself is shallow so a tree is
-        # visited once per parse instead of once per ancestor (thousands of rows would multiply the walk).
-        for key in ("children", "head", "item", "roles"):
-            value = node.get(key)
-            if isinstance(value, (list, tuple)):
-                node[key] = _prepare_tree(list(value))
-            elif isinstance(value, dict):
-                node[key] = _prepare_tree(value)
+    """Fold one tree in an explicit stack: every dict is assembled exactly once, no recursion."""
+    if not isinstance(node, (dict, list, tuple)):
         return node
-    if isinstance(node, (list, tuple)):
-        return [_prepare_tree(kid) for kid in node]
-    return node
+    out: Any = {} if isinstance(node, dict) else [None] * len(node)
+    stack: list[tuple[Any, Any]] = [(node, out)]
+    while stack:
+        source, target = stack.pop()
+        if isinstance(source, dict):
+            assembled = _assemble_node(source)
+            if assembled is source:
+                assembled = dict(source)
+            for key in _CHILD_KEYS:
+                value = assembled.get(key)
+                if isinstance(value, dict):
+                    child: dict[str, Any] = {}
+                    assembled[key] = child
+                    stack.append((value, child))
+                elif isinstance(value, (list, tuple)):
+                    kids: list[Any] = [None] * len(value)
+                    assembled[key] = kids
+                    stack.append((value, kids))
+            target.update(assembled)
+        elif isinstance(source, (list, tuple)):
+            for i, kid in enumerate(source):
+                if isinstance(kid, dict):
+                    child = {}
+                    target[i] = child
+                    stack.append((kid, child))
+                elif isinstance(kid, (list, tuple)):
+                    kid_list: list[Any] = [None] * len(kid)
+                    target[i] = kid_list
+                    stack.append((kid, kid_list))
+                else:
+                    target[i] = kid
+    return out
 
 
 def _carries_landing(node: Any) -> bool:
-    """Does this tree hold a closure landing point? The one shape the wire types do not accept yet."""
-    if isinstance(node, dict):
-        sink = node.get("sink")
-        if isinstance(sink, dict) and "__landing__" in sink:
-            return True
-        dest = node.get("dest")
-        if isinstance(dest, dict) and any(
-            isinstance(b, dict) and "__landing__" in b for b in dest.values()
-        ):
-            return True
-        return any(_carries_landing(kid) for kid in node.values())
-    if isinstance(node, (list, tuple)):
-        return any(_carries_landing(kid) for kid in node)
+    """Does this tree hold a closure landing point? Iterative; no recursion and no recursion cache."""
+    stack = [node]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            if _own_landing(value):
+                return True
+            stack.extend(value.values())
+        elif isinstance(value, (list, tuple)):
+            stack.extend(value)
     return False
+
+
+def parse_node(node: dict[str, Any], cls: Any = None) -> Any:
+    """Prepare and validate one builder node, leaving already-built children in place.
+
+    Every builder calls this for its own node. A subtree carrying a closure landing stays a
+    `_Prepared` dict and is propagated to its parent by the flag instead of re-walking the subtree;
+    hand-written raw dict children fall back to the full tree `parse` so their closure/domains are
+    still checked. This keeps a deep closure chain linear instead of quadratic in its depth.
+    """
+    if not isinstance(node, dict):
+        return parse(node, cls)
+    out = _assemble_node(node)
+    landing = _own_landing(out)
+    raw_child = False
+    for key in _CHILD_KEYS:
+        value = out.get(key)
+        items = value if isinstance(value, (list, tuple)) else (value,)
+        for item in items:
+            if isinstance(item, _Prepared):
+                landing = landing or bool(item.has_landing)
+            elif isinstance(item, dict) or isinstance(item, (list, tuple)):
+                raw_child = True
+    if raw_child:
+        return parse(node, cls)
+    if landing:
+        return _Prepared(out, has_landing=True)
+    adapter = _adapter(cls or Accrete)
+    return adapter.validate_python(out)
 
 
 def dump(node: Any) -> Any:

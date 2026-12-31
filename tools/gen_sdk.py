@@ -104,7 +104,7 @@ BUILDERS_IMPORTS = """from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse, token_attrs
+from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse_node, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 """
@@ -385,7 +385,7 @@ def builders_text(models: list) -> str:
         # An empty line is a node whose attrs come in as the parameter itself (the free-form bag):
         # emitting `attrs = attrs` would be a self-assignment that says nothing.
         body += [line for line in [attrs, *channels, *values] if line]
-        body.append(f"    return parse(drop_none({', '.join(node_args)}), {model.cls})")
+        body.append(f"    return parse_node(drop_none({', '.join(node_args)}), {model.cls})")
         parts += [*body, "", ""]
 
     return "\n".join(parts).rstrip("\n") + "\n"
