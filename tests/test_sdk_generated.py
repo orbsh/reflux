@@ -25,10 +25,12 @@ import inspect
 import json
 import pathlib
 import unittest
+from unittest import mock
 
 import pydantic
 
 from reflux import sdk
+from reflux.sdk import _parse
 from reflux.slots import Slot
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -441,6 +443,73 @@ class ProfileTest(unittest.TestCase):
                     lambda: sdk.tiles(header={"role": "h", "layers": 3})):
             with self.assertRaises(pydantic.ValidationError):
                 bad()
+
+
+class TreePreparationTest(unittest.TestCase):
+    def test_each_node_is_assembled_once_across_child_regions(self):
+        """The parse walk must not revisit child regions: one call per node, not per ancestor."""
+        tree = {
+            "type": "frame",
+            "children": [
+                {
+                    "type": "frame",
+                    "head": {"type": "text", "value": "h"},
+                    "item": {"type": "frame", "children": [{"type": "text", "value": "t"}]},
+                    "roles": [{"type": "text", "value": "r"}],
+                }
+            ],
+        }
+        calls = 0
+        original = _parse._assemble_node
+
+        def counting(node):
+            nonlocal calls
+            calls += 1
+            return original(node)
+
+        with mock.patch.object(_parse, "_assemble_node", counting):
+            _parse._prepare_tree(tree)
+        self.assertEqual(calls, 6)
+
+    def test_legacy_keywords_fold_in_deep_child_regions(self):
+        """Every region (children/head/item/roles) reaches the folder at any depth."""
+        node: dict = {"type": "text", "source": "leaf"}
+        for i in range(20):
+            child: dict = {
+                "type": "frame",
+                "source": f"s{i}",
+                "sink": f"d{i}",
+                "open": {"toggle": False},
+            }
+            region = ("children", "head", "item", "roles")[i % 4]
+            if region in ("children", "roles"):
+                child[region] = [node]
+            else:
+                child[region] = node
+            node = child
+
+        prepared = _parse._prepare_tree(node)
+        seen = []
+
+        def walk(value):
+            if isinstance(value, dict):
+                seen.append(value)
+                for key in ("children", "head", "item", "roles"):
+                    if key in value:
+                        walk(value[key])
+            elif isinstance(value, list):
+                for item in value:
+                    walk(item)
+
+        walk(prepared)
+        self.assertEqual(len(seen), 21)
+        for item in seen:
+            self.assertNotIn("source", item)
+            self.assertNotIn("sink", item)
+            self.assertIn("value", item.get("slot", {}))
+            if item["type"] == "frame":
+                self.assertEqual(item.get("attrs", {}).get("open"), {"toggle": False})
+                self.assertIn("value", item.get("dest", {}))
 
 
 def _refs(node: dict) -> list[str]:
