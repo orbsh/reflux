@@ -20,7 +20,7 @@ one source: `frame`, `text`, `input`, `tiles`, … Nothing here invents a second
 from __future__ import annotations
 
 from . import h, markers, profile
-from ._parse import Sink, Source, dump, parse
+from ._parse import dump, parse
 from .builders import *
 from .builders import __all__ as _builders
 from .types import *
@@ -30,8 +30,6 @@ from .types import *
 __all__ = [  # noqa: PLE0604
     "parse",
     "dump",
-    "Source",
-    "Sink",
     "profile",
     "markers",
     "h",

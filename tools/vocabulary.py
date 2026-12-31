@@ -18,10 +18,9 @@ probably" — is what lets a second language emit the same bytes. A `Bind` (ADR 
 address, one scope) is the same story: its field order (`default, path, scope, slot, type`) is an
 accident of serde's struct, not alphabetical, so the emitter reads it rather than assuming it.
 
-The two directions (ADR 0031 §2) are the only value surface a builder offers: `source` is where a
-value comes from, `sink` is where it goes, and the profile says which of them the renderer actually
-reads/writes for that type. A node's *named second* values (`options`, `select`, `placeholder`) are
-not channels — each is one field of its own type, found in the schema.
+Every builder takes the wire's `slot` / `dest` maps directly; there is no old-keyword folding
+layer. A positional value lowers into the type's own `positional_slot` key (e.g. `value`, or `data`
+for addon).
 """
 
 from __future__ import annotations
@@ -35,29 +34,7 @@ SCHEMA_PATH = ROOT / "schema" / "accrete.schema.json"
 PROFILE_PATH = ROOT / "profile" / "profile.json"
 TYPES_PATH = ROOT / "reflux" / "sdk" / "types.py"
 
-SHARED_FIELDS = {"type", "attrs", "source", "sink", "slot", "dest", "children", "item", "id"}
-# What stays hidden is decided by the profile (`style`): traits are classes, and `class` is a
-# builder keyword like any other. `selector` is data a producer must be able to write (ADR 0031 §4).
-CHANNELS = ("source", "data", "updates", "sink")
-READ_CHANNELS = ("source", "data", "updates")
-
-# ADR 0117: logical builder channels land inside the node's `slot` / `dest` maps.
-# (map property, map key) for each logical channel.
-CHANNEL_TARGETS = {
-    "source": ("slot", "value"),
-    "data": ("slot", "data"),
-    "updates": ("slot", "updates"),
-    "sink": ("dest", "value"),
-}
-
-# Logical named second values that moved into `slot` maps (kept as builder keywords).
-SHAPED_VALUES = {
-    "picker": {"options": ("slot", "options")},
-    "tag": {"options": ("slot", "options")},
-    "input": {"placeholder": ("slot", "placeholder")},
-    "upload": {"placeholder": ("slot", "placeholder")},
-    "addon": {"updates": ("slot", "updates")},
-}
+SHARED_FIELDS = {"type", "attrs", "slot", "dest", "children", "item", "id"}
 
 
 class ModelError(SystemExit):
@@ -190,33 +167,21 @@ class Param:
         self.rkind, self.lane, self.wire = rkind, lane, wire
 
 
-class Channel:
-    """One direction of a value on a node (ADR 0031 §2): `source` in, `sink` out.
-
-    `default` is the profile's word for "a bare constant is a legal value here" — a read with a
-    constant is `{default: …}`, a write with one is a slot name, so only a read can have it.
-    """
-
-    __slots__ = ("default", "name", "target_map", "target_key")
-
-    def __init__(self, name: str, default: bool):
-        self.name, self.default = name, default
-        self.target_map, self.target_key = CHANNEL_TARGETS[name]
-
 
 class TypeModel:
     __slots__ = (
         "attrs",
         "attrs_order",
-        "channels",
         "children",
         "cls",
+        "dest",
         "extras",
         "item",
         "node_order",
         "params",
         "positional",
-        "values",
+        "positional_slot",
+        "slot",
         "variants",
         "wire",
     )
@@ -226,8 +191,9 @@ class TypeModel:
         self.params: list[Param] = []
         self.attrs: list[Param] = []
         self.extras: list[Param] = []
-        self.channels: list[Channel] = []
-        self.values: list[Param] = []
+        self.slot = False
+        self.dest = False
+        self.positional_slot: str | None = None
         self.children = False
         self.item = False
         self.variants: dict[str, str] = {}
@@ -240,36 +206,6 @@ class TypeModel:
                 return p
         raise ModelError(f"{self.wire}: no keyword {kwarg!r}")
 
-
-# The two address models (ADR 0039). `Bind` was one shape for both directions; a field that carries
-# either is a value of the node, not a plain payload, and gets the Bind-or-bare-value treatment.
-ADDRESSES = ("Source", "Sink")
-
-
-def is_address(fragment: dict, defs: dict) -> bool:
-    """Is this schema fragment a value's address (`Source` / `Sink`), rather than a plain payload?
-
-    A mixed union that contains a Source arm (Frame.open: bool | ToggleOpen | Source) still belongs
-    to the value lane: its builder (`as_open`) converts only a Slot/Source and lets literals through.
-    Follow `$ref`s so a named union (`Open`) is read as the arms it expands to.
-    """
-
-    def check(node: object, seen: frozenset[str] = frozenset()) -> bool:
-        if isinstance(node, dict):
-            ref = node.get("$ref")
-            if isinstance(ref, str):
-                name = ref.rsplit("/", 1)[-1]
-                if name in ADDRESSES:
-                    return True
-                if name in seen:
-                    return False
-                return check(defs.get(name) or {}, seen | {name})
-            return any(check(value, seen) for value in node.values())
-        if isinstance(node, list):
-            return any(check(value, seen) for value in node)
-        return False
-
-    return check(fragment)
 
 
 def _enum_of(fragment: dict, defs: dict) -> list[str] | None:
@@ -410,30 +346,19 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
         defn = defs[cls]
         props = defn.get("properties") or {}
         positional = entry.get("positional")
-        facts = entry.get("channels") or {}
-        offered = [name for name in CHANNELS if facts.get(name)]
-        stray = [
-            name for name in offered
-            if CHANNEL_TARGETS[name][0] not in props
-        ]
-        if stray:
-            # A channel map the schema does not carry on this node is a frame error on the wire; a
-            # builder that offered it would emit a field serde drops.
-            raise ModelError(f"{const}: the profile declares channels the schema does not have: {', '.join(stray)}")
-        if positional == "value" and not any(name in offered for name in READ_CHANNELS):
-            raise ModelError(f"{const}: a positional value is a constant source, but the profile offers no read")
-        if positional == "value" and not facts.get("default"):
-            raise ModelError(f"{const}: a positional value is a constant, but the profile offers no default")
-        if facts.get("default") and not any(name in offered for name in READ_CHANNELS):
-            raise ModelError(f"{const}: `default` needs a read to be the default of")
+        positional_slot = entry.get("positional_slot")
+        if positional == "value":
+            if not positional_slot or "slot" not in props or positional_slot not in ("value", "data"):
+                raise ModelError(f"{const}: positional value needs a slot target (`value`/`data`)")
 
         model = TypeModel(const, cls, positional)
         model.variants = dict(tokens.get(const) or {})
         model.children = bool(entry.get("children")) or positional == "children"
         model.item = bool(entry.get("item"))
+        model.slot = "slot" in props
+        model.dest = "dest" in props
+        model.positional_slot = positional_slot if positional == "value" else None
         model.node_order = classes.get(cls, [])
-        model.channels = [Channel(name, bool(facts.get("default")) if name in READ_CHANNELS else False)
-                          for name in offered]
 
         ref = attrs_def_name(defn)
         if ref:
@@ -460,26 +385,18 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
                 model.attrs.append(Param("attrs", "dict[str, Any] | None", "None", "json", "attrsbag", "attrs"))
 
         model.params.extend(model.attrs)
-        for name in offered:
-            model.params.append(Param(name, "Any", None, "json", "channel", name))
-        for kw, (tmap, tkey) in (SHAPED_VALUES.get(const) or {}).items():
-            if tmap not in props:
-                raise ModelError(f"{const}: shaped value {kw!r} needs schema {tmap!r}")
-            param = Param(kw, "Any", None, "json", "value", kw)
-            model.values.append(param)
-            model.params.append(param)
+        if model.slot:
+            model.params.append(Param("slot", "dict[str, Any] | None", "None", "json", "slot", "slot"))
+        if model.dest:
+            model.params.append(Param("dest", "dict[str, Any] | None", "None", "json", "dest", "dest"))
 
         for name, sub in props.items():
-            if name in SHARED_FIELDS or name in offered:
+            if name in SHARED_FIELDS:
                 continue
             kw = renames.get(name, name)
-            # An address-valued field of its own (`options`, `select`, `placeholder`, …) is a named
-            # second value: same address-or-value rule as a channel, its own keyword. A read, since
-            # only `sink` is a write and it is the channel above (ADR 0039).
-            lane = "value" if is_address(sub, defs) else "extra"
-            ann, kind = ("Any", "json") if lane == "value" else keyword_type(sub, defs)
-            param = Param(kw, ann, None if lane == "value" else literal(sub), kind, lane, name)
-            (model.values if lane == "value" else model.extras).append(param)
+            ann, kind = keyword_type(sub, defs)
+            param = Param(kw, ann, literal(sub), kind, "extra", name)
+            model.extras.append(param)
             model.params.append(param)
 
         if model.item:
@@ -491,13 +408,3 @@ def vocabulary(schema: dict, profile: dict, types_src: str) -> list[TypeModel]:
         models.append(model)
 
     return models
-
-
-def value_target(node_type: str, kw: str) -> tuple[str, str] | None:
-    """Where a logical second-value keyword lands in the node's slot/dest maps."""
-    return (SHAPED_VALUES.get(node_type) or {}).get(kw)
-
-
-def current() -> list[TypeModel]:
-    """The vocabulary as it stands on disk (schema + profile + the type layer's order)."""
-    return vocabulary(load(SCHEMA_PATH), load(PROFILE_PATH), TYPES_PATH.read_text())

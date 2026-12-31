@@ -113,16 +113,16 @@ def composer(scope, props) -> Accrete:
         h.loom(
             h.input(tag="text", id="composer"),
             h.button("发送"),
-            sink=slots / "chat" / "send",
             submit=["enter", "button"],
             reset="clear",
             id="send",
+            dest={'value': slots / "chat" / "send"},
         ),
         h.loom(
             h.button("停止"),
-            sink=slots / "chat" / "stop",
             submit="button",
             id="stop",
+            dest={'value': slots / "chat" / "stop"},
         ),
         grid={"grid-template-columns": "1fr auto", "gap": "8px"},
         id="composer-row",
@@ -149,8 +149,8 @@ def page(ctx: Context, match) -> None:
     return (
         h.frame(
             h.text("对话", variant="heading-1"),
-            h.text(source=slots / "status", variant="muted", id="status"),
-            h.tiles(source=slots / "messages", id="messages"),
+            h.text(variant="muted", id="status", slot={'value': slots / "status"}),
+            h.tiles(id="messages", slot={'value': slots / "messages"}),
             h.island(composer, key="composer"),
             h.text("回答逐块流出，可停止，可拒绝；模型出错变一条气泡，不是一段堆栈。", variant="muted"),
             id="chat-page",
@@ -203,7 +203,7 @@ async def send(ctx: Context, chat: Chat, text: str) -> None:
     reply = ctx.slot(f"reply.{seq}")  # 一个路径，因为每次回答有自己的槽
     with ctx.turn():  # 客户端同时看到这两行、空气泡和状态
         (slots / "messages").append(row(h.text(text), id=f"row-user-{seq}"))
-        (slots / "messages").append(row(h.text(source=reply), id=f"row-bot-{seq}"))
+        (slots / "messages").append(row(h.text(slot={'value': reply}), id=f"row-bot-{seq}"))
         reply.set(h.text(""))
         (slots / "status").set(h.text(f"正在回答…（{chat.model.name}）"))
     chat.task = launch(stream(ctx, chat, reply, context))

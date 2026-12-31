@@ -94,7 +94,7 @@ def nav_loom(label: str, dest: Slot) -> Accrete:
     The press is the loom's own submit: `submit=["button"]` names the click as the timing, and the
     loom holds the exit, so the button only says "send this group" (ADR 0032 §3).
     """
-    return h.loom(h.button(label), sink=dest, submit=["button"], id=f"nav-{dest.name}")
+    return h.loom(h.button(label), submit=["button"], id=f"nav-{dest.name}", dest={'value': dest})
 
 
 def row_node(text: str, row_id: str) -> Accrete:
@@ -115,12 +115,12 @@ def row_node(text: str, row_id: str) -> Accrete:
     height it does not fill.
     """
     return h.loom(
-        h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"},
-                sink=slots / "row" / "move", classes=["rx-row-cargo"], id=f"{row_id}-cargo"),
+        h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"}, classes=["rx-row-cargo"], id=f"{row_id}-cargo",
+                dest={'value': slots / "row" / "move"}),
         h.frame(h.button("Remove"), classes=["rx-row-remove"]),
-        sink=slots / "row" / "remove",
         submit=["button"],
         id=row_id,
+        dest={'value': slots / "row" / "remove"},
     )
 
 
@@ -167,13 +167,13 @@ async def shell(ctx: Context) -> Accrete:
             id="nav",
         ),
         h.frame(
-            source=slots(ROUTES_SLOT),
             id=ROUTES_SLOT,
             classes=["rx-demo-routes"],
+            slot={'value': slots(ROUTES_SLOT)},
         ),
         # The credential marker's own slot: the marker is hidden, and `display: contents` keeps
         # this reader from being a grid item of the shell at all.
-        h.frame(source=slots(TOKEN_SLOT), id="token-region", classes=["rx-contents"]),
+        h.frame(id="token-region", classes=["rx-contents"], slot={'value': slots(TOKEN_SLOT)}),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` would resolve against `#main`, which is a flex item sized by its content —
@@ -196,9 +196,9 @@ async def demo_view(ctx, state):
             h.input(tag="user", id="auth-user"),
             h.input(tag="pass", kind="password", id="auth-pass"),
             h.button("Sign in"),
-            sink=slots(LOGIN),
             submit=["enter", "button"],
             id="auth-form",
+            dest={'value': slots(LOGIN)},
         ),
     )
 
@@ -300,8 +300,8 @@ def home_page(ctx, match):
                         "loom's sink, and the field's `tag` is the key.",
                         variant="muted",
                     ),
-                    h.loom(h.input(tag="name", id="name-input"), sink=echo, submit=["enter"], id="echo-form"),
-                    h.text(source=slots / "echo", id="echo"),
+                    h.loom(h.input(tag="name", id="name-input"), submit=["enter"], id="echo-form", dest={'value': echo}),
+                    h.text(id="echo", slot={'value': slots / "echo"}),
                     grid=CARD,
                     variant="card",
                     id="card-echo",
@@ -314,9 +314,10 @@ def home_page(ctx, match):
                         "landing point speaks.",
                         variant="muted",
                     ),
-                    h.loom(h.button("Add a row"), sink=add_row,
-                             submit=["button"], id="add-row"),
-                    h.tiles(source=slots / "rows", id="rows"),
+                    h.loom(h.button("Add a row"),
+                             submit=["button"], id="add-row",
+                             dest={'value': add_row}),
+                    h.tiles(id="rows", slot={'value': slots / "rows"}),
                     # The landing point names its event and what it accepts; `accept` is one tag
                     # (or any), so cargo of another tag is refused without a frame — and a
                     # landing without a `sink` is a load error, which is why the two come
@@ -324,12 +325,12 @@ def home_page(ctx, match):
                     h.frame(
                         h.text("Drag a row here to archive it"),
                         accept={"tag": "row"},
-                        sink=slots / "row" / "archive",
                         grid={"place-items": "center"},
                         classes=["rx-dropzone"],
                         id="archive",
+                        dest={'value': slots / "row" / "archive"},
                     ),
-                    h.text(source=slots / "archived", id="archived"),
+                    h.text(id="archived", slot={'value': slots / "archived"}),
                     grid=CARD,
                     variant="card",
                     id="card-rows",
@@ -357,17 +358,18 @@ def home_page(ctx, match):
                         classes=["rx-login-press"],
                         id="login-press",
                     ),
-                    sink=slots(LOGIN),
                     submit=["enter", "button"],
                     id="login",
+                    dest={'value': slots(LOGIN)},
                 ),
-                h.frame(source=slots(AUTH_SLOT), id="auth-region"),
+                h.frame(id="auth-region", slot={'value': slots(AUTH_SLOT)}),
                 # Behind a declaration: a click here from a visitor never reaches the handler.
-                h.loom(h.button("Secret"),
-                         sink=gated(reveal), submit=["button"], id="vault"),
-                h.text(source=slots / "secret", id="secret"),
-                h.loom(h.button("Log out"), sink=slots(LOGOUT),
-                         submit=["button"], id="logout"),
+                h.loom(h.button("Secret"), submit=["button"], id="vault",
+                         dest={'value': gated(reveal)}),
+                h.text(id="secret", slot={'value': slots / "secret"}),
+                h.loom(h.button("Log out"),
+                         submit=["button"], id="logout",
+                         dest={'value': slots(LOGOUT)}),
                 grid=CARD,
                 variant="card",
                 id="card-login",

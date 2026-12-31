@@ -19,11 +19,9 @@ Repairs applied to the codegen's output — each one is a measured defect of tha
      all, so a node built from one has no discriminator. We tag all 25 named classes and build the
      union over them.
   2. `Scope` is a closed set, not an enum type: the wire's `remote | local | both` becomes the
-     `Literal` alias `Scope` (ADR 0031 §1 — an open value domain is the mistake that ADR retires),
-     and `Source.scope` / `Sink.scope` default to `'remote'`, so a value with no scope named is the
-     authoritative one rather than an absent field. Both models come out of the codegen whole
-     (`Source`: `default / path / scope / slot`, `Sink`: `dest / path / scope` — ADR 0039) —
-     nothing to rebuild there.
+     `Literal` alias `Scope` (ADR 0031 §1 — an open value domain is the mistake that ADR retires).
+     `SlotBind` / `DestBind` come out of the codegen whole and feed the `slot` / `dest` maps
+     directly.
   3. `FrameAttr` gains the flattened `left`/`right`/`top`/`bottom` keys. serde's `#[flatten]` hides
      them from `properties` (they arrive in `allOf`), so the codegen emitted only the named fields
      plus two unreferenced fragments (`FrameAttr1`, `FrameAttr2`) — a frame's positioning
@@ -61,8 +59,8 @@ REGEN = "Regenerate: python3 tools/gen_sdk.py      Verify: python3 tools/gen_sdk
 TYPES_HEADER = f'''"""GENERATED from schema/accrete.schema.json by tools/gen_sdk.py — do not edit.
 
 The wire's types: one class per accrete type, plus the `Accrete` union discriminated on `type` and
-the two address models the channels carry (ADR 0031/0039: a read is a `Source` with a slot, a
-write a `Sink` with a `dest`, and both carry a closed `Scope`).
+the two address models the channel maps carry (ADR 0031/0039/0117: `SlotBind` under `slot`,
+`DestBind` under `dest`, both carrying a closed `Scope`).
 Field names are the wire's names (`class_` carries the alias `class`); a value that is `None` is
 absent on this wire.
 
@@ -73,14 +71,14 @@ absent on this wire.
 BUILDERS_HEADER = f'''"""GENERATED from schema/accrete.schema.json + profile/profile.json by tools/gen_sdk.py — do not edit.
 
 The constructor surface: one function per type the profile exposes, named after the wire's own
-`type` value. Which arguments are positional, which channels exist (`source` in, `sink` out), and
-what is hidden is decided by the profile; annotations and defaults come from the schema. Every
-builder validates through the type layer before returning, so a node that contradicts the wire is
-refused at construction.
+`type` value. Which arguments are positional, which `slot` / `dest` maps exist, and what is hidden
+is decided by the profile; annotations and defaults come from the schema. Every builder validates
+through the type layer before returning, so a node that contradicts the wire is refused at
+construction.
 
-A channel takes its address model whole — a `Source` on a read (slot / scope / path / default), a
-`Sink` on a write (dest / scope / path) — a `Slot`, or a bare value: on a read a bare value is the
-constant `{{"default": …}}`, on a write it is a `dest` name.
+A builder takes the wire's `slot` / `dest` maps directly: entries normalize a `Slot` / `Signal` /
+generated `SlotBind`/`DestBind` or a plain binding dict, and the positional `value` lowers into the
+type's own `positional_slot` key.
 `scope` is never a builder keyword — it belongs to the address, and a node with two channels would
 otherwise have one `scope=` meaning two different things.
 
@@ -104,7 +102,7 @@ BUILDERS_IMPORTS = """from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse_node, token_attrs
+from ._parse import as_classes, as_open, as_set, dest_map, drop_none, parse_node, slot_map, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 """
@@ -218,15 +216,6 @@ def repair(src: str, schema: dict, profile: dict) -> str:
         if block.name == "FrameAttr":
             for name in flattened_properties(defs["FrameAttr"]):
                 body.append(f"    {name}: str | None = None")
-        if block.name in ("Source", "Sink"):
-            # ADR 0031 §1: absent scope means the side that owns the session. The wire leaves the
-            # field optional; the model says what absence *means*, so a dump is the same frame
-            # whoever built it. Both directions carry a scope, so both get the default (ADR 0039
-            # split the one `Bind` in two; the scope rule did not change with it).
-            body = [
-                re.sub(r"^(\s+)scope: Scope \| None = None$", r"\1scope: Scope = 'remote'", ln)
-                for ln in body
-            ]
         body = [enum_default(ln, enums) for ln in body]
         kept.append(Block(block.name, block.header, body, block.bases))
 
@@ -342,29 +331,22 @@ def builders_text(models: list) -> str:
         else:
             attrs = "    attrs = None"
 
-        # One line per channel (ADR 0031 §2): a Source, a Sink, a Slot, or a bare value. A read's bare value
-        # is the constant `{default: …}` when the profile says this type has one; the positional
-        # `value` *is* that constant, so it is folded in here rather than emitted twice.
-        channels: list[str] = []
-        for channel in model.channels:
-            # A channel is either the one write (sink) or a read; reads are told apart by their own
-            # name (e.g. `source`, `data`, `open`), so a read never falls into the write branch.
-            if channel.name == "sink":
-                channels.append("    sink = as_sink(sink)")
+        maps: list[str] = []
+        if model.slot:
+            if model.positional == "value":
+                maps.append(
+                    f"    slot = slot_map(slot, default_key={model.positional_slot!r}, default=value)"
+                )
             else:
-                merge = ", default=value" if model.positional == "value" else ""
-                latch = "" if channel.default else ", constants=False"
-                channels.append(f"    {channel.name} = as_source({channel.name}{merge}{latch})")
-        # The node's own named second values (options / select / placeholder): a read of their own.
-        # Frame.open is a mixed union (bool | {toggle} | Source): only a Slot/Source is converted.
-        values = [
-            f"    {p.kwarg} = as_open({p.kwarg})" if p.wire == "open" else f"    {p.kwarg} = as_source({p.kwarg})"
-            for p in model.values
-        ]
+                maps.append("    slot = slot_map(slot)")
+        if model.dest:
+            maps.append("    dest = dest_map(dest)")
 
         node_args = [f"type={model.wire!r}", "attrs=attrs"]
-        node_args += [f"{channel.name}={channel.name}" for channel in model.channels]
-        node_args += [f"{p.kwarg}={p.kwarg}" for p in model.values]
+        if model.slot:
+            node_args.append("slot=slot")
+        if model.dest:
+            node_args.append("dest=dest")
         if model.positional == "children":
             node_args.append("children=list(children) or None")
         elif model.children:
@@ -384,7 +366,7 @@ def builders_text(models: list) -> str:
         ]
         # An empty line is a node whose attrs come in as the parameter itself (the free-form bag):
         # emitting `attrs = attrs` would be a self-assignment that says nothing.
-        body += [line for line in [attrs, *channels, *values] if line]
+        body += [line for line in [attrs, *maps] if line]
         body.append(f"    return parse_node(drop_none({', '.join(node_args)}), {model.cls})")
         parts += [*body, "", ""]
 

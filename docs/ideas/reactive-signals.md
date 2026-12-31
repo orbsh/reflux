@@ -114,7 +114,7 @@ class ReactiveUI:
     def text(self, fn: Callable[[], str], **kwargs: Any) -> Any:
         slot = self._next_slot()
         self.effect(lambda: slot.set(h.text(fn(), **kwargs)))
-        return h.text(source=slot)
+        return h.text(slot={"value": slot})
 
     def list_tiles(self, items_sig: Signal[list[T]], render_item: Callable[[T], Any], **kwargs: Any) -> Any:
         slot = self._next_slot()
@@ -131,7 +131,7 @@ class ReactiveUI:
                 slot.append(render_item(item))
 
         self.effect(sync_list)
-        return h.tiles(source=slot, **kwargs)
+        return h.tiles(slot={"value": slot}, **kwargs)
 ```
 
 ## 三、用法：私有状态与全服共享
@@ -162,7 +162,7 @@ def register(app: App) -> None:
         return h.frame(
             ui.text(lambda: str(count.value), variant="heading-1"),
                 ui.text(lambda: f"全服 {global_total.value}", variant="muted"),
-                h.loom(h.button("+", sink=lambda _: bump(+1)), sink=lambda _: bump(+1), submit=["button"]),
+                h.loom(h.button("+"), dest={"value": lambda _: bump(+1)}, submit=["button"]),
                 # 行 id 由适配器生成并交给渲染函数，`remove` 才命得中（提案原文的 `render_item(item)`
                 # 拿不到 id，这是要改的一处签名）
             ui.list_tiles(history, lambda row, row_id: h.text(row, id=row_id)),
@@ -179,7 +179,7 @@ def register(app: App) -> None:
 这些是对着代码确认过的，写在这里免得实现时再猜一遍：
 
 - `ctx.slot(f"_rx_{n}")` 成立（`Slots.__call__`，`reflux/slots.py:180`）；`slot.set/append/move/patch/remove` 都在，`append` 的 `position=0` 是**尾插**（`wire.append`：`0` 是尾巴，`+n` 从尾数，`-n` 从头数）。
-- `h.tiles(source=slot)` 成立（`tiles` 有 `source`）。
+- `h.tiles(slot={"value": slot})` 成立（`tiles` 有 `slot` map）。
 - `ctx.data` 是连接级：两个标签页各一份，与计数器页今天的写法一致。
 - **没有 `ctx.on_close`**：清理要挂在 `@app.on("disconnect")`（`App.on` 接受框架自己的宿主事件名字符串）。
 - **"一次点击发多个包"在 reflux 侧是可选的**：`with ctx.turn():` 会把块内所有写收成一帧（`reflux/app.py:337` `_Turn`），但处理器派发本身不自动开 turn，所以今天多次 `slot.set()` 确实是多帧。因此 `batch()` 的值在于**副作用去重**（同一 effect 一轮只跑一次），并且它的刷新阶段应当顺手套一层 `ctx.turn()`——那样一次批处理正好一帧，两件事合成一件。
@@ -379,7 +379,7 @@ def list_tiles(self, items: Signal[list[T]], render_item: Callable[[T, str], Any
         shown[:] = want
 
     self.effect(sync)
-    return h.tiles(source=slot)
+    return h.tiles(slot={"value": slot})
 ```
 
 三件顺带说清的：
@@ -393,7 +393,7 @@ def list_tiles(self, items: Signal[list[T]], render_item: Callable[[T, str], Any
 
 **1. 截断需要版本号，不只是"脏"标记。** 惰性 `Computed` 的读者如果是副作用本身，脏标记会**先**把它叫醒，等它去读的时候才知道值没变——那时效果已经跑过了。所以每个节点带一个 `_version`（真变才 +1），副作用记下它读到的版本；被"某个派生信号变脏"叫醒的效果排成**存疑**（maybe），到刷新时先拉一遍那些脏派生信号，版本没动就不跑。少了这一层，第七节那张表第三行的收益（"答案没变就不重画"）在直接读者身上完全不成立。
 
-**2. 不要 `ReactiveUI`，也不要 `_rx_N` 私有槽。** 设计稿的 `ui.text(fn)` 每次绘制新建一个 `_rx_1`、`_rx_2`……槽，节点身份每次绘制都换，`app.view` 与页面里的 `source=` 也用不上。原型改成写**页面原有的具名槽**：`bound(ctx, "counter.count", 0)` 让一个信号拥有一个槽（写仍是 `ctx.slot(name).set`，视图照旧由 `app.view` 决定），`into(ctx, name, computed)` 把派生值镜像到槽上。页面一行没改，处理器不再写槽。
+**2. 不要 `ReactiveUI`，也不要 `_rx_N` 私有槽。** 设计稿的 `ui.text(fn)` 每次绘制新建一个 `_rx_1`、`_rx_2`……槽，节点身份每次绘制都换，`app.view` 与页面里的 `slot` 绑定 也用不上。原型改成写**页面原有的具名槽**：`bound(ctx, "counter.count", 0)` 让一个信号拥有一个槽（写仍是 `ctx.slot(name).set`，视图照旧由 `app.view` 决定），`into(ctx, name, computed)` 把派生值镜像到槽上。页面一行没改，处理器不再写槽。
 
 **3. `list_tiles` 换成 `keyed(ctx, name, rows, render)`**：`rows` 是 `Signal[[(id, item), ...]]`，行身份**由构造函数给**（不是"渲染函数要记得用回传的 id"），`keyed` 自己在闭包里记着屏幕上的 id —— 计数器原来那本 `State.ids` 因此消失。顺序变化也在这一层解决了：增删之后按"屏幕上已有的位置"求一条最长递增子序列，留在子序列里的行不动，其余逐行 `move` 到自己的位置 —— 要动的行数最少，顺序没变时一条 `move` 都不写。位移用 `move` 的位置词表（`0` = 末尾，`-n` = 从头数第 n 个之前，且在被拎出该行之后的表上计，fluxen ADR 0005）：目标第 i 位写 `-(i+1)`，只有最后一位得写 `0`（`-n` 的域比表长短一格，`-len` 是"最后一个之前"）。
 
@@ -403,7 +403,7 @@ def list_tiles(self, items: Signal[list[T]], render_item: Callable[[T, str], Any
 
 顺带记一个踩到的坑：`bound` 在**构造时**就写第一个值，所以 `ctx.data.setdefault("counter", State(ctx))` 这种写法每次绘制都造一个 State 再扔掉——被扔掉的那个会把读者刚改好的数推回 0。已有测试 `test_the_value_is_seeded_once_not_per_draw` 当场抓到；`state()` 因此写成先 `get` 再建。
 
-计数器前后的差别（这就是"能简化多少"的答案）：`slots.hint.set(...)` 从三处收成一处 `Computed`；`counter_seeded` 那个"只种一次"的守卫不需要了（`bound` 只在构造时写）；`State.ids` 那本账交给 `keyed`；处理器从"改值 + 写槽"变成"改值"。层数没有变多：页面仍然读 `h.text(source=slots.count)`，`app.view` 仍然决定值长什么样——`signals` 只决定**谁**去写。
+计数器前后的差别（这就是"能简化多少"的答案）：`slots.hint.set(...)` 从三处收成一处 `Computed`；`counter_seeded` 那个"只种一次"的守卫不需要了（`bound` 只在构造时写）；`State.ids` 那本账交给 `keyed`；处理器从"改值 + 写槽"变成"改值"。层数没有变多：页面仍然读 `h.text(slot={"value": slots.count})`，`app.view` 仍然决定值长什么样——`signals` 只决定**谁**去写。
 
 ## 九、第二个使用者：演示页的列表（每连接一张表）
 
@@ -411,4 +411,4 @@ def list_tiles(self, items: Signal[list[T]], render_item: Callable[[T, str], Any
 
 这一格同时说明了「作用域」那条：**信号在页函数里 = 这条连接的**。`rows_of` 把值挂在 `ctx.data` 上，所以 ✕／落点这两个按名字调用的处理器拿得到同一张表，而另一条连接看不见它 —— 共享列表的写法（`signals.keyed(rows, slot, render)`，模块级一张表、每条连接一份订阅）留在库里，参考应用不再需要它：一条连接的增删不该让另一条看见。
 
-拖拽那半是 `move` 的第一个页面级使用者：行自己那个 `frame` 同时是 `draggable`（货物）和 `accept` + `sink=slots("row.move")`（落点），于是落点报上来的 `id` 说"落在哪一行"、`data.id` 说"哪一行被拖"，一次 drop 两样都有，处理器只重排列表，线上是一帧 `move`（67 B，不带节点）。`gate_t9` 的第 6 条就是这么验的：真浏览器里把最后一行拖到第一行身上，DOM 顺序变了，而这一轮里只多了一帧 `move`。
+拖拽那半是 `move` 的第一个页面级使用者：行自己那个 `frame` 同时是 `draggable`（货物）和 `accept` + `dest={"value": slots("row.move")}`（落点），于是落点报上来的 `id` 说"落在哪一行"、`data.id` 说"哪一行被拖"，一次 drop 两样都有，处理器只重排列表，线上是一帧 `move`（67 B，不带节点）。`gate_t9` 的第 6 条就是这么验的：真浏览器里把最后一行拖到第一行身上，DOM 顺序变了，而这一轮里只多了一帧 `move`。

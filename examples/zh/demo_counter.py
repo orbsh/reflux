@@ -112,14 +112,14 @@ def register(app: Any) -> None:
                     id="counter-blurb",
                 ),
                 # 读的是信号绑的那条槽：名字写过一次，这里不再写第二遍。
-                h.text(source=count, id="counter-slot"),
-                h.text(source=hint, id="counter-hint-slot"),
+                h.text(id="counter-slot", slot={'value': count}),
+                h.text(id="counter-hint-slot", slot={'value': hint}),
                 h.frame(
                     # 一个 `button` 住在 `loom` 里，按下的时机由 loom 的 `submit` 命名 —— 所以每次
                     # 按下都是一个 loom 的提交，而不是按钮自己会说话（ADR 0032 §3）。
-                    h.loom(h.button("−"), sink=down, submit=["button"], id="counter-down"),
-                    h.loom(h.button("＋"), sink=up, submit=["button"], id="counter-up"),
-                    h.loom(h.button("归零"), sink=reset, submit=["button"], id="counter-reset"),
+                    h.loom(h.button("−"), submit=["button"], id="counter-down", dest={'value': down}),
+                    h.loom(h.button("＋"), submit=["button"], id="counter-up", dest={'value': up}),
+                    h.loom(h.button("归零"), submit=["button"], id="counter-reset", dest={'value': reset}),
                     horizontal=True,
                     grid={"grid-template-columns": "max-content max-content max-content", "gap": "8px",
                           "justify-content": "start"},
@@ -129,10 +129,10 @@ def register(app: Any) -> None:
                     h.text("步长", variant="muted"),
                     # 输入框的出口是它所在的组：`tag` 是它打包时的键，`submit` 决定何时发。
                     h.loom(
-                        h.input(tag="step", kind="number", placeholder="1–10，回车生效", id="counter-step"),
-                        sink=set_step,
+                        h.input(tag="step", kind="number", id="counter-step", slot={'placeholder': "1–10，回车生效"}),
                         submit=["enter"],
                         id="counter-step-form",
+                        dest={'value': set_step},
                     ),
                     horizontal=True,
                     grid={"grid-template-columns": "auto 1fr", "gap": "8px", "align-items": "center"},
@@ -141,7 +141,7 @@ def register(app: Any) -> None:
                 ),
                 h.frame(
                     h.text("历史", variant="heading-3"),
-                    h.tiles(source=history, id="counter-history"),
+                    h.tiles(id="counter-history", slot={'value': history}),
                     grid={"grid-auto-rows": "auto", "gap": "6px", "align-content": "start"},
                     variant="card",
                     id="counter-log",

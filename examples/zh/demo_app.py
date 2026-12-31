@@ -81,7 +81,7 @@ def nav_loom(label: str, dest: Slot) -> Accrete:
     按下就是 loom 自己的提交：`submit=["button"]` 把这次点击命名为时机，出口也归 loom 持有，
     所以按钮只说"发这一组"（ADR 0032 §3）。
     """
-    return h.loom(h.button(label), sink=dest, submit=["button"], id=f"nav-{dest.name}")
+    return h.loom(h.button(label), submit=["button"], id=f"nav-{dest.name}", dest={'value': dest})
 
 
 def row_node(text: str, row_id: str) -> Accrete:
@@ -99,12 +99,12 @@ def row_node(text: str, row_id: str) -> Accrete:
     而 ✕ 保持自己的尺寸，并在它没占满的高度里居中。
     """
     return h.loom(
-        h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"},
-                sink=slots / "row" / "move", classes=["rx-row-cargo"], id=f"{row_id}-cargo"),
+        h.frame(h.text(text), draggable={"tag": "row"}, accept={"tag": "row"}, classes=["rx-row-cargo"], id=f"{row_id}-cargo",
+                dest={'value': slots / "row" / "move"}),
         h.frame(h.button("删"), classes=["rx-row-remove"]),
-        sink=slots / "row" / "remove",
         submit=["button"],
         id=row_id,
+        dest={'value': slots / "row" / "remove"},
     )
 
 
@@ -148,13 +148,13 @@ async def shell(ctx: Context) -> Accrete:
             id="nav",
         ),
         h.frame(
-            source=slots(ROUTES_SLOT),
             id=ROUTES_SLOT,
             classes=["rx-demo-routes"],
+            slot={'value': slots(ROUTES_SLOT)},
         ),
         # 凭据标记有自己的槽：标记本身是隐藏节点，而这个读槽写成 `display: contents`，
         # 于是它根本不是 shell 的 grid 条目。
-        h.frame(source=slots(TOKEN_SLOT), id="token-region", classes=["rx-contents"]),
+        h.frame(id="token-region", classes=["rx-contents"], slot={'value': slots(TOKEN_SLOT)}),
         grid={"grid-template-rows": "auto 1fr", "gap": "16px", "height": "100vh",
               "padding": "18px 24px", "box-sizing": "border-box"},
         # `width: 100%` 会对着 `#main` 解析，而它是按内容定尺寸的 flex 条目 ——
@@ -178,9 +178,9 @@ async def demo_view(ctx, state):
             h.input(tag="user", id="auth-user"),
             h.input(tag="pass", kind="password", id="auth-pass"),
             h.button("确认登录"),
-            sink=slots(LOGIN),
             submit=["enter", "button"],
             id="auth-form",
+            dest={'value': slots(LOGIN)},
         ),
     )
 
@@ -273,8 +273,8 @@ def home_page(ctx, match):
                         "字段自己的 `tag` 就是键。",
                         variant="muted",
                     ),
-                    h.loom(h.input(tag="name", id="name-input"), sink=echo, submit=["enter"], id="echo-form"),
-                    h.text(source=slots / "echo", id="echo"),
+                    h.loom(h.input(tag="name", id="name-input"), submit=["enter"], id="echo-form", dest={'value': echo}),
+                    h.text(id="echo", slot={'value': slots / "echo"}),
                     grid=CARD,
                     variant="card",
                     id="card-echo",
@@ -286,21 +286,22 @@ def home_page(ctx, match):
                         "手势本身什么都不说，只有落点说话。",
                         variant="muted",
                     ),
-                    h.loom(h.button("加一行"), sink=add_row,
-                             submit=["button"], id="add-row"),
-                    h.tiles(source=slots / "rows", id="rows"),
+                    h.loom(h.button("加一行"),
+                             submit=["button"], id="add-row",
+                             dest={'value': add_row}),
+                    h.tiles(id="rows", slot={'value': slots / "rows"}),
                     # 落点说出它的事件和它收什么；`accept` 是一个 tag（或 any），所以别的 tag 的
                     # 货物不发一帧就被拒 —— 而一个没有 `sink` 的落点是加载错误，所以这两样
                     # 总是成对出现。
                     h.frame(
                         h.text("拖一行到这里归档"),
                         accept={"tag": "row"},
-                        sink=slots / "row" / "archive",
                         grid={"place-items": "center"},
                         classes=["rx-dropzone"],
                         id="archive",
+                        dest={'value': slots / "row" / "archive"},
                     ),
-                    h.text(source=slots / "archived", id="archived"),
+                    h.text(id="archived", slot={'value': slots / "archived"}),
                     grid=CARD,
                     variant="card",
                     id="card-rows",
@@ -328,17 +329,18 @@ def home_page(ctx, match):
                         classes=["rx-login-press"],
                         id="login-press",
                     ),
-                    sink=slots(LOGIN),
                     submit=["enter", "button"],
                     id="login",
+                    dest={'value': slots(LOGIN)},
                 ),
-                h.frame(source=slots(AUTH_SLOT), id="auth-region"),
+                h.frame(id="auth-region", slot={'value': slots(AUTH_SLOT)}),
                 # 在一句声明后面：访客在这里的点击永远到不了处理器。
-                h.loom(h.button("私密"),
-                         sink=gated(reveal), submit=["button"], id="vault"),
-                h.text(source=slots / "secret", id="secret"),
-                h.loom(h.button("退出"), sink=slots(LOGOUT),
-                         submit=["button"], id="logout"),
+                h.loom(h.button("私密"), submit=["button"], id="vault",
+                         dest={'value': gated(reveal)}),
+                h.text(id="secret", slot={'value': slots / "secret"}),
+                h.loom(h.button("退出"),
+                         submit=["button"], id="logout",
+                         dest={'value': slots(LOGOUT)}),
                 grid=CARD,
                 variant="card",
                 id="card-login",

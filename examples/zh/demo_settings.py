@@ -5,7 +5,7 @@
 （生产端）在后；渲染器再把标量成员镜像成文档根上的 `data-<member>`，浏览器侧的表（`www/static/reflux.js`
 的 `TOKENS`）把它们落到 `:root` 的自定义属性。所以这一页没有新帧、没有新动作：
 
-1. **写**：一个组的出口 `Sink(dest="__CONFIG__", scope="both", merge=True)`——`both` 是"本地先改、同时
+1. **写**：一个组的出口 `dest={"value": {"name": "__CONFIG__", "scope": "both", "merge": True}}`——`both` 是"本地先改、同时
    上行"（fluxen ADR 0031 §1），一个组只有一个出口，所以这条需求没有别的合法形状。
 2. **记**：`demo_app` 把上行交给 `on_config`，这里做白名单 + 值域校验 + 合并，随后节流落盘。
 3. **起始值**：每台设备第一次被画时，外框把已存对象先 `set` 进这个槽，所以新连接、刷新、换设备的第一帧
@@ -39,7 +39,6 @@ from typing import Any
 
 from reflux import Context
 from reflux.sdk import h
-from reflux.sdk import Sink, Source
 from reflux.sdk.types import Accrete
 
 __all__ = [
@@ -470,7 +469,7 @@ def seed(ctx: Context) -> None:
     ctx.data["config_seeded"] = True
     # 槽里放的是一个**对象**：fluxen 读的是这个节点的 `source.default`（`config_members`），所以拿一个
     # 不带结构的 `frame` 把它递过去——与走查页 `payload()` 同一个写法。
-    ctx.slot(CONFIG).set(h.frame(source=Source(default=dict(state().state))))
+    ctx.slot(CONFIG).set(h.frame(slot={'value': {'default': dict(state().state)}}))
 
 
 def field(name: str, kind: str, value: Any) -> Accrete:
@@ -489,8 +488,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # 颜色是 picker 的一种：它选的也是数字，三个（L、C、H），所以它是同一个节点的一种 kind，
             # 不是一个自己的类型（fluxen ADR 0052）。
             kind={"type": "color"},
-            source=Source(default=value),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}},
         )
     elif kind == "keyword":
         # 一个 `select` 的选项行由 `options` 那个槽给（ADR 0050 §三：`source` 是它持有的那个值，
@@ -501,8 +500,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             tag=name,
             role="cfg",
             expand=True,
-            options=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
+            slot={'options': {'name': WORDS_SLOT}},
         )
     elif kind in ("font", "easing"):
         # 字体栈与缓动都是一个值，不是一个词表：文本框，校验在服务端与浏览器侧各一次。
@@ -510,9 +509,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             tag=name,
             kind="text",
             role="cfg",
-            source=Source(default=value),
-            placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}, 'placeholder': CORE.get(name, "")},
         )
     else:
         control = h.input(
@@ -521,9 +519,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # 组件（`picker`）。空值不再是 0——空着打包 `null`，校验器读成"不设"。
             kind="number",
             role="cfg",
-            source=Source(default=value),
-            placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}, 'placeholder': CORE.get(name, "")},
         )
     preview = (
         h.frame(
@@ -583,8 +580,8 @@ def page(ctx: Context, match) -> Accrete:
                         tag="sketch",
                         kind="bool",
                         role="cfg",
-                        source=Source(default=now["sketch"]),
                         id="cfg-sketch",
+                        slot={'value': {'default': now["sketch"]}},
                     ),
                     grid={"grid-template-columns": "1fr 2fr", "gap": "8px", "align-items": "center"},
                     id="setting-sketch",
@@ -593,13 +590,13 @@ def page(ctx: Context, match) -> Accrete:
                 grid={"grid-template-rows": f"auto repeat({len(groups)}, auto)", "gap": "14px"},
                 id="config-rows",
             ),
-            sink=Sink(dest=CONFIG, scope="both", merge=True),
             submit=["change"],
             reset="keep",
             id="config-form",
+            dest={'value': {'name': CONFIG, 'scope': "both", 'merge': True}},
         ),
         h.text("白名单之外或值域之外的成员会被丢掉，两处都查：浏览器不是可信的一侧。", variant="muted"),
-        h.text(source=Source(slot="settings.note"), id="settings-note"),
+        h.text(id="settings-note", slot={'value': {'name': "settings.note"}}),
         id="settings-page",
         grid={"grid-template-rows": "auto auto auto auto auto", "gap": "12px", "align-content": "start"},
     )

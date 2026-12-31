@@ -541,3 +541,8 @@ fluxen 的 `upload` 字段（ADR 0074）与 `stamp` 此前被 profile 标为未�
 
 - [x] `reflux/sdk/_parse.py`：`_prepare_tree`、`_carries_landing` 改为显式栈迭代（无递归）；新增 `parse_node` 只折叠/校验当前 builder 节点，带闭包落点的结果留在 `_Prepared` dict 子类中并用标志向上传播；`tools/gen_sdk.py` 生成的构造器改调 `parse_node`，手写裸 dict 仍走整树 `parse`（`wire` / `ingest` 边界）。实测 80 层闭包链 `_assemble_node` 调用 3322 → 82（无闭包链为 82），1500 层树 `_prepare_tree` 无递归错误。
 - [x] 新增回归测试：builder closure 链单次组装、1500 层树不递归；`python3 tools/gen_sdk.py --check` 同步，reflux 731 例单测通过。
+
+## Builder channel maps: legacy keywords retired — 2026-12-31
+
+- [x] `reflux/sdk/_parse.py` 删除 `Source`/`Sink`、`_assemble_node`/`_prepare_tree` 及旧关键字折叠；builder 直接接收 `slot`/`dest` map（`slot_map`/`dest_map`），`parse` 不再重写树，`parse_node` 只做本地校验与 landing 标志传播；`profile`/生成器（Python + Rust）同步改为直接 slot/dest 参数，`gen_sdk.py --check` 与 `cargo check` 通过。
+- [x] reflux、reSKILL、company-skills 的调用点与单测迁移；新增迁移指南 `docs/MIGRATION.md` / `.zh-CN.md`（覆盖外部 skill 的 MVVM/builder 面）。 reflux 730 单测 + 全部 gate（t0/t2/t3/t4/t6/t7/t8/t9/t10/chat/demo/ingest/interval/settings/snapshot/tree/upload）通过；reSKILL 320、company-skills 244 通过。

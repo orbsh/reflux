@@ -7,7 +7,7 @@
 1. **抗重启与零丢数。** 今天 `ctx.data` 是这条连接的，两个标签页各数各的，刷新即归零——`examples/zh/demo_counter.py` 的 docstring 自己写着"这个页面没有数据库，也不需要"。接上存储之后，断网重连、换设备登录、后端发版重启，都回到断开的最后一毫秒。
 2. **时间旅行（撤销 / 重做 / 审计）。** 每次 `Signal` 变更都留下一条记录，多步撤销、操作审计、把某个时刻的界面快照分享给别人看，都不需要额外业务逻辑。**这一条不能照抄 Fjall 的 MVCC**：okm 的后端是可替换的（`fjall` / `redb` / `ephemeral` / remote），其中 `ephemeral` 那一档明确写着没有 journal、没有 compaction、没有 snapshot（`okm-core/src/engine.rs` 的模块文档，ADR-0072），而 fjall 的快照是引擎内部的，不通过 okm 的读接口暴露。所以历史要自己存——一份当前行 + 一条按 `seq` 递增的历史链，撤销就是回放。
 3. **长耗时任务与在线状态解耦。** 十分钟的 agent 任务、转码、爬取：用户关掉网页走人，worker 继续把 `progress.value = 65` 写进存储；两小时后打开，界面挂到最新状态，直接看到 100%。
-4. **多端同步与多人协同。** 状态一旦离开单个连接的 `ctx.data`，同一个 `owner` 的键就成了唯一数据源：手机点一下，电脑不刷新就跳变；多个用户绑同一个共享键（房间、看板），就是实时协同。okm 的 `subscribe`（`Event{op, epoch, key, document}` + `EventSink`）本身就是变更源，reflux 侧按 `owner` 找 `ctx.devices` 广播即可，不需要自己造轮子。
+4. **多端同步与多人协同。** 状态一旦离开单个连接的 `ctx.data`，同一个 `owner` 的键就成了唯一数据源：手机点一下，电脑不刷新就跳变；多个用户绑同一个共享键（房间、看板），就是实时协同。okm 的 `subscribe`（`Event{op, epoch, key, document}` + 事件落点）本身就是变更源，reflux 侧按 `owner` 找 `ctx.devices` 广播即可，不需要自己造轮子。
 5. **突破单机内存上限。** 十万个历史用户的上下文全堆在 Python 内存里换来的就是 OOM。落到 okm 之后，冷数据在磁盘上，进程里只留活跃的那部分。**压缩这条不归这一层**：okm 不管压缩（它取决于底下选的后端），LZ4/Zstd 要自备，或者接受原样落盘。
 6. **状态即数据库，排障跟着变。** 不再维护"前端临时状态 + 数据库表结构"两套模型，也就没有那层互相转换的代码。线上出问题，把某个 owner 的那几行捞出来，本地喂给同一个页面，现场就能复现。
 
@@ -97,7 +97,7 @@ class Durable:
 - **没有内建历史，也没有统一的快照读。** 后端可替换（`fjall` feature / `redb` / `ephemeral` / remote 发送器，都实现同一个 `VirtualStorage`），`ephemeral` 自述没有 journal、compaction、snapshot（ADR-0072）；fjall 的 MVCC 属于引擎内部，okm 的读接口给的仍是当前行。时间旅行因此要显式留历史键，不能指望"翻到某个快照"。
 - **压缩不归它管。** 取决于选的后端；载荷压缩自备。
 - **schema 编译期定死。** 这正是 okm 的取舍（闭集查询），代价是信号形状若要走 schema 就得改 Rust 再编译；把值压成 bytes 是绕开它的办法，换来排障时少一层类型。
-- **变更源是现成的。** `okm-core/src/subscribe.rs` 的 `Event{op, epoch, key, document}` 与 `SinkCell::register`，第 4 条（多端/协同）应该接在这里，而不是在 reflux 里自己比对。
+- **变更源是现成的。** `okm-core/src/subscribe.rs` 的 `Event{op, epoch, key, document}` 与 `EventCell::register`，第 4 条（多端/协同）应该接在这里，而不是在 reflux 里自己比对。
 - **okm 是嵌入式的。** `bindings/okm-python`（ADR-0022 嵌入模式）意味着它与 reflux 同进程，没有网络往返、没有连接池——这一条比任何远端 KV 都强，也是在 Python 里做这件事的前提。
 
 ## 六、两个没有答案的问题

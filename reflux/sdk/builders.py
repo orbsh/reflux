@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._parse import as_classes, as_open, as_set, as_sink, as_source, drop_none, parse_node, token_attrs
+from ._parse import as_classes, as_open, as_set, dest_map, drop_none, parse_node, slot_map, token_attrs
 from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
@@ -28,35 +28,33 @@ def frame(
     right: str | None = None,
     top: str | None = None,
     bottom: str | None = None,
-    source: Any = None,
-    sink: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     head: Accrete | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Frame:
     """Build a `frame` node (the wire type `frame`)."""
     attrs = token_attrs(drop_none(accept=accept, **{'class': as_classes(classes)}, direction=direction, dismiss=dismiss, draggable=draggable, grid=grid, head_pos=head_pos, horizontal=horizontal, open=as_open(open), place=place, resize=resize, role=role, width=width, left=left, right=right, top=top, bottom=bottom), variant, 'frame')
-    source = as_source(source, constants=False)
-    sink = as_sink(sink)
-    return parse_node(drop_none(type='frame', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, head=head), Frame)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='frame', attrs=attrs, slot=slot, dest=dest, children=list(children) or None, id=id, head=head), Frame)
 
 
 def addon(
     value: Any = None,
     *,
     attrs: dict[str, Any] | None = None,
-    data: Any = None,
-    sink: Any = None,
-    updates: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     element: str | None = None,
     options: Any | None = None,
     url: str | None = None,
 ) -> Addon:
     """Build a `addon` node (the wire type `addon`)."""
-    data = as_source(data, default=value)
-    sink = as_sink(sink)
-    updates = as_source(updates)
-    return parse_node(drop_none(type='addon', attrs=attrs, data=data, sink=sink, updates=updates, element=element, options=options, url=url), Addon)
+    slot = slot_map(slot, default_key='data', default=value)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='addon', attrs=attrs, slot=slot, dest=dest, element=element, options=options, url=url), Addon)
 
 
 def payload(
@@ -79,16 +77,16 @@ def loom(
     sends: int | None = None,
     stack: bool | None = None,
     submit: list[str] | str | None = None,
-    source: Any = None,
-    sink: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     tag: str | None = None,
     id: str | None = None,
 ) -> Loom:
     """Build a `loom` node (the wire type `loom`)."""
     attrs = drop_none(box=box, **{'class': as_classes(classes)}, enter_modifier=enter_modifier, flatten=flatten, reset=reset, role=role, sends=sends, stack=stack, submit=as_set(submit))
-    source = as_source(source, constants=False)
-    sink = as_sink(sink)
-    return parse_node(drop_none(type='loom', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, tag=tag), Loom)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='loom', attrs=attrs, slot=slot, dest=dest, children=list(children) or None, id=id, tag=tag), Loom)
 
 
 def svg(
@@ -97,11 +95,13 @@ def svg(
     height: str | None = None,
     role: str | None = None,
     width: str | None = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Svg:
     """Build a `svg` node (the wire type `svg`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, height=height, role=role, width=width)
-    return parse_node(drop_none(type='svg', attrs=attrs, children=list(children) or None, id=id), Svg)
+    slot = slot_map(slot)
+    return parse_node(drop_none(type='svg', attrs=attrs, slot=slot, children=list(children) or None, id=id), Svg)
 
 
 def path(
@@ -110,13 +110,13 @@ def path(
     classes: list[str] | str | None = None,
     horizontal: bool | None = None,
     role: str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Path:
     """Build a `path` node (the wire type `path`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, horizontal=horizontal, role=role)
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='path', attrs=attrs, source=source, id=id), Path)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='path', attrs=attrs, slot=slot, id=id), Path)
 
 
 def tiles(
@@ -140,17 +140,17 @@ def tiles(
     step: Step | dict[str, Any] | None = None,
     tree: bool | None = None,
     window: Window | dict[str, Any] | None = None,
-    source: Any = None,
-    sink: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     roles: list[Accrete] | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Tiles:
     """Build a `tiles` node (the wire type `tiles`)."""
     attrs = token_attrs(drop_none(check=check, **{'class': as_classes(classes)}, collapsed=collapsed, deletable=deletable, dir=dir, draggable=draggable, fields=fields, follow=follow, guides=guides, header=header, indent=indent, indicator=indicator, min_column=min_column, overflow=overflow, role=role, rules=rules, step=step, tree=tree, window=window), variant, 'tiles')
-    source = as_source(source, constants=False)
-    sink = as_sink(sink)
-    return parse_node(drop_none(type='tiles', attrs=attrs, source=source, sink=sink, children=list(children) or None, id=id, roles=roles), Tiles)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='tiles', attrs=attrs, slot=slot, dest=dest, children=list(children) or None, id=id, roles=roles), Tiles)
 
 
 def entry(
@@ -171,14 +171,14 @@ def button(
     classes: list[str] | str | None = None,
     oneshot: bool = False,
     role: str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Button:
     """Build a `button` node (the wire type `button`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, oneshot=oneshot, role=role)
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='button', attrs=attrs, source=source, children=list(children) if children else None, id=id), Button)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='button', attrs=attrs, slot=slot, children=list(children) if children else None, id=id), Button)
 
 
 def link(
@@ -187,14 +187,14 @@ def link(
     classes: list[str] | str | None = None,
     href: str | None = None,
     role: str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Link:
     """Build a `link` node (the wire type `link`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, href=href, role=role)
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='link', attrs=attrs, source=source, children=list(children) if children else None, id=id), Link)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='link', attrs=attrs, slot=slot, children=list(children) if children else None, id=id), Link)
 
 
 def image(
@@ -206,13 +206,13 @@ def image(
     role: str | None = None,
     thumb: bool = False,
     width: str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Image:
     """Build a `image` node (the wire type `image`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, desc=desc, height=height, role=role, thumb=thumb, width=width)
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='image', attrs=attrs, source=source, id=id), Image)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='image', attrs=attrs, slot=slot, id=id), Image)
 
 
 def input(
@@ -224,17 +224,15 @@ def input(
     multiline: bool | None = None,
     newline: EnterModifier | str | None = None,
     role: str | None = None,
-    source: Any = None,
-    placeholder: Any = None,
+    slot: dict[str, Any] | None = None,
     tag: str | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Input:
     """Build a `input` node (the wire type `input`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, emit=emit, horizontal=horizontal, kind=kind, multiline=multiline, newline=newline, role=role)
-    source = as_source(source, constants=False)
-    placeholder = as_source(placeholder)
-    return parse_node(drop_none(type='input', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Input)
+    slot = slot_map(slot)
+    return parse_node(drop_none(type='input', attrs=attrs, slot=slot, children=list(children) if children else None, id=id, tag=tag), Input)
 
 
 def upload(
@@ -244,17 +242,15 @@ def upload(
     horizontal: bool | None = None,
     multiple: bool | None = None,
     role: str | None = None,
-    source: Any = None,
-    placeholder: Any = None,
+    slot: dict[str, Any] | None = None,
     tag: str | None = None,
     id: str | None = None,
     children: list[Accrete] | None = None,
 ) -> Upload:
     """Build a `upload` node (the wire type `upload`)."""
     attrs = drop_none(accept=accept, **{'class': as_classes(classes)}, horizontal=horizontal, multiple=multiple, role=role)
-    source = as_source(source)
-    placeholder = as_source(placeholder)
-    return parse_node(drop_none(type='upload', attrs=attrs, source=source, placeholder=placeholder, children=list(children) if children else None, id=id, tag=tag), Upload)
+    slot = slot_map(slot)
+    return parse_node(drop_none(type='upload', attrs=attrs, slot=slot, children=list(children) if children else None, id=id, tag=tag), Upload)
 
 
 def picker(
@@ -269,17 +265,17 @@ def picker(
     pill: bool | None = None,
     prefetch: int | None = None,
     role: str | None = None,
-    source: Any = None,
-    options: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     roles: list[Accrete] | None = None,
     tag: str | None = None,
     id: str | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, emit=emit, expand=expand, kind=kind, multiple=multiple, pill=pill, prefetch=prefetch, role=role)
-    source = as_source(source)
-    options = as_source(options)
-    return parse_node(drop_none(type='picker', attrs=attrs, source=source, options=options, id=id, roles=roles, tag=tag), Picker)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='picker', attrs=attrs, slot=slot, dest=dest, id=id, roles=roles, tag=tag), Picker)
 
 
 def text(
@@ -290,14 +286,14 @@ def text(
     live: bool | None = None,
     role: str | None = None,
     tail: TextTailPreset | str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
     variant: str | None = None,
 ) -> Text:
     """Build a `text` node (the wire type `text`)."""
     attrs = token_attrs(drop_none(**{'class': as_classes(classes)}, format=format, live=live, role=role, tail=tail), variant, 'text')
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='text', attrs=attrs, source=source, id=id), Text)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='text', attrs=attrs, slot=slot, id=id), Text)
 
 
 def stamp(
@@ -330,34 +326,30 @@ def tag(
     leaf_only: bool | None = None,
     placeholder: str | None = None,
     role: str | None = None,
-    source: Any = None,
-    sink: Any = None,
-    options: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Tag:
     """Build a `tag` node (the wire type `tag`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, clearable=clearable, leaf_only=leaf_only, placeholder=placeholder, role=role)
-    source = as_source(source)
-    sink = as_sink(sink)
-    options = as_source(options)
-    return parse_node(drop_none(type='tag', attrs=attrs, source=source, sink=sink, options=options, id=id), Tag)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='tag', attrs=attrs, slot=slot, dest=dest, id=id), Tag)
 
 
 def chart(
     *,
     classes: list[str] | str | None = None,
     role: str | None = None,
-    data: Any = None,
-    updates: Any = None,
-    sink: Any = None,
+    slot: dict[str, Any] | None = None,
+    dest: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Chart:
     """Build a `chart` node (the wire type `chart`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, role=role)
-    data = as_source(data)
-    updates = as_source(updates)
-    sink = as_sink(sink)
-    return parse_node(drop_none(type='chart', attrs=attrs, data=data, updates=updates, sink=sink, id=id), Chart)
+    slot = slot_map(slot)
+    dest = dest_map(dest)
+    return parse_node(drop_none(type='chart', attrs=attrs, slot=slot, dest=dest, id=id), Chart)
 
 
 def chips(
@@ -366,10 +358,10 @@ def chips(
     classes: list[str] | str | None = None,
     part: int | None = None,
     role: str | None = None,
-    source: Any = None,
+    slot: dict[str, Any] | None = None,
     id: str | None = None,
 ) -> Chips:
     """Build a `chips` node (the wire type `chips`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, part=part, role=role)
-    source = as_source(source, default=value)
-    return parse_node(drop_none(type='chips', attrs=attrs, source=source, id=id), Chips)
+    slot = slot_map(slot, default_key='value', default=value)
+    return parse_node(drop_none(type='chips', attrs=attrs, slot=slot, id=id), Chips)

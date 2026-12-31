@@ -10,9 +10,8 @@ may build*, not how a frame is shaped.
 Two things this emitter must get right, both read from `vocabulary`, never guessed:
 
 1. **Field order.** A node's keys come out in its class's declaration order, attrs in the attrs
-   class's order, a `Source` / `Sink` in *its* own declaration order (`default, path, scope, slot`
-   and `dest, path, scope` — the type layer's, not alphabetical)
-   struct order, not alphabetical). The Rust side inserts into an order-preserving
+   class's order, and the `slot` / `dest` maps are passed as wire-shaped `Value`s (the type layer's
+   `SlotBind` / `DestBind` order). The Rust side inserts into an order-preserving
    `serde_json::Map` (the crate enables `preserve_order`) in exactly those orders, so the bytes match
    Python's without either side sorting anything.
 2. **What is closed.** The profile's variant names become real enums, so a typo in a preset name is
@@ -21,9 +20,9 @@ Two things this emitter must get right, both read from `vocabulary`, never guess
    stay `&str`: the closure of the wire's own value domains is checked by the server's ingest for
    every producer alike, and this SDK does not re-check the fence.
 
-Known narrowing, written down rather than hidden: a `Source`'s `default` is a `String` — the minimal
-SDK carries the shapes the reference app needs. A producer that needs a structured default builds
-that entry by hand until a typed lane earns its name.
+Known narrowing, written down rather than hidden: the positional `value` (and the slot map it lowers
+into) is a `String` — the minimal SDK carries the shapes the reference app needs. A producer that
+needs a structured default builds that slot-map entry by hand until a typed lane earns its name.
 """
 
 from __future__ import annotations
@@ -41,14 +40,11 @@ HEADER = '''// GENERATED from schema/accrete.schema.json + profile/profile.json 
 //
 // The node builders: one function per exposed accrete type, in the profile's keyword order.
 //
-// Key order is load-bearing. On the Python side a node's keys come out in its class's declaration
-// order (pydantic serializes in declaration order, and that order came from the schema), attrs in
-// the attrs class's order, and a `Source` / `Sink` in its own declaration order (`default, path,
-// scope, slot` / `dest, path, scope` — the type layer's order, not alphabetical). This module
-// writes into an order-preserving map
-// in the same orders, so a frame built here is byte-identical to the same frame built by the Python
-// SDK. The crate therefore depends on serde_json's `preserve_order`; without it `Map` is a BTreeMap
-// and every key would come out sorted.
+// Key order is load-bearing. A node's keys come out in its class's declaration order, attrs in the
+// attrs class's order, and a slot / dest map in the type layer's SlotBind / DestBind order. This
+// module writes into an order-preserving map in the same orders, so a frame built here is
+// byte-identical to the same frame built by the Python SDK. The crate therefore depends on
+// serde_json's `preserve_order`; without it `Map` is a BTreeMap and every key would come out sorted.
 //
 // Regenerate: python3 tools/gen_sdk.py      Verify: python3 tools/gen_sdk.py --check
 //
@@ -72,104 +68,26 @@ fn array(values: &[Value]) -> Value {
     Value::Array(values.to_vec())
 }
 
-/// A map whose keys come out in `order` — the wire's order is the type layer's declaration order,
-/// so the emitter passes that order in rather than trusting insertion order at each call site. The
-/// fields are owned because they are collected per call (an address's own fields, ADR 0039).
-fn ordered_pairs(fields: &[(String, Value)], order: &[&str]) -> Value {
-    let mut map = Map::new();
-    for name in order {
-        if let Some((_, value)) = fields.iter().find(|(key, _)| key == name) {
-            put(&mut map, name, value.clone());
+/// Add a positional constant as the `default` of one slot-map key when the caller gave no entry
+/// there. The Python builder's `value=` / `slot_map(default_key=..., default=value)` mirror.
+fn slot_with_default(slot: Option<Value>, key: &str, default: Option<&str>) -> Option<Value> {
+    let mut map = match slot {
+        Some(Value::Object(map)) => map,
+        Some(other) => {
+            let mut map = Map::new();
+            put(&mut map, key, other);
+            map
+        }
+        None => Map::new(),
+    };
+    if let Some(value) = default {
+        if !map.contains_key(key) {
+            let mut bind = Map::new();
+            put(&mut bind, "default", s(value));
+            put(&mut map, key, Value::Object(bind));
         }
     }
-    Value::Object(map)
-}
-
-/// The read direction of one value, lowered into a `slot` map binding (ADR 0117).
-///
-/// Kept under the SDK's long-standing `Source` name: a call site writes
-/// `Source { slot: Some("draft".into()), ..Default::default() }`, and the emitted object uses the
-/// `SlotBind` field order (`default, name, path, scope`) from the generated type layer.
-#[derive(Clone, Default)]
-pub struct Source {
-    pub slot: Option<String>,
-    pub default: Option<String>,
-    pub scope: Option<String>,
-    pub path: Option<String>,
-}
-
-impl Source {
-    pub fn value(&self) -> Value {
-        let mut fields: Vec<(String, Value)> = Vec::new();
-        if let Some(v) = &self.default {
-            fields.push(("default".to_string(), s(v)));
-        }
-        if let Some(v) = &self.slot {
-            fields.push(("name".to_string(), s(v)));
-        }
-        if let Some(v) = &self.path {
-            fields.push(("path".to_string(), s(v)));
-        }
-        if let Some(v) = &self.scope {
-            fields.push(("scope".to_string(), s(v)));
-        }
-        ordered_pairs(&fields, SLOTBIND_ORDER)
-    }
-}
-
-/// The write direction of one value, lowered into a `dest` map binding (ADR 0117).
-///
-/// Kept under the SDK's long-standing `Sink` name; the emitted object uses the `DestBind` field
-/// order (`merge, name, scope`). `dest` is what an uplink is called (ADR 0023).
-#[derive(Clone, Default)]
-pub struct Sink {
-    pub dest: Option<String>,
-    pub scope: Option<String>,
-    pub merge: Option<bool>,
-}
-
-impl Sink {
-    pub fn value(&self) -> Value {
-        let mut fields: Vec<(String, Value)> = Vec::new();
-        if let Some(v) = self.merge {
-            fields.push(("merge".to_string(), Value::Bool(v)));
-        }
-        if let Some(v) = &self.dest {
-            fields.push(("name".to_string(), s(v)));
-        }
-        if let Some(v) = &self.scope {
-            fields.push(("scope".to_string(), s(v)));
-        }
-        ordered_pairs(&fields, DESTBIND_ORDER)
-    }
-}
-
-/// A channel with nothing to say is absent, not an empty object.
-fn emit_read(source: Option<Source>) -> Option<Value> {
-    let source = source?;
-    if source.slot.is_none() && source.default.is_none() && source.path.is_none() {
-        return None;
-    }
-    Some(source.value())
-}
-
-/// The same rule for a write: a destination is what a write says.
-fn emit_write(sink: Option<Sink>) -> Option<Value> {
-    let sink = sink?;
-    if sink.dest.is_none() && sink.merge.is_none() {
-        return None;
-    }
-    Some(sink.value())
-}
-
-/// A read channel with the positional constant folded in as its `default` — what the Python
-/// builder's `value=` means. An explicit `default` on the `Source` wins.
-fn read(given: Option<Source>, constant: Option<&str>) -> Option<Value> {
-    let mut source = given.unwrap_or_default();
-    if source.default.is_none() {
-        source.default = constant.map(|c| c.to_string());
-    }
-    emit_read(Some(source))
+    if map.is_empty() { None } else { Some(Value::Object(map)) }
 }
 
 '''
@@ -273,21 +191,6 @@ def js_type_enum(values: list[str]) -> list[str]:
     ]
 
 
-def address_orders(orders: dict[str, list[str]]) -> list[str]:
-    """Each direction's field order, read from the type layer — emitted as the emitter's own constants.
-
-    `Source` and `Sink` are separate models on the wire (ADR 0039), so they are separate orders: a
-    read carries `default`, a write carries `dest`, and neither may grow the other's key.
-    """
-    lines: list[str] = [""]
-    for name in ("SlotBind", "DestBind"):
-        order = orders.get(name) or []
-        if not order:
-            raise SystemExit(f"the type layer has no `{name}` class — regenerate with tools/gen_sdk.py")
-        names = ", ".join(f'"{key}"' for key in order)
-        lines.append(f"const {name.upper()}_ORDER: &[&str] = &[{names}];")
-    return [*lines, ""]
-
 
 def signature(model) -> list[str]:
     params: list[str] = []
@@ -298,16 +201,10 @@ def signature(model) -> list[str]:
     for param in model.params:
         if param.lane in ("attrs", "extra", "attrsbag"):
             params.append(f"{rust_ident(param.kwarg)}: {rust_type(param.rkind)}")
-        elif param.lane in ("channel", "value"):
-            if param.wire == "open":
-                # Frame.open is a mixed union (bool | {toggle} | Source): take any JSON value so a
-                # literal bool, a toggle map, or a Source object all pass through unchanged.
-                params.append(f"{rust_ident(param.kwarg)}: Option<Value>")
-                continue
-            # One direction of a value: a complete address for that direction, or nothing. A
-            # named second value (`options`, `placeholder`, `theme`) is a read.
-            kind = "Sink" if param.kwarg == "sink" else "Source"
-            params.append(f"{rust_ident(param.kwarg)}: Option<{kind}>")
+        elif param.lane == "slot":
+            params.append("slot: Option<Value>")
+        elif param.lane == "dest":
+            params.append("dest: Option<Value>")
         elif param.lane == "item":
             params.append("item: Option<&[Value]>")
         elif param.lane == "id":
@@ -381,62 +278,18 @@ def attrs_block(model) -> list[str]:
         param = by_wire.get(name)
         if param is None:
             continue
-        if param.wire == "open":
-            continue
         lines += field_lines(param, "attrs", name)
     return lines
 
 
 def values_block(model) -> list[str]:
-    """Bind channels and named values into the node's `slot` / `dest` maps (ADR 0117)."""
-    lines: list[str] = []
-    has_slot = "slot" in model.node_order
-    has_dest = "dest" in model.node_order
-    if has_slot:
-        lines.append("    let mut slot = Map::new();")
-    if has_dest:
-        lines.append("    let mut dest = Map::new();")
-    # Frame.open is mixed: literal bool/toggle stays attrs.open; an address lands in slot.open.
-    for param in model.attrs:
-        if param.lane == "attrs" and param.wire == "open":
-            lines += [
-                "    if let Some(v) = open {",
-                '        if v.is_boolean() || v.get("toggle").is_some() {',
-                '            put(&mut attrs, "open", v);',
-                "        } else {",
-                '            put(&mut slot, "open", v);',
-                "        }",
-                "    }",
-            ]
-    for channel in model.channels:
-        if channel.name in ("source", "data") and model.positional == "value":
-            lines.append(f"    let {channel.name} = read({channel.name}, value);")
-        elif channel.name == "sink":
-            lines.append("    let sink = emit_write(sink);")
-        else:
-            lines.append(f"    let {channel.name} = emit_read({channel.name});")
-        target_map, target_key = channel.target_map, channel.target_key
-        if (target_map == "slot" and has_slot) or (target_map == "dest" and has_dest):
-            lines.append(
-                f"    if let Some(v) = {channel.name} {{ put(&mut {target_map}, \"{target_key}\", v); }}"
-            )
-    for param in model.values:
-        target = vocabulary.value_target(model.wire, param.wire)
-        if param.wire == "open" or target is None:
-            continue
-        target_map, target_key = target
-        lines.append(f"    let {param.kwarg} = emit_read({param.kwarg});")
-        if (target_map == "slot" and has_slot) or (target_map == "dest" and has_dest):
-            lines.append(
-                f"    if let Some(v) = {param.kwarg} {{ put(&mut {target_map}, \"{target_key}\", v); }}"
-            )
-    for name in ("slot", "dest"):
-        if not any(f"put(&mut {name}," in line for line in lines):
-            lines = [line.replace(f"let mut {name} =", f"let {name} =") for line in lines]
-    return lines
+    """Positional value lowers into the slot map's own key (ADR 0117)."""
+    if not model.slot or model.positional != "value":
+        return []
+    return [f'    let slot = slot_with_default(slot, "{model.positional_slot}", value);']
 
 def node_block(model, has_attrs: bool) -> list[str]:
-    by_wire = {wire_name(p.wire): p for p in model.params if p.lane in ("channel", "value", "extra")}
+    by_wire = {wire_name(p.wire): p for p in model.params if p.lane == "extra"}
     lines = ["    let mut node = Map::new();"]
     for name in [wire_name(name) for name in model.node_order]:
         if name == "attrs":
@@ -467,9 +320,9 @@ def node_block(model, has_attrs: bool) -> list[str]:
         elif name == "type":
             lines.append(f'    put(&mut node, "type", s("{model.wire}"));')
         elif name == "slot":
-            lines += ["    if !slot.is_empty() {", '        put(&mut node, "slot", Value::Object(slot));', "    }"]
+            lines += ["    if let Some(v) = slot {", '        put(&mut node, "slot", v);', "    }"]
         elif name == "dest":
-            lines += ["    if !dest.is_empty() {", '        put(&mut node, "dest", Value::Object(dest));', "    }"]
+            lines += ["    if let Some(v) = dest {", '        put(&mut node, "dest", v);', "    }"]
         else:
             param = by_wire.get(name)
             if param is not None:
@@ -486,7 +339,6 @@ def types_rs(models, schema: dict, orders: dict[str, list[str]]) -> str:
     js_values = (schema["$defs"].get("JsType") or {}).get("enum") or []
     if js_values:
         parts += js_type_enum(js_values)
-    parts += address_orders(orders)
     for model in models:
         params = signature(model)
         has_attrs = bool([p for p in model.attrs if p.lane == "attrs"] or model.variants)

@@ -2,7 +2,7 @@
 
 Names only: the `@app.on` landing points — identity in the page, a name that outlives a page, or one
 slot with several sources. A page's own request-response does not belong here: that is a closure,
-`sink=add_row`, written beside the button that sends to it, named by the framework when the page is
+`dest={"value": add_row}`, written beside the button that sends to it, named by the framework when the page is
 drawn.
 
 A slot name is a string on the wire (`reflux/slots.py`), and a name is built with `/`:
@@ -11,7 +11,7 @@ A slot name is a string on the wire (`reflux/slots.py`), and a name is built wit
 `app.slot / "echo"` are one slot, and a typo shows up at runtime. The module keeps two things:
 
     slots_of(ctx)        the page's table, with the delivery — writes go through it (`set`, `append`)
-    table(app)           the app's table, no delivery — addresses go through it (`sink=`, `source=`,
+    table(app)           the app's table, no delivery — addresses go through it (`dest=`, `slot=`,
                          `@app.on(...)`)
 
 Both return the framework's `Slots`; `DemoSlots` is this app's alias for it, so a signature still reads

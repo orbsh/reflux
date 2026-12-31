@@ -121,14 +121,14 @@ def register(app: Any) -> None:
                     id="counter-blurb",
                 ),
                 # Reading a slot takes the signals above: each name is written once, never twice.
-                h.text(source=count, id="counter-slot"),
-                h.text(source=hint, id="counter-hint-slot"),
+                h.text(id="counter-slot", slot={'value': count}),
+                h.text(id="counter-hint-slot", slot={'value': hint}),
                 h.frame(
                     # A `button` lives inside a `loom`, and the loom's `submit` names the press —
                     # so each press is a loom's submit, not a button that speaks on its own (ADR 0032 §3).
-                    h.loom(h.button("−"), sink=down, submit=["button"], id="counter-down"),
-                    h.loom(h.button("＋"), sink=up, submit=["button"], id="counter-up"),
-                    h.loom(h.button("Reset"), sink=reset, submit=["button"], id="counter-reset"),
+                    h.loom(h.button("−"), submit=["button"], id="counter-down", dest={'value': down}),
+                    h.loom(h.button("＋"), submit=["button"], id="counter-up", dest={'value': up}),
+                    h.loom(h.button("Reset"), submit=["button"], id="counter-reset", dest={'value': reset}),
                     horizontal=True,
                     grid={"grid-template-columns": "max-content max-content max-content", "gap": "8px",
                           "justify-content": "start"},
@@ -138,10 +138,10 @@ def register(app: Any) -> None:
                     h.text("Step", variant="muted"),
                     # A field's exit is the group it sits in: `tag` is the key it packs under, `submit` the timing.
                     h.loom(
-                        h.input(tag="step", kind="number", placeholder="1–10, Enter to apply", id="counter-step"),
-                        sink=set_step,
+                        h.input(tag="step", kind="number", id="counter-step", slot={'placeholder': "1–10, Enter to apply"}),
                         submit=["enter"],
                         id="counter-step-form",
+                        dest={'value': set_step},
                     ),
                     horizontal=True,
                     grid={"grid-template-columns": "auto 1fr", "gap": "8px", "align-items": "center"},
@@ -150,7 +150,7 @@ def register(app: Any) -> None:
                 ),
                 h.frame(
                     h.text("History", variant="heading-3"),
-                    h.tiles(source=history, id="counter-history"),
+                    h.tiles(id="counter-history", slot={'value': history}),
                     grid={"grid-auto-rows": "auto", "gap": "6px", "align-content": "start"},
                     variant="card",
                     id="counter-log",

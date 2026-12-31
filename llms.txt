@@ -35,8 +35,8 @@ def home(ctx, match):
 
     return h.frame(
         h.text("Hello", variant="heading-1"),
-        h.loom(h.input(tag="name", id="name"), sink=on_name, submit=["enter"], id="form"),
-        h.text(source=ctx.slot / "echo", id="echo"),
+        h.loom(h.input(tag="name", id="name"), dest={"value": on_name}, submit=["enter"], id="form"),
+        h.text(slot={"value": ctx.slot / "echo"}, id="echo"),
     )
 
 if __name__ == "__main__":
@@ -53,49 +53,57 @@ Run the reference app: `python3 -m examples.en.demo_app --port 8000` (in a check
 
 | builder | positional | keywords (common) | read in Fluxen guide |
 |:--|:--|:--|:--|
-| `frame` | `*children` | `id`, `source`, `sink`, `head`, `open`, `place`, `direction`, `dismiss`, `resize`, `width`, `left/right/top/bottom`, `variant`, `classes`, `grid`, `horizontal`, `accept`, `draggable`, `selector` | §4 Containers / §4 `frame` |
-| `tiles` | `*children` | `id`, `source`, `items`, `variant`, `classes`, `dir`, `wrap`, `window`, `step`, `fields`, `header`, `selector` | §4 `tiles` |
-| `tree` | `*children` | `id`, `source`, `sink`, `items`, `classes`, `check`, `collapsed`, `deletable`, `draggable`, `guides`, `indent`, `selector` | §4 `tree` |
+| `frame` | `*children` | `id`, `slot`, `dest`, `head`, `open`, `place`, `direction`, `dismiss`, `resize`, `width`, `left/right/top/bottom`, `variant`, `classes`, `grid`, `horizontal`, `accept`, `draggable`, `selector` | §4 Containers / §4 `frame` |
+| `tiles` | `*children` | `id`, `slot`, `items`, `variant`, `classes`, `dir`, `wrap`, `window`, `step`, `fields`, `header`, `selector` | §4 `tiles` |
+| `tree` | `*children` | `id`, `slot`, `dest`, `items`, `classes`, `check`, `collapsed`, `deletable`, `draggable`, `guides`, `indent`, `selector` | §4 `tree` |
 | `entry` | `*children` | `id`, `horizontal`, `classes`, `selector` | §4 `entry` |
-| `loom` | `*children` | `id`, `sink`, `submit`, `reset`, `sends`, `flatten`, `source`, `tag`, `classes`, `selector` | §4 Forms / "How a loom works" |
-| `input` | — | `tag`, `id`, `kind`, `multiline`, `source`, `placeholder`, `emit`, `horizontal`, `classes`, `selector` | §4 Forms |
-| `upload` | — | `tag`, `id`, `classes`, `horizontal`, `selector`, `source`, `accept`, `multiple`, `placeholder`, `children` | §4 `upload` |
-| `picker` | — | `tag`, `id`, `kind`, `options`, `source`, `emit`, `dir`, `expand`, `multiple`, `pill`, `classes`, `selector` | §4 `picker` |
-| `button` | `value` | `id`, `children` (composed label nodes), `source`, `classes`, `selector`, `oneshot` | §4 `button` |
-| `link` | `value` | `id`, `href`, `children`, `source`, `classes`, `selector` | §4 `link` |
-| `image` | `value` | `id`, `desc`, `width`, `height`, `thumb`, `classes`, `selector`, `source` | §4 `image` |
-| `text` | `value` | `id`, `source`, `variant`, `format` (`md`), `classes`, `selector` | §4 `text` |
+| `loom` | `*children` | `id`, `dest`, `submit`, `reset`, `sends`, `flatten`, `slot`, `tag`, `classes`, `selector` | §4 Forms / "How a loom works" |
+| `input` | — | `tag`, `id`, `kind`, `multiline`, `slot`, `slot.placeholder`, `emit`, `horizontal`, `classes`, `selector` | §4 Forms |
+| `upload` | — | `tag`, `id`, `classes`, `horizontal`, `selector`, `slot`, `accept`, `multiple`, `slot.placeholder`, `children` | §4 `upload` |
+| `picker` | — | `tag`, `id`, `kind`, `slot.options`, `slot`, `emit`, `dir`, `expand`, `multiple`, `pill`, `classes`, `selector` | §4 `picker` |
+| `button` | `value` | `id`, `children` (composed label nodes), `slot`, `classes`, `selector`, `oneshot` | §4 `button` |
+| `link` | `value` | `id`, `href`, `children`, `slot`, `classes`, `selector` | §4 `link` |
+| `image` | `value` | `id`, `desc`, `width`, `height`, `thumb`, `classes`, `selector`, `slot` | §4 `image` |
+| `text` | `value` | `id`, `slot`, `variant`, `format` (`md`), `classes`, `selector` | §4 `text` |
 | `svg` | `*children` | `id`, `width`, `height`, `classes`, `selector` | §4 `svg`/`path` |
-| `path` | `value` | `id`, `source`, `horizontal`, `classes`, `selector` | §4 `svg`/`path` |
-| `addon` | `value` | `url` (required), `tag`, `attrs`, `options`, `data`, `updates`, `sink` | §4 `addon` |
+| `path` | `value` | `id`, `slot`, `horizontal`, `classes`, `selector` | §4 `svg`/`path` |
+| `addon` | `value` | `url` (required), `tag`, `attrs`, `slot.options`, `data`, `slot.updates`, `dest` | §4 `addon` |
 | `payload` | — | `value` | §4 `payload` |
 | `stamp` | — | `name`, `data` (a JSON object of template values) | §4 `stamp` |
 
 Reflux's differences from the raw wire vocabulary:
 
-- `upload` and `stamp` are exposed now. `h.upload(tag=..., ...)` is a field (no `sink`; its bytes travel through the host upload hook — see "Upload in reflux" below). `h.stamp(name="t1", data={...})` instantiates a node template registered with `wire.tmpl(name, tree, params=[...])`; a `stamp` and a `payload` have no `id` field on the wire, so their builders offer no `id` keyword.
+- `upload` and `stamp` are exposed now. `h.upload(tag=..., ...)` is a field (no `dest`; its bytes travel through the host upload hook — see "Upload in reflux" below). `h.stamp(name="t1", data={...})` instantiates a node template registered with `wire.tmpl(name, tree, params=[...])`; a `stamp` and a `payload` have no `id` field on the wire, so their builders offer no `id` keyword.
 - The SDK also exposes `parse(obj)` and `dump(node)` (also at `reflux.parse` / `reflux.dump`): validate a hand-built dict against the wire types, or turn a built model back into the wire dict (None fields dropped, enums as string values, `class` alias restored). `h.node(("frame", props, children))` builds a page that *is* data; props still go through the builder's keywords, so refusals survive.
 - Wire `attrs.class` is the builder keyword `classes=` (a string or list); `variant=` lowers a preset from `profile/profile.json` to `attrs.class`; inline `style` is host-owned and **not offered**.
-- `h.button(..., children=[...])` and `h.link(..., children=[...])` are composed label nodes; the positional `value` / `source=` is the label fallback. `h.text`, `h.button`, `h.image`, `h.link`, `h.path`, `h.addon` take their value positionally (it becomes `source.default`).
+- `h.button(..., children=[...])` and `h.link(..., children=[...])` are composed label nodes; the positional `value` / `slot.value` is the label fallback. `h.text`, `h.button`, `h.image`, `h.link`, `h.path`, `h.addon` take their value positionally (it becomes `slot.value.default`).
 
-### Value channels — `source=` and `sink=`
+### Value channels — `slot` and `dest` maps
 
 ```python
-from reflux.sdk.types import Source, Sink
-
-h.text(source=ctx.slot / "status")            # read a slot: the node re-renders when the slot is written
-h.text("literal")                              # a constant: source.default
-h.image(source=Source(slot="pic", default="/logo.svg"))
-h.frame(source=ctx.slot / "rows", id="list")   # container mounts the slot's node or array of rows
-h.loom(h.input(tag="name"), sink=on_name, submit=["enter"])          # closure landing
-h.loom(h.button("Save"), sink=ctx.slot / "save", submit=["button"])  # named landing
-h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # gated closure
+h.text(slot={"value": ctx.slot / "status"})    # read a slot: the node re-renders when the slot is written
+h.text("literal")                              # positional constant: slot.value.default
+h.image(slot={"value": {"name": "pic", "default": "/logo.svg"}})
+h.frame(slot={"value": ctx.slot / "rows"}, id="list")   # container mounts the slot's node or rows
+h.loom(h.input(tag="name"), dest={"value": on_name}, submit=["enter"])      # closure landing
+h.loom(h.button("Save"), dest={"value": ctx.slot / "save"}, submit=["button"])  # named landing
+h.loom(h.button("Secret"), dest={"value": gated(reveal)}, submit=["button"])    # gated closure
 ```
 
-- `source=` takes a `Slot` handle, a bound `Signal`/`Computed`, a `Source(...)`, or a bare constant where the type allows one. Container types (`frame`, `loom`, `tiles`, `tree`, `input`) refuse a bare constant: pass a `Slot`, or a `Source(slot=...)` / `Source(default=...)` object.
-- `frame` is the only area node (no `panel`): `head` is an optional always-visible node, `open` is explicit body visibility (`True`/`False`, `{"toggle": True|False}` local switch, or a boolean read channel — a `Slot`/`Source` is lowered to `{"slot": ...}`), and `place` is `inline | anchor | viewport` (`attrs`). An attached/overlay body needs `head` plus stateful `open`; `viewport` + `open=slot` is a modal (`dismiss=` optional).
-- `sink=` exists on `frame` (drop landing), `loom`, `tree`, `addon`. It takes a `Slot`, a `Sink(...)`, or a callable closure / `gated(closure)`. A callable sink is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page is drawn and is replaced on the next page turn.
-- Channels ride per-node `slot` / `dest` maps (ADR 0117): a read binding is `SlotBind {default, name, path, scope}` and a write binding is `DestBind {merge, name, scope}`. reflux's builders still take the `source`/`sink` keyword surface and `Source`/`Sink` models and lower them into those maps; a `Slot` handle stands for its name.
+- `slot` / `dest` are the wire maps (ADR 0117): `SlotBind {default, name, path, scope}` under
+  `slot`, `DestBind {merge, name, scope}` under `dest`. A map entry normalizes a `Slot` handle, a
+  bound `Signal`/`Computed`, a generated `SlotBind`/`DestBind`, or a plain binding dict; a bare
+  value in a slot entry is its `default`. There is no legacy keyword folding.
+- `frame` is the only area node (no `panel`): `head` is an optional always-visible node, `open` is
+  explicit body visibility (`True`/`False`, `{"toggle": True|False}`, or a read binding in
+  `slot={"open": slot}`), and `place` is `inline | anchor | viewport` (`attrs`). An
+  attached/overlay body needs `head` plus stateful open; `viewport` + `slot={"open": ...}` is a
+  modal (`dismiss=` optional).
+- `dest` exists on `frame` (drop landing), `loom`, `tiles`, `tag`, `chart`, `addon`. It takes a
+  `Slot`, a binding dict/`DestBind`, or a callable closure / `gated(closure)`. A callable landing
+  is named per connection by the framework (`<path>.<function>`, `#2` for repeats) when the page
+  is drawn and is replaced on the next page turn.
+- A field (`input`/`picker`/`upload`) has no `dest`: the enclosing loom owns the exit.
 
 ### `variant=` presets (reflux profile tokens)
 
@@ -119,7 +127,7 @@ h.loom(
     h.input(tag="title", id="title"),
     h.input(tag="note", multiline=True, id="note"),
     h.button("Save"),                  # inside this loom: its click resolves to this loom
-    sink=save,                         # or a Slot handle / Sink(dest="row.save")
+    dest={"value": save},               # or a Slot handle / DestBind
     submit=["enter", "button"],
     reset="clear",
     sends=1,
@@ -127,10 +135,10 @@ h.loom(
 )
 ```
 
-- `h.loom(..., sink=slot_or_closure, submit=..., reset=..., sends=..., flatten=...)` passes those keywords straight to the wire fields of the same name; `submit` accepts a string or list and the builder normalizes it to a list.
-- A **named** handler (`@app.on(app.slot / "row" / "save")`) gets the whole uplink frame: `frame["dest"]`, `frame["id"]` (from the loom's `id`), `frame["data"]` (the packed object). A **closure** (`sink=save`) receives `frame["data"]` only. `gated(save)` sets the gate on the landing point.
-- `h.loom(..., source=ctx.slot / "draft")` is the loom's draft-object channel (Fluxen's guide §4); fields read their entry by `tag` from that slot.
-- A `button` inside a loom that declares `button` in `submit` submits that loom; outside such a loom it draws nothing. A field (`input`/`picker`) has no `sink` — the loom owns the exit.
+- `h.loom(..., dest={"value": slot_or_closure}, submit=..., reset=..., sends=..., flatten=...)` passes those keywords straight to the wire fields of the same name; `submit` accepts a string or list and the builder normalizes it to a list.
+- A **named** handler (`@app.on(app.slot / "row" / "save")`) gets the whole uplink frame: `frame["dest"]`, `frame["id"]` (from the loom's `id`), `frame["data"]` (the packed object). A **closure** (`dest={"value": save}`) receives `frame["data"]` only. `gated(save)` sets the gate on the landing point.
+- `h.loom(..., slot={"value": ctx.slot / "draft"})` is the loom's draft-object channel (Fluxen's guide §4); fields read their entry by `tag` from that slot.
+- A `button` inside a loom that declares `button` in `submit` submits that loom; outside such a loom it draws nothing. A field (`input`/`picker`) has no `dest` — the loom owns the exit.
 
 ### Tiles in reflux — one container, two shapes
 
@@ -139,8 +147,8 @@ Fluxen's guide §4 **`tiles`** covers the renderer side: 1D list vs 2D grid deci
 ```python
 # 1D list: rows come from a list slot; each append is one row and carries its own id
 h.tiles(
-    source=ctx.slot / "chat",
-    items=[h.frame(selector="ask", classes=["as-end", "box"]),
+    slot={"value": ctx.slot / "chat"},
+    roles=[h.frame(role="ask", classes=["as-end", "box"]),
            h.frame(classes=["as-stretch", "box"])],     # default template for untagged rows
     id="chat",
 )
@@ -149,11 +157,11 @@ h.tiles(
 # 2D grid: each row is an entry; cells are entry children named by their selector
 h.tiles(
     h.entry(
-        h.text(selector="area", source=ctx.slot / "cell.area"),
-        h.text(selector="sale", source=ctx.slot / "cell.sale"),
+        h.text(role="area", slot={"value": ctx.slot / "cell.area"}),
+        h.text(role="sale", slot={"value": ctx.slot / "cell.sale"}),
         id="row-1",
     ),
-    source=ctx.slot / "rows",
+    slot={"value": ctx.slot / "rows"},
     fields=[{"key": "area", "title": "Area", "width": "6rem"},
             {"key": "sale", "title": "Sales", "width": "4rem"}],
     header={"selector": "hd", "layers": 1},
@@ -163,9 +171,9 @@ h.tiles(
 
 - `items=` is a Python list of builder nodes (templates), not rows; `children=` are the default items shown while the source slot has never been written. A container that must hold only world rows declares no `children`.
 - A `Signal` bound with `.keyed(lambda row, row_id: ...)` keeps a list slot equal to a Python list by id (append/remove/move); plain `.append(row_with_id)` is the manual form.
-- `h.tree` takes `h.entry` children whose `id` is the path (`a/b`), or `items=` templates; its `sink` receives the structural gesture as `{op: "move" | "delete" | "check", ...}`.
-- `h.picker(options=ctx.slot / "words", expand=True)` reads option rows from the list slot in `options` (Fluxen's guide §4 `picker` lists every `kind`); `h.frame(..., open=ctx.slot / "modal", place="viewport")` binds presence to a slot.
-- `h.addon(data=ctx.slot / "trend", updates=ctx.slot / "trend_updates", url="/assets/g2chart/index.js")` mounts an ES module; the module's files are mounted with `app.mount("/assets/g2chart", directory)` (see §9).
+- `h.tree` takes `h.entry` children whose `id` is the path (`a/b`), or `items=` templates; its `dest` receives the structural gesture as `{op: "move" | "delete" | "check", ...}`.
+- `h.picker(slot={"options": ctx.slot / "words"}, expand=True)` reads option rows from the list slot in `slot.options` (Fluxen's guide §4 `picker` lists every `kind`); `h.frame(slot={"open": ctx.slot / "modal"}, place="viewport")` binds presence to a slot.
+- `h.addon(slot={"data": ctx.slot / "trend", "updates": ctx.slot / "trend_updates"}, url="/assets/g2chart/index.js")` mounts an ES module; the module's files are mounted with `app.mount("/assets/g2chart", directory)` (see §9).
 
 ### Upload in reflux — the field, the endpoint, the seam
 
@@ -191,9 +199,9 @@ Fluxen's side is the `upload` field (a tagged field whose value is a record enve
   @app.page("/submit", title="Submit")
   def submit(ctx, match):
       return h.loom(
-          h.upload(tag="doc", accept=".pdf,.txt", placeholder="Choose a file"),
+          h.upload(tag="doc", accept=".pdf,.txt", slot={"placeholder": "Choose a file"}),
           h.button("Send"),
-          sink=ctx.slot / "doc" / "save",
+          dest={"value": ctx.slot / "doc" / "save"},
           submit=["button"],
           id="doc-form",
       )
@@ -254,8 +262,8 @@ from reflux.protocol import ROUTES_SLOT, TOKEN_SLOT
 async def shell(ctx: Context):
     return h.frame(
         h.frame(h.text("app", variant="heading-3"), h.link("Home", href="/"), id="nav"),
-        h.frame(source=ctx.slot(ROUTES_SLOT), id=ROUTES_SLOT, classes=["scrolly"]),
-        h.frame(source=ctx.slot(TOKEN_SLOT), id="token-region", variant="contents"),
+        h.frame(slot={"value": ctx.slot(ROUTES_SLOT)}, id=ROUTES_SLOT, classes=["scrolly"]),
+        h.frame(slot={"value": ctx.slot(TOKEN_SLOT)}, id="token-region", variant="contents"),
         grid={"grid-template-rows": "auto 1fr", "height": "100vh"},
         id="shell",
     )
@@ -269,7 +277,7 @@ async def shell(ctx: Context):
 
 ## 5. Slots, named handlers and deliveries
 
-A slot is the one namespace for both directions: a node `source=`s it (downlink) and a `sink=`/`@app.on` lands on it (uplink).
+A slot is the one namespace for both directions: a node `slot` map reads it (downlink) and a `dest` map / `@app.on` lands on it (uplink).
 
 ```python
 slots = ctx.slot                           # this delivery's table
@@ -284,7 +292,7 @@ slots("chat.status")                       # string form: taken verbatim, no spl
 - Uplink frame delivered to handlers: `{"dest": <name>, "id"?: <emitting node's id>, "data": <value>}`. A loom sends its packed object as `data` (`{tag: value, …}`); a drag landing sends `{id?, tag?}`; a button press sends `null`. Extra keys are refused whole.
 - Two kinds of landing point:
   - **Named** — `@app.on(app.slot / "chat" / "send")` above `def handler(ctx, frame)`. Lives on the app's registry, exists before any page is drawn, is listed by `/status`, is the only kind that can be gated with `@app.on(name, auth=True)` or that outlives a page turn.
-  - **Closure** — `sink=add_row` where `def add_row(value)` receives `frame["data"]` directly. Written beside the button it serves, named by the framework per connection, dies with the next page turn. Use `gated(fn)` for a gate. It is what most page-local request/response should be.
+  - **Closure** — `dest={"value": add_row}` where `def add_row(value)` receives `frame["data"]` directly. Written beside the button it serves, named by the framework per connection, dies with the next page turn. Use `gated(fn)` for a gate. It is what most page-local request/response should be.
 - **Host events** — `@app.on("connect")`, `@app.on("location")`, `@app.on("disconnect")`: raised by the host (`dests.announce`), not wire addresses; a client frame naming one is refused. `connect` fires after the first frame is queued; `disconnect` carries `data.reason` (`closed` / `dead` / `evicted`).
 - A handler exception is swallowed into `app.dests.log` and counted in `dests.refused` / `app.stats["refused"]` — the device survives and the symptom looks like "no frames". Read the log before debugging the wire.
 
@@ -338,7 +346,7 @@ def composer(scope, props):
     def send(value):
         ...                                             # captured scope.ctx, scope / "status"
     (scope / "text").set(h.text(""))                    # a slot below this instance's namespace
-    return h.loom(h.input(tag="text"), sink=send, submit=["enter"], id="composer")
+    return h.loom(h.input(tag="text"), dest={"value": send}, submit=["enter"], id="composer")
 
 h.island(composer, key=f"turn:{turn_id}", props={...})  # in a page
 ctx.island(composer, key=..., props=...)                # later, from a handler, into any slot
@@ -365,12 +373,12 @@ async def verify(ctx, credentials, mode):            # mode is "login" or "signu
 async def login_view(ctx, state):                    # state: "login" | "signup" | "refused"
     return h.frame(h.loom(
         h.input(tag="user"), h.input(tag="pass", kind="password"), h.button("Sign in"),
-        sink=ctx.slot(LOGIN), submit=["enter", "button"], id="auth-form"))
+        dest={"value": ctx.slot(LOGIN)}, submit=["enter", "button"], id="auth-form"))
 ```
 
 - The three wire verbs exist only when an app declares a login seam: `reflux:login`, `reflux:signup`, `reflux:logout` (`LOGIN`, `SIGNUP`, `LOGOUT` in `reflux/protocol.py`). With no login seam a frame naming one is refused as unregistered — absent, not permissive.
-- `login_request` (or `Auth(view=...)`) draws the surface; the framework writes it into the reserved slot `AUTH_SLOT` (`"auth"`) itself when a gated event is refused or a login page is opened. A page declares a reader: `h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")` (a `frame` with `place="viewport"` and `open=ctx.slot(AUTH_SLOT)` around it makes it modal). Clearing the slot closes it.
-- Gate declarations: `@app.on(name, auth=True)` or `sink=gated(fn)` on a closure, and `@app.page("/x", auth=True)` for a page that opens the login surface when anonymous. An anonymous gated click never reaches the handler.
+- `login_request` (or `Auth(view=...)`) draws the surface; the framework writes it into the reserved slot `AUTH_SLOT` (`"auth"`) itself when a gated event is refused or a login page is opened. A page declares a reader: `h.frame(slot={"value": ctx.slot(AUTH_SLOT)}, id="auth-region")` (a `frame` with `place="viewport"` and `open=ctx.slot(AUTH_SLOT)` around it makes it modal). Clearing the slot closes it.
+- Gate declarations: `@app.on(name, auth=True)` or `dest={"value": gated(fn)}` on a closure, and `@app.page("/x", auth=True)` for a page that opens the login surface when anonymous. An anonymous gated click never reaches the handler.
 - Tokens: a refresh is a new connection, so `login` mints an opaque token, the runtime keeps it (marker `reflux:token` down, `hello.data.token` up), and the server adopts it before drawing. `Tokens(idle_window=..., store=...)` defaults to 30 days idle and memory; `TokenStore` is `load`/`put`/`drop` for persistence.
 - `ctx.user` is the bound user id; `ctx.session` is that user's `info` dict on `app.sessions`. Connections are admitted anonymously.
 - Chain methods: `@app.hooks.reflux.auth` (`(ctx) -> user id | None`, priority 100; the token method is 100; lower runs first; last answer wins) — `Cookie(name, verify, priority=90)`, or any such callable. `Auth(verify=..., view=..., store=..., idle_window=..., methods=(...))` is the older spelling: `Auth(verify=...)` takes `(ctx, credentials, mode) -> user id | None` and is lowered into the same login seam, so both work; the decorator seam is the current one.
@@ -398,15 +406,15 @@ Uplink is `{dest, id?, data}`; the reserved prefix is `reflux:` (the client's `r
 
 ## 11. Pitfalls
 
-Renderer and frame pitfalls (field `sink`, button outside a loom, empty ids, duplicate `set`, missing patch keys, frame overlay `dismiss`, etc.) are Fluxen's guide §7 — read that list. The reflux-side pitfalls:
+Renderer and frame pitfalls (field `dest`, button outside a loom, empty ids, duplicate `set`, missing patch keys, frame overlay `dismiss`, etc.) are Fluxen's guide §7 — read that list. The reflux-side pitfalls:
 
-- Do not put a `sink` on a field: the enclosing `loom` owns it; a `button` outside a loom that includes `button` in `submit` draws nothing.
+- Do not put a `dest` on a field: the enclosing `loom` owns it; a `button` outside a loom that includes `button` in `submit` draws nothing.
 - A node tree has one id per node (including across the rows of one list payload); a repeat is refused at build time.
 - A page handler returns its structure or draws with `ctx.page`, never both. A handler that returns `None` draws the 404.
 - Page slot writes are sends: they leave as frames before the page frame (seeding rows arrives first). To draw several writes at once in a handler, wrap them in `with ctx.turn():`. `ctx.turn()` is not nestable.
 - `ctx.page(...)` in an event handler does nothing; redraw with `ctx.draw()`.
 - A slot outlives a `create`: seeding a list inside the page on every draw appends duplicates. Check `ctx.data` or bind a signal (`.bind` returns the same cell on redraw).
-- A closure `sink` is named per draw and replaced on a page turn. For landings that must exist before any page is drawn (several sources, identity in the row, host events, gated) use `@app.on` with a slot handle.
+- A closure `dest` is named per draw and replaced on a page turn. For landings that must exist before any page is drawn (several sources, identity in the row, host events, gated) use `@app.on` with a slot handle.
 - `Slot` without a delivery (`Slot("x")`, `app.slot / "x"`) names addresses only; verbs raise `RuntimeError`. `ctx.slot(...)` is taken verbatim; `/` joins with dots. Attribute access is refused on purpose.
 - A plain handler runs in a worker thread; an `async def` handler and a page that awaits run on the loop. Use async for DB/HTTP awaits (`app.http`); don't touch loop-bound state from a blocking handler without thought.
 - `App.make_server(0)` binds without serving; a socket client blocks in the handshake. Use `start`/`serve`/`serve_forever`.

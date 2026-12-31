@@ -77,7 +77,7 @@ class AClosureInsideData(unittest.TestCase):
             ctx.page(
                 h.node(
                     ("frame", {"id": "r"}, [
-                        ("loom", {"sink": hit, "submit": ["button"], "id": "g"},
+                        ("loom", {"dest": {"value": hit}, "submit": ["button"], "id": "g"},
                          [("button", {"id": "b"}, "press")]),
                     ])
                 )

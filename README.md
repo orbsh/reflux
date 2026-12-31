@@ -207,8 +207,8 @@ def home(ctx, match):
     return h.frame(
         h.text("Hello", variant="heading-1"),
         # a field's exit is its group: the loom holds the sink, the field only names its key
-        h.loom(h.input(tag="name", id="name"), sink=ctx.slot / "name" / "change"),
-        h.text(source=ctx.slot / "echo", id="echo"),          # a slot: the `data` table's name
+        h.loom(h.input(tag="name", id="name"), dest={"value": ctx.slot / "name" / "change"}),
+        h.text(slot={"value": ctx.slot / "echo"}, id="echo"),  # a slot: the `data` table's name
     )
 
 
@@ -234,7 +234,7 @@ What the pieces are:
   mirrors into the address bar and the tab title, then your content. It is a convention, not a wire type
   — reach for it directly only when you are assembling a page by hand.
 - **`h.*`** are the generated constructors: one per accrete type, named after the wire's own `type`
-  values. `h.text(source=…)` reads a slot and `h.loom(…, sink=…)` speaks to a dest — both take a
+  values. `h.text(slot={'value': …})` reads a slot and `h.loom(…, dest={'value': …})` speaks to a dest — both take a
   handle from `ctx.slot`, never a string. A field has no exit of its own: `tag` makes it a member of
   the enclosing loom, and the loom owns the address (`attrs.submit` says when, `attrs.reset` what
   its fields become afterwards, `attrs.sends` how many times it may send). A handle nests: `ctx.slot / "chat" / "send"` is the name `chat.send`, so a
@@ -384,8 +384,8 @@ def goods(ctx, match):
     return h.frame(
         h.text(item["name"], variant="heading-1"),
         h.text(item["desc"], variant="muted"),
-        h.frame(source=price.slot, id="goods-price"),
-        h.loom(h.button("Add to cart"), sink=ctx.slot / "goods" / "cart",
+        h.frame(slot={"value": price.slot}, id="goods-price"),
+        h.loom(h.button("Add to cart"), dest={"value": ctx.slot / "goods" / "cart"},
                submit=["button"], id="goods-cart"),
     )
 
@@ -649,11 +649,11 @@ def home_page(ctx, match):
         (slots / "rows").append(row_node(...))
 
     return h.frame(
-        h.loom(h.input(tag="name"), sink=echo, submit=["enter"]),
+        h.loom(h.input(tag="name"), dest={"value": echo}, submit=["enter"]),
             # a button has no exit of its own: a press submits the loom, which owns the sink, the
             # payload and the id (ADR 0039 §2a)
-            h.loom(h.button("加一行"), sink=add_row, submit=["button"]),
-            h.text(source=slots / "echo"),
+            h.loom(h.button("加一行"), dest={"value": add_row}, submit=["button"]),
+            h.text(slot={"value": slots / "echo"}),
         )
     )
 ```
@@ -695,7 +695,7 @@ float, str, list or dict.
 `@app.on(slot)` stays for the landing points whose name must exist before any page is drawn: a slot
 with **several sources**, an identity that belongs to a row rather than to the page, the framework's own
 verbs (`reflux:login`), and events that outlive a page. A gate rides the landing point rather than the
-handler — `sink=gated(save)` — because that is where the reader asks the question.
+handler — `dest={"value": gated(save)}` — because that is where the reader asks the question.
 
 A page that lives in its own module cannot import the app (under `-m` the app module runs as
 `__main__`, so importing it would build a second copy), so it takes the app as an argument and declares

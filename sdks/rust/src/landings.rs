@@ -1,6 +1,6 @@
 //! Landing points: a closure as a sink, named when the page is drawn.
 //!
-//! The Python SDK writes `sink=add_row` and the framework names the closure at draw time
+//! The Python SDK writes `dest={"value": add_row}` and the framework names the closure at draw time
 //! (`App._name_landings`). Rust has no runtime function names, so the same shape needs one thing
 //! spelled by the caller: the name. Everything else is the rule the Python side implements —
 //! `<path>.<name>`, one name per bound handler, a second *different* handler of the same name
@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-/// The handler a page bound to a sink, and whether that landing point needs a bound user.
+/// The handler a page bound to a dest entry, and whether that landing point needs a bound user.
 pub type Handler = Box<dyn Fn(&Value) + Send>;
 
 /// One draw's landing points for one page.

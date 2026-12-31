@@ -8,7 +8,7 @@ path, so two instances cannot share a signal by accident.
     @app.island()
     def skill_form(scope, props):
         name = scope.signal("name", "")
-        return h.frame(h.input(tag="name"), sink=...)
+        return h.frame(h.input(tag="name"), dest={"value": ...})
 
     h.island(skill_form, key=f"turn:{turn_id}")
 
@@ -268,7 +268,7 @@ def render(
                 _in_fragment.reset(token)
         from .sdk import h as sdk_h
 
-        return sdk_h.frame(source=Slot(slot, ctx, getattr(ctx, "app", None)))
+        return sdk_h.frame(slot={"value": Slot(slot, ctx, getattr(ctx, "app", None))})
     scope = IslandScope(
         ctx, getattr(ctx, "path", "/"), key, parent=_current_scope.get()
     )

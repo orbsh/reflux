@@ -77,7 +77,7 @@ class TheSlot(unittest.TestCase):
 
     def test_a_slot_stands_for_its_name_in_a_node(self) -> None:
         # A handle reaches the wire as its name in the `Bind` the channel carries (ADR 0031 §1–2).
-        node = h.text(source=(self.ctx.slot / "status"))
+        node = h.text(slot={'value': (self.ctx.slot / "status")})
         assert node.slot is not None
         self.assertEqual(node.slot.root["value"].name, "status")
 
@@ -211,11 +211,9 @@ class TheValue(unittest.TestCase):
 
 
 class TheAddressesInNodes(unittest.TestCase):
-    """`source=` and `sink=` take handles (ADR 0031 §2); a bare value means what each side can hold.
-
-    A read has a constant to fall back on (for the types the profile gives one), so a bare value
-    there is that constant, never a name. A write has nothing to default to, so a bare string there
-    is its `dest` — the same string, read as the one thing it could mean.
+    """The builders take `slot` / `dest` maps directly (ADR 0117); entries normalize handles and
+    literals: a `Slot`/`Signal`/binding dict names an address, a bare value is a slot default, and a
+    bare string in a `dest` map is its destination name.
     """
 
     def setUp(self) -> None:
@@ -223,31 +221,27 @@ class TheAddressesInNodes(unittest.TestCase):
         self.ctx = self.app.context(FakeDevice())
 
     def test_a_source_handle_reaches_the_wire_as_its_name(self) -> None:
-        self.assertEqual(h.text(source=(self.ctx.slot / "status")).slot.root["value"].name, "status")
+        self.assertEqual(h.text(slot={'value': (self.ctx.slot / "status")}).slot.root["value"].name, "status")
 
     def test_a_sink_handle_reaches_the_wire_as_its_name(self) -> None:
-        node = h.loom(h.button("send"), sink=self.ctx.slot("chat.send"))
+        node = h.loom(h.button("send"), dest={'value': self.ctx.slot("chat.send")})
         self.assertEqual(node.dest.root["value"].name, "chat.send")
 
     def test_a_bare_value_is_a_constant_on_a_read_and_a_name_on_a_write(self) -> None:
-        self.assertEqual(dump(h.text(source="status"))["slot"]["value"], {"default": "status"})
-        self.assertEqual(dump(h.loom(sink="chat.send"))["dest"]["value"], {"name": "chat.send", "scope": "remote"})
+        self.assertEqual(dump(h.text(slot={'value': "status"}))["slot"]["value"], {"default": "status"})
+        self.assertEqual(dump(h.loom(dest={'value': "chat.send"}))["dest"]["value"], {"name": "chat.send", "scope": "remote"})
 
-    def test_a_read_with_no_constant_refuses_a_bare_string(self) -> None:
-        # A `tiles` has no `default` in the profile: a bare value there is neither a constant nor a
-        # name, so the builder refuses instead of guessing which one was meant.
-        for build in (lambda: h.tiles(source="rows"), lambda: h.frame(source="rows")):
-            with self.assertRaises(TypeError):
-                build()
+    def test_a_bare_string_in_a_slot_map_is_a_literal_default(self) -> None:
+        self.assertEqual(dump(h.tiles(slot={'value': "rows"}))["slot"]["value"], {"default": "rows"})
 
-    def test_the_message_says_where_the_handle_comes_from(self) -> None:
+    def test_a_dest_entry_refuses_a_bad_value(self) -> None:
         with self.assertRaises(TypeError) as caught:
-            h.tiles(source="rows")
-        self.assertIn("ctx.slot('rows')", str(caught.exception))
+            h.loom(dest={'value': 123})
+        self.assertIn("dest['value']", str(caught.exception))
 
     def test_a_slot_with_no_delivery_can_name_but_not_write(self) -> None:
         handle = Slot("rows")
-        self.assertEqual(h.tiles(source=handle).slot.root["value"].name, "rows")
+        self.assertEqual(h.tiles(slot={'value': handle}).slot.root["value"].name, "rows")
         with self.assertRaises(RuntimeError):
             handle.append(h.text("row"))
 

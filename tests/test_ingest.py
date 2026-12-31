@@ -50,7 +50,7 @@ class TestTheFrame(unittest.TestCase):
     def test_a_legal_frame_passes_untouched(self) -> None:
         good = frame(
             wire.tmpl("t1", '{"type":"text"}'),
-            wire.create(h.frame(h.text("hi", id="a"), h.tiles(source=Slot("rows")))),
+            wire.create(h.frame(h.text("hi", id="a"), h.tiles(slot={'value': Slot("rows")}))),
             wire.append("rows", h.text("row", id="r1")),
             # A batch is one op, and a `set` with no payload is the empty form (fluxen ADR 0067).
             wire.append("rows", [h.text("two", id="r2"), h.text("three", id="r3")]),
@@ -178,8 +178,8 @@ class TestTheNode(unittest.TestCase):
         refused(self, frame(hand("create", {"type": "text", "attrs": {"class_": ["x"]}})), "'class_' is not an attribute")
 
     def test_the_value_map_is_closed(self) -> None:
-        # A value's shape follows its direction (ADR 0039): a read is a `Source` (slot, scope, path,
-        # default), a write a `Sink` (dest, scope, path), so the keys of the other direction are
+        # A value's shape follows its direction (ADR 0039/0117): a read is a `SlotBind` (name,
+        # scope, path, default), a write a `DestBind` (name, scope, merge), so the other direction's keys are
         # refused — and the reason names the key and the set it missed.
         refused(
             self,

@@ -30,7 +30,7 @@ from reflux.application import App
 from reflux.sdk import h
 from reflux.slots import Slot
 
-# A name with no delivery: enough to read a slot (`source=`) — a bare string would be a constant.
+# A name with no delivery: enough to read a slot (`slot={"value": ...}`) — a bare string is a constant.
 ECHO = Slot("echo")
 
 PAGE = "/"
@@ -46,17 +46,17 @@ def tree() -> Any:
     return h.frame(
         h.loom(
             h.input(tag="nowhere", id="in-nowhere"),
-            sink="gate.nowhere",
             submit=["enter"],
             id="loom-nowhere",
+            dest={'value': "gate.nowhere"},
         ),
         h.loom(
             h.input(tag="boom", id="in-boom"),
-            sink="gate.boom",
             submit=["enter"],
             id="loom-boom",
+            dest={'value': "gate.boom"},
         ),
-        h.text(source=ECHO, id="echo"),
+        h.text(id="echo", slot={'value': ECHO}),
     )
 
 

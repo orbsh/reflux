@@ -238,7 +238,7 @@ class Signal[T]:
 
     @property
     def slot(self) -> Any:
-        """The slot this value writes through — what a node's `source=` takes: `h.text(source=count)`."""
+        """The slot this value writes through — what a node's `slot` entry takes: `h.text(slot={"value": count})`."""
         if self._slot is None:
             raise RuntimeError("this signal has no slot: bind one first — Signal(v).bind(ctx.slot / …)")
         return self._slot
@@ -291,7 +291,7 @@ class Computed[T]:
 
     @property
     def slot(self) -> Any:
-        """The slot this answer is mirrored onto — what a node's `source=` takes."""
+        """The slot this answer is mirrored onto — what a node's `slot` entry takes."""
         if self._slot is None:
             raise RuntimeError("this computed has no slot: bind one first — Computed(fn).bind(slot)")
         return self._slot

@@ -6,7 +6,7 @@
 
 下行是动作列表，不是 HTML。reflux 的帧是无信封的 accrete 动作数组。一次绘制（`app._draw`，`reflux/application.py:1292`）把页面组合成帧：每个连接首帧是 `create(shell)` 加 `set routes`（`application.py:1326-1341`），之后的页转只有 `set routes`。信号绑定的首写是另一帧，在绘制收尾时发出（`signals.py:142-173` 的 `_defer`，`signals.py:427-445` 的 `drawing`）；壳在绘制期缓冲的槽写也由 `_compose` 单独作为 seed 列表返回，跟在结构帧之后发出，绝不并入结构帧。所以一页到达客户端的是若干帧，结构帧与值写帧天然可分开。
 
-视图切分是整套方案的地基：结构帧是壳、页树、节点的 `source=` 槽绑定和 `sink=` 落点名，只由路由、参数和代码决定，低频、对同一键确定；槽值是信号种子、命令式 `Slot.set` 等写，由连接、身份、时间、事件决定，高频、动态。缓存只收结构帧。节点带 `source=` 时，槽未写之前渲染器退回节点自带的 `default`，所以结构帧能单独渲染（首屏有骨架），槽值随后由 live 通道或 POST 响应补上。渲染器本来就是「帧 → 树」的纯函数，静态首帧只是先到的帧，不需要 SSR/hydration，页面写法也不变。
+视图切分是整套方案的地基：结构帧是壳、页树、节点的 `slot` 槽绑定和 `dest` 落点名，只由路由、参数和代码决定，低频、对同一键确定；槽值是信号种子、命令式 `Slot.set` 等写，由连接、身份、时间、事件决定，高频、动态。缓存只收结构帧。节点带 `slot` 绑定时，槽未写之前渲染器退回节点自带的 `default`，所以结构帧能单独渲染（首屏有骨架），槽值随后由 live 通道或 POST 响应补上。渲染器本来就是「帧 → 树」的纯函数，静态首帧只是先到的帧，不需要 SSR/hydration，页面写法也不变。
 
 缓存单位选路由，因为路由是唯一稳定可寻址的入口，而且框架里不存在可持久的依赖图：信号追踪是每次投递的 ContextVar（`signals.py:46`），槽不是图节点，写槽有命令式路径（`slots.py:101`），订阅每次绘制重建。所以不做「谁脏了」的反向索引，不做增量冒泡。miss 就把整页重跑一遍 draw，命中直接给已有结构帧；失效是实例生命周期（重启重建），加上审计发现不变量破坏。
 
@@ -83,8 +83,8 @@ def goods(ctx, match):
     return h.frame(
         h.text(item["name"], variant="heading-1"),
         h.text(item["desc"], variant="muted"),
-        h.frame(source=price.slot, id="goods-price"),
-        h.loom(h.button("加入购物车"), sink=ctx.slot / "goods" / "cart", submit=["button"], id="goods-cart"),
+        h.frame(slot={"value": price.slot}, id="goods-price"),
+        h.loom(h.button("加入购物车"), dest={"value": ctx.slot / "goods" / "cart"}, submit=["button"], id="goods-cart"),
     )
 
 

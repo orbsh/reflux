@@ -54,12 +54,12 @@ def build_app(directory: Path) -> tuple[App, dict]:
             h.text("机械键盘", variant="heading-1"),
             h.text("87 键 · 热插拔", variant="muted"),
             h.island(promo, key="promo", props={"tag": "热门"}),
-            h.frame(source=price.slot, id="goods-price"),
+            h.frame(id="goods-price", slot={'value': price.slot}),
             h.loom(
                 h.button("改价"),
-                sink=ctx.slot / "goods" / "reprice",
                 submit=["button"],
                 id="goods-price-set",
+                dest={'value': ctx.slot / "goods" / "reprice"},
             ),
             h.link("列表", href="list", id="to-list"),
         )
@@ -100,12 +100,12 @@ def build_static_app(directory: Path) -> tuple[App, dict]:
             h.text("静态页", variant="heading-1"),
             h.text("无 socket · POST 上行", variant="muted"),
             h.island(badge, key="badge", props={"tag": "片段"}),
-            h.frame(source=price.slot, id="item-price"),
+            h.frame(id="item-price", slot={'value': price.slot}),
             h.loom(
                 h.button("查询价格"),
-                sink=ctx.slot / "item" / "price" / "refresh",
                 submit=["button"],
                 id="item-price-refresh",
+                dest={'value': ctx.slot / "item" / "price" / "refresh"},
             ),
         )
 

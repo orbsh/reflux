@@ -36,7 +36,7 @@
 
 要重写的是语义层。今天要被重新表达的 Python 总量约 2.2 万行：框架 4,512 行（`reflux/*.py`）、SDK 1,579 行、示例 5,810 行（zh/en 两棵）、测试 6,807 行/443 例、门 3,233 行。MoonBit 侧不会等量，但量级在 1–1.5 万行。
 
-不能直译的是 Python 承载的设计点，每一处都要重新设计而不是翻译：装饰器注册（MoonBit 没有装饰器，示例里"声明贴在被描述的东西上"那条纪律要重新表达）、`ctx.slot.status` 的属性寻址（无 `__getattr__`，得变成显式视图结构）、`with ctx.turn()`、kwargs 构造器、Protocol 视图、`sink=fn` 的函数身份命名、信号的 `.value` 属性、`settle.maybe()` 的 `to_thread`、pydantic 闭包表、aiohttp 的 `ClientSession`、redis 与 fjall 两个 store。
+不能直译的是 Python 承载的设计点，每一处都要重新设计而不是翻译：装饰器注册（MoonBit 没有装饰器，示例里"声明贴在被描述的东西上"那条纪律要重新表达）、`ctx.slot.status` 的属性寻址（无 `__getattr__`，得变成显式视图结构）、`with ctx.turn()`、kwargs 构造器、Protocol 视图、`dest` 里闭包落点的函数身份命名、信号的 `.value` 属性、`settle.maybe()` 的 `to_thread`、pydantic 闭包表、aiohttp 的 `ClientSession`、redis 与 fjall 两个 store。
 
 示例就是文档（示例的形态先于行为被审），所以第二个宿主必然带出第二套文档树。今天是 zh/en 两棵，MoonBit 是第三棵。
 

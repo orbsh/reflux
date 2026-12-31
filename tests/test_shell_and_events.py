@@ -30,7 +30,7 @@ def page_for(ctx, match):
 
 async def shell(ctx) -> object:
     """A frame with one nav line and the routes reader — the shape the slot is written into."""
-    return h.frame(h.text("shell"), h.frame(source=ctx.slot(ROUTES_SLOT), id="routes"), id="shell")
+    return h.frame(h.text("shell"), h.frame(id="routes", slot={'value': ctx.slot(ROUTES_SLOT)}), id="shell")
 
 
 def app_with_shell(*paths: str, page=None) -> App:

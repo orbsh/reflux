@@ -8,7 +8,7 @@ renderer mirrors scalar members onto the document root as `data-<member>`, where
 (`TOKENS` in `www/static/reflux.js`) turns them into `:root` custom properties. So this page adds no frame
 and no verb:
 
-1. **write**: one group's outlet, `Sink(dest="__CONFIG__", scope="both", merge=True)` — `both` is "assign
+1. **write**: one group's outlet, `dest={"value": {"name": "__CONFIG__", "scope": "both", "merge": True}}` — `both` is "assign
    locally and mirror the change up" (fluxen ADR 0031 §1), and a group has one outlet, so this requirement
    has no other legal shape;
 2. **remember**: `demo_app` hands the uplink to `on_config`, which whitelists, checks ranges, merges, and
@@ -46,7 +46,6 @@ from typing import Any
 
 from reflux import Context
 from reflux.sdk import h
-from reflux.sdk import Sink, Source
 from reflux.sdk.types import Accrete
 
 __all__ = [
@@ -482,7 +481,7 @@ def seed(ctx: Context) -> None:
     ctx.data["config_seeded"] = True
     # The slot holds an **object**: fluxen reads this node's `source.default` (`config_members`), so a
     # `frame` with no structure carries it — the same shape the walkthrough page's `payload()` uses.
-    ctx.slot(CONFIG).set(h.frame(source=Source(default=dict(state().state))))
+    ctx.slot(CONFIG).set(h.frame(slot={'value': {'default': dict(state().state)}}))
 
 
 def field(name: str, kind: str, value: Any) -> Accrete:
@@ -503,8 +502,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # A colour is one kind of picker: what it picks is numbers too — three of them (L, C, H) —
             # so it is one kind of the same node, not a type of its own (fluxen ADR 0052).
             kind={"type": "color"},
-            source=Source(default=value),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}},
         )
     elif kind == "keyword":
         # A `select` takes its option rows from the slot in `source` (this renderer reads `source`, not
@@ -515,8 +514,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             tag=name,
             role="cfg",
             expand=True,
-            source=Source(slot=WORDS_SLOT),
             id=f"cfg-{name}",
+            slot={'value': {'name': WORDS_SLOT}},
         )
     elif kind in ("font", "easing"):
         # A font stack and an easing are each one value, not a word list: a text box, checked once on the
@@ -525,9 +524,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             tag=name,
             kind="text",
             role="cfg",
-            source=Source(default=value),
-            placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}, 'placeholder': CORE.get(name, "")},
         )
     else:
         control = h.input(
@@ -537,9 +535,8 @@ def field(name: str, kind: str, value: Any) -> Accrete:
             # which the validator reads as "not set".
             kind="number",
             role="cfg",
-            source=Source(default=value),
-            placeholder=CORE.get(name, ""),
             id=f"cfg-{name}",
+            slot={'value': {'default': value}, 'placeholder': CORE.get(name, "")},
         )
     preview = (
         h.frame(
@@ -603,8 +600,8 @@ def page(ctx: Context, match) -> Accrete:
                         tag="sketch",
                         kind="bool",
                         role="cfg",
-                        source=Source(default=now["sketch"]),
                         id="cfg-sketch",
+                        slot={'value': {'default': now["sketch"]}},
                     ),
                     grid={"grid-template-columns": "1fr 2fr", "gap": "8px", "align-items": "center"},
                     id="setting-sketch",
@@ -613,13 +610,13 @@ def page(ctx: Context, match) -> Accrete:
                 grid={"grid-template-rows": f"auto repeat({len(groups)}, auto)", "gap": "14px"},
                 id="config-rows",
             ),
-            sink=Sink(dest=CONFIG, scope="both", merge=True),
             submit=["change"],
             reset="keep",
             id="config-form",
+            dest={'value': {'name': CONFIG, 'scope': "both", 'merge': True}},
         ),
         h.text("Members outside the whitelist or outside their ranges are dropped, checked in both places: the browser is not the trusted side.", variant="muted"),
-        h.text(source=Source(slot="settings.note"), id="settings-note"),
+        h.text(id="settings-note", slot={'value': {'name': "settings.note"}}),
         id="settings-page",
         grid={"grid-template-rows": "auto auto auto auto auto", "gap": "12px", "align-content": "start"},
     )

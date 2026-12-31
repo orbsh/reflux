@@ -107,7 +107,7 @@ class TestFragmentMaterialization(unittest.TestCase):
             )
             return h.frame(
                 h.text(calls["badge"], id="promo-badge"),
-                h.text(source=label.slot, id="promo-live"),
+                h.text(id="promo-live", slot={'value': label.slot}),
             )
 
         @app.page("/home", pure=page_pure)
@@ -300,7 +300,7 @@ class TestLiveSeedsAndHTTP(unittest.TestCase):
             )
             return h.frame(
                 h.text(state["badge"], id="promo-badge"),
-                h.text(source=label.slot, id="promo-live"),
+                h.text(id="promo-live", slot={'value': label.slot}),
             )
 
         @app.page("/home", pure=True)
@@ -441,9 +441,9 @@ class TestStaticFragments(unittest.TestCase):
             return h.loom(
                 h.text(props["label"]),
                 h.button("买"),
-                sink=app.slot / "shop" / "buy",
                 submit=["button"],
                 id="promo-buy",
+                dest={'value': app.slot / "shop" / "buy"},
             )
 
         @app.on("shop.buy")

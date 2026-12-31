@@ -1,131 +1,129 @@
-# Reflux migration guide (v0.6.13 → current main: protocols 43/44)
+# Reflux migration guide: legacy builder keywords retired
 
-For **reflux application and extension authors**. It covers the SDK/wire changes after
-v0.6.13 and why some extensions show no UI after upgrading.
+For **any reflux application, extension, or external skill that draws accrete nodes through the
+Python SDK** — including skills that live outside the reflux repository and only import
+`from reflux.sdk import h`. The MVVM machinery (`Signal`, `Computed`, `Effect`, `.bind()`,
+`.view()`, `ctx.slot`, `@app.page`, `@app.island`, `h.island`) keeps its shapes and semantics; what
+changed is the node-building surface in the MVVM layer.
 
-Short version:
+## Short version
 
-- **The MVVM API did not change.** `Signal` / `Computed` / `Effect` / `.view()` / `.bind()`,
-  `ctx.slot`, `ctx.data`, `@app.page`, `@app.island`, `h.island`, and `@app.on` / `sink=`
-  landings have the same shapes and semantics. What changed is the **node wire shape**, the
-  **generated SDK type/builder surface**, and the **`Source` / `Sink` import path**.
-- The most common reason an extension has no UI: **`from reflux.sdk.types import Source` (or
-  `Sink`) now fails** — protocol 43 moved these user-facing address classes out of the generated
-  model into the hand-written `reflux.sdk` layer. The module import raises `ImportError`, so the
-  extension/page never registers. Use:
-  ```python
-  from reflux.sdk import Source, Sink
-  ```
-  (`Accrete`, `InputKind`, etc. stay in `reflux.sdk.types`.)
+The wire moved to `slot` / `dest` channel maps in protocol 43 (ADR 0117). The old builder keyword
+surface (`source=`, `sink=`, `options=`, `placeholder=`, `data=`, `updates=`, and the `Source` /
+`Sink` helper models) was a temporary compatibility fold in `reflux.sdk._parse`; it is now retired.
+Every builder takes the wire's `slot` / `dest` maps directly and there is no keyword-folding pass.
 
-## 1. Wire protocol: flat channel fields → `slot` / `dest` maps (protocol 43)
+- `source=`, `data=`, `updates=`, `options=`, `placeholder=` → entries under `slot={...}`
+- `sink=` → an entry under `dest={...}`
+- `Source(...)` / `Sink(...)` → a `SlotBind` / `DestBind` (or a plain binding dict)
+- A bound `frame(open=...)` → `slot={"open": ...}`; a static bool/toggle stays `open=...` in attrs
 
-Protocol 43 folded the flat `source` / `sink` / `options` / `placeholder` / `data` / `updates` /
-`view` / `open` fields into two maps:
+## 1. Channel keyword map
 
-```json
-// old (<= 42)
+| Old builder call | New builder call (wire-shaped) |
+|---|---|
+| `h.text("hi")` | unchanged; lowers to `slot={"value": {"default": "hi"}}` |
+| `h.text(source=slot)` | `h.text(slot={"value": slot})` |
+| `h.frame(source=slot, sink=fn)` | `h.frame(slot={"value": slot}, dest={"value": fn})` |
+| `h.picker(options=slot)` | `h.picker(slot={"options": slot})` |
+| `h.tag(source=value, sink=fn, options=slot)` | `h.tag(slot={"value": value, "options": slot}, dest={"value": fn})` |
+| `h.input(source=value, placeholder="hint")` | `h.input(slot={"value": value, "placeholder": "hint"})` |
+| `h.upload(tag="doc", source=value, placeholder="hint")` | `h.upload(tag="doc", slot={"value": value, "placeholder": "hint"})` |
+| `h.chart(data=rows, updates=live, sink=fn)` | `h.chart(slot={"data": rows, "updates": live}, dest={"value": fn})` |
+| `h.addon(data=trend, updates=live, sink=fn, options=bag)` | `h.addon(slot={"data": trend, "updates": live}, dest={"value": fn}, options=bag)` |
+| `h.frame(open=slot)` | `h.frame(slot={"open": slot})` |
+| `h.frame(open=True / {"toggle": False})` | unchanged (`open=` is still the static attrs field) |
+| `h.loom(sink="compose")` | `h.loom(dest={"value": "compose"})` |
+| `h.loom(sink=ctx.slot / "chat" / "send")` | `h.loom(dest={"value": ctx.slot / "chat" / "send"})` |
+| `h.loom(sink=handler)` | `h.loom(dest={"value": handler})` |
+| `h.input(source=Source(slot="draft", scope="local"))` | `h.input(slot={"value": {"name": "draft", "scope": "local"}})` |
+| `h.loom(sink=Sink(dest="__CONFIG__", scope="both", merge=True))` | `h.loom(dest={"value": {"name": "__CONFIG__", "scope": "both", "merge": True}})` |
+
+`tag=` / `attrs` fields that happen to share a name with an old channel — `h.tag(placeholder="添加标签")`
+and `h.addon(options=...)` — remain attrs / extra fields; only the old channel keywords above moved.
+
+### Values inside a map
+
+`slot` entries normalize:
+
+- `Slot` handle → `{"name": slot.name}` (the handle is declared on use)
+- `Signal` / `Computed` → the slot they write through, as `{"name": ...}`
+- generated `SlotBind(...)` → its fields
+- a binding dict (keys from `default`, `name`, `path`, `scope`) → kept as the binding
+- a bare value / other dict → the literal default (`{"default": value}`)
+
+`dest` entries normalize:
+
+- `Slot` handle → `{"name": slot.name}`
+- a callable or `gated(fn)` → a closure landing (`{"__landing__": fn, "__auth__": false/true}`),
+  named per connection by the framework at draw time exactly as before
+- a string → `{"name": name, "scope": "remote"}`
+- generated `DestBind(...)` or a binding dict (keys `merge`, `name`, `scope`) → kept
+
+## 2. `Source` / `Sink` retired
+
+`Source` and `Sink` no longer exist in `reflux.sdk` or `reflux.sdk._parse`. Use:
+
+- `Slot` handles (`ctx.slot / "name"`, `Slot("name")`), `Signal` / `Computed`
+- generated `SlotBind` / `DestBind` from `reflux.sdk.types` (also re-exported from `reflux.sdk`)
+- or plain binding dicts as above
+
+Remove imports such as `from reflux.sdk import Source` / `from reflux.sdk import Sink`.
+
+## 3. Islands and external skills (MVVM layer)
+
+No lifecycle change: an island still gets a `scope`, uses `scope.signal(...)`, returns ordinary
+`h.*` nodes, and closes with `h.loom(dest={"value": submit}, ...)`. Update only the node calls:
+
+```python
+# before
+return h.frame(
+    h.input(tag="name", source=scope.signal("name", "")),
+    h.text(source=note, id="greeting-note"),
+    head=h.loom(h.button("Greet"), sink=submit, submit=["button"]),
+    dest={"value": submit},
+)
+# after
+return h.frame(
+    h.input(tag="name", slot={"value": scope.signal("name", "")}),
+    h.text(slot={"value": note}, id="greeting-note"),
+    head=h.loom(h.button("Greet"), dest={"value": submit}, submit=["button"]),
+)
+```
+
+Data-shaped trees passed to `h.node` use the same keyword names:
+
+```python
+h.node(("frame", {"id": "r"}, [
+    ("loom", {"dest": {"value": hit}, "submit": ["button"], "id": "g"},
+     [("button", {"id": "b"}, "press")]),
+]))
+```
+
+Skills that are not in the reflux repository only need this builder migration; no new import is
+required. `from reflux.sdk import h` still gives the generated builders.
+
+## 4. Hand-written wire dicts
+
+Old flat keys are no longer folded; the wire validator refuses them:
+
+```python
+# before (now refused)
 {"type": "text", "source": {"default": "hi"}}
-// new (>= 43)
+# after
 {"type": "text", "slot": {"value": {"default": "hi"}}}
 ```
 
-- Read side `slot`: `SlotBind {default?, name?, path?, scope?}`; channel keys are fixed per node:
-  - `value`: text/image/path/loom/tiles/input/picker/upload/button/link/tag/chips
-  - `options`: picker/tag
-  - `placeholder`: input/upload
-  - `data` / `updates`: addon/chart
-  - `view`: tiles
-  - `open`: frame (bound open state)
-- Write side `dest`: `DestBind {name?, scope?, merge?}`; `value` is the old sink; tree-mode tiles
-  add `move`/`delete`/`check`; live picker has `query`/`load`/`pick`; shaped loom staging has
-  `remove`/`add`.
-- The bind key on the wire is `name` (not the old `slot`/`dest` field names).
-- `patch` paths move: `/source/default` → `/slot/value/default`.
-- `Source` / `Sink` remain the SDK keyword/model surface (`h.text(source=...)`,
-  `h.loom(sink=...)` keep working); `reflux.sdk._parse` folds builder keywords and hand-written
-  dicts into the maps. **Hand-written raw frame JSON should still be migrated to `slot`/`dest`**
-  rather than relying on the compatibility fold.
+Patch paths follow the same shape (`/slot/value/default`); `dest` bindings use `name`.
 
-## 2. Vocabulary changes (landed after v0.6.13)
+## 5. Checklist
 
-| Old API / wire | New API / wire | Note |
-|---|---|---|
-| `h.tree(...)`, `type: "tree"` | `h.tiles(..., tree=True, ...)`, `type: "tiles"` + `attrs.tree` | tree node retired; tree is a tiles mode; gestures use `dest` keys `move`/`delete`/`check` |
-| `h.tiles(items=...)`, `h.picker(items=...)` | `roles=...` | row templates renamed to `roles` |
-| `selector=` kwarg, `attrs.selector` | `role=`, `attrs.role` | node/entry/header/template hooks use `role`; `Field.selectors` (extra cell classes) is unchanged. **The renderer DOM attribute also moved from `data-selector` to `data-role`** — app CSS/browser gates must update `[data-selector="..."]` selectors or row styling (e.g. user/assistant chat rows) silently stops applying |
-| `h.addon(tag=...)` | `h.addon(element=...)` | addon placeholder element renamed `element` |
-| `h.frame(open=...)` | static bool/toggle in `attrs.open`; bound `Source` in `slot.open` | builder parameter remains, wire splits static vs bound |
-| dead `Picker.children` | `picker.children` = default option rows; `roles` = row templates | ADR 0115 picker defaults |
-| — | `h.loom(box=True, stack=True)` | shaped loom (border/radius/padding + vertical stack) |
-| — | `h.tag(...)`, `h.chart(...)` | native tag / FoF chart nodes added after v0.6.13 |
-| — | `h.chips(value=...)`, `type: "chips"` | protocol 44: string array as a segmented button group; `slot.value` accepts string or string[] (single string wrapped internally); no `/` splitting; `attrs.part` = `-1/0/1` selects last/all/first; display only, no `dest` |
-
-Protocol 44 also adds `dest.add` to the shaped **loom staging area**: children with
-`role: removable` get hover `×` (loom's `dest.remove`, payload `{index}`); `dest.add` draws the
-trailing `+` (payload `{}`). Delete/add belong to the loom's staging semantics, not to a child
-component (an image in a product card has no `×`; the same image staged in the loom does).
-
-The `h` builders keep the old keyword names (`source=`, `sink=`, `options=`, `placeholder=`,
-`open=`, ...) and `_parse` folds them. **Hand-written raw dicts** should use the wire shape:
-```python
-# old raw shape sent through a slot
-ctx.slot(name).set({"type": "text", "source": {"default": payload}})
-# new raw shape
-ctx.slot(name).set({"type": "text", "slot": {"value": {"default": payload}}})
-```
-
-## 3. `Source` / `Sink` import path and type layer
-
-After protocol 43:
-
-- Generated `reflux.sdk.types` **no longer contains** `Source` / `Sink` / `Open` /
-  `TileViewSource`; the wire has `SlotBind` / `SlotMap` / `DestBind` / `DestMap` / `OpenAttr`.
-- User-facing `Source` / `Sink` are hand-written Pydantic models in `reflux/sdk/_parse.py`,
-  exported from `reflux.sdk`:
-  ```python
-  from reflux.sdk import Source, Sink
-  ```
-  Their fields are unchanged: `Source(slot?, scope="remote", path?, default?)`,
-  `Sink(dest?, scope="remote", merge?)`.
-
-**Checklist for “extension has no UI”:**
-1. Search the extension source:
-   ```bash
-   grep -rn "from reflux.sdk.types import.*\(Source\|Sink\)" .
-   ```
-   Change hits to `from reflux.sdk import Source, Sink`. This fails at extension/page import time,
-   so the route is missing or the page draws nothing.
-2. Check for renamed APIs above (`h.tree`, `items=`, `selector=`, `addon(tag=)`).
-3. Check hand-written raw nodes still using flat `source`/`sink`/`options`; use `h` or the
-   `slot`/`dest` shape.
-4. Refresh dependencies (`uv sync` / reinstall editable reflux); confirm the vendored fluxen
-   bundle is the protocol-44 build (`python3 tools/vendor.py build --fluxen ../fluxen --no-build`).
-
-## 4. MVVM API: unchanged
-
-These are unchanged:
-
-- `Signal[T]`, `Computed[T]`, `Effect`, `signals.batch()`, `.bind(slot)`, `.view(fn)`
-- `ctx.slot(...)`, `ctx.data`, `ctx.root.patch(...)` (only the patch path shape moved to
-  `/slot/value/default`)
-- `@app.page` / `@app.island` / `h.island(component, key=..., props=...)`
-- landing declaration and `@app.on(...)` / `@app.declare(...)` / `gated(...)`
-- hooks table and `app.hooks.<name>` registration
-
-Implementation-wise, `App._name_landings` now walks `dest` map entries carrying `__landing__` in
-addition to the old `sink` field and writes the name back (needed for protocol 43's map shape).
-Signal/island lifetimes, dependency tracking and device isolation are untouched. Extensions
-losing UI is not an MVVM change.
-
-## 5. Migration checklist
-
-1. Import `Source`/`Sink` from `reflux.sdk`; remove `reflux.sdk.types` imports of them.
-2. Rename builder calls to `roles=` / `role=` / `element=`; replace `h.tree` with
-   `h.tiles(tree=True, ...)`; use `h.chips(value=...)` for string arrays.
-3. Migrate hand-written wire dicts and test assertions to `slot`/`dest` maps
-   (`node["slot"]["value"]["default"]`); change patch paths to `/slot/value/default`.
-4. Re-sync schema/SDK and rebuild `reflux/_acc.so` (`bindings/acc-py` fluxen lock to protocol 44,
-   `tools/build_acc.py`; `reflux.acc.PROTOCOL_VERSION` should read 44).
-5. Update the locally vendored fluxen build; run unit tests and browser gates.
-6. Reload extension pages: route exists, nodes draw, console has no import/parse errors.
+1. Grep your project for builder keywords: `source=`, `sink=`, `data=`, `updates=`, `options=`,
+   `placeholder=`, and bound `open=Slot(...)`; move each into `slot={...}` / `dest={...}`.
+2. Remove `Source` / `Sink` imports and constructors; use `Slot` / `SlotBind` / `DestBind` or dicts.
+3. Update test assertions from `node["source"]` / `node["sink"]` to
+   `node["slot"]["value"]` / `node["dest"]["value"]`.
+4. Check `h.node(...)` prop dicts for the same old keywords.
+5. Restart the server process after installing the new reflux (editable installs still need a
+   process restart to reload modules).
+6. Run your unit tests and the reflux browser gates (`tools/gate_t*.py`) before deploying.

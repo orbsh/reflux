@@ -62,15 +62,15 @@ def tree() -> Any:
             field("who", id="who-in"),
             field("n", id="n-in"),
             h.button("送"),
-            sink=Slot("gate.form"),
             submit=["button"],
             id="the-form",
+            dest={'value': Slot("gate.form")},
         ),
         # 3: the cargo pair (ADR 0034) — a draggable frame is its own cargo, and the landing frame
         # owns the handler and what it accepts (its `sink` names the handler). A second source
         # carries a tag the landing refuses.
         h.frame(h.text("cargo", id="cargo-text"), draggable={"tag": "note"}, id="cargo-1"),
-        h.frame(h.text("drop here"), accept={"tag": "note"}, sink=Slot("gate.dock"), id="dock-1"),
+        h.frame(h.text("drop here"), accept={"tag": "note"}, id="dock-1", dest={'value': Slot("gate.dock")}),
         h.frame(h.text("refused cargo", id="other-text"), draggable={"tag": "other"}, id="cargo-2"),
     )
 

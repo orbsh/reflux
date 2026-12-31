@@ -1,11 +1,12 @@
-"""The SDK's boundary and value-channel assembly — hand-written, never generated.
+"""The SDK's boundary and value-channel helpers — hand-written, never generated.
 
-The generated builders call into this module. Two jobs:
+The generated builders call into this module. Three jobs:
 
 - `parse` / `dump`: validate a built node against the wire's types and turn it back into the wire's
   dict. Refusal is loud (a pydantic `ValidationError`) and "no value" is `None`, never a sentinel.
-- `as_source` / `as_sink`: turn what a caller passed to a channel into the wire's `Source` / `Sink`
-  shape — ADR 0031's one value, one address, one closed scope (ADR 0039 split the one `Bind`).
+- `slot_map` / `dest_map`: normalize the wire's `slot` / `dest` maps from a `Slot`, `Signal`,
+  generated binding or plain dict. The builders write those maps directly; there is no legacy
+  keyword folding pass.
 
 Why `drop_none` rather than emitting `null`s: accrete's serde skips absent fields and a `null` value
 is meaningless on this wire, so the SDK's shape is "absent means None". An empty dict collapses to
@@ -17,29 +18,12 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import TypeAdapter
 
 from . import profile
-from .types import Accrete, Scope
+from .types import Accrete, DestBind, DestMap, Scope, SlotBind, SlotMap
 
-__all__ = ["Source", "Sink", "as_classes", "as_open", "as_set", "as_sink", "as_source", "drop_none", "dump", "parse", "parse_node", "token_attrs"]
-
-
-class Source(BaseModel):
-    """User-facing read address (legacy keyword surface; lands in a `slot` map binding)."""
-    model_config = ConfigDict(extra="forbid")
-    slot: str | None = None
-    scope: Scope = "remote"
-    path: Any | None = None
-    default: Any | None = None
-
-
-class Sink(BaseModel):
-    """User-facing write address (legacy keyword surface; lands in a `dest` map binding)."""
-    model_config = ConfigDict(extra="forbid")
-    dest: str | None = None
-    scope: Scope = "remote"
-    merge: bool | None = None
+__all__ = ["as_classes", "as_open", "as_set", "dest_map", "drop_none", "dump", "parse", "parse_node", "slot_map", "token_attrs"]
 
 
 @cache
@@ -50,87 +34,16 @@ def _adapter(cls: Any) -> TypeAdapter:
 def parse(obj: Any, cls: Any = None) -> Any:
     """Validate `obj` (or each item of a list) into the wire's types.
 
-    `cls` defaults to the `Accrete` union, which discriminates on `type`; pass a component class to
-    demand that exact one. An unknown `type`, a missing one, or a field of the wrong shape raises —
-    the boundary is where a producer's mistake should surface.
+    The input is already wire-shaped (`slot` / `dest` maps); there is no legacy-keyword rewriting
+    pass. If the tree holds a closure landing it is not wire-shaped yet and validates when the app
+    draws it, after `App._name_landings` gives each closure its per-connection name.
     """
-    prepared = _prepare_tree(obj)
-    if _carries_landing(prepared):
-        # A callable sink is not a name yet, so this tree is not wire-shaped yet: it validates when
-        # the app draws it, which is the first moment a name can exist (`App._name_landings`).
-        return prepared
+    if _carries_landing(obj):
+        return obj
     adapter = _adapter(cls or Accrete)
-    if isinstance(prepared, (list, tuple)):
-        return [adapter.validate_python(item) for item in prepared]
-    return adapter.validate_python(prepared)
-
-
-_READ_KEYS = {"source": "value", "data": "data", "updates": "updates"}
-_READ_KEY_TYPES = {
-    "source": {"frame", "addon", "loom", "svg", "path", "tiles", "button", "link", "image", "input", "text", "picker", "upload", "tag", "chips"},
-    "data": {"addon", "chart"},
-    "updates": {"addon", "chart"},
-}
-_TYPE_VALUE_KEYS = {
-    "picker": {"options": "options"},
-    "tag": {"options": "options"},
-    "input": {"placeholder": "placeholder"},
-    "upload": {"placeholder": "placeholder"},
-}
-_DEST_KEYS = {"sink": "value"}
-_DEST_KEY_TYPES = {"sink": {"frame", "addon", "loom", "tiles", "tag", "chart"}}
-
-
-def _assemble_node(node: dict[str, Any]) -> dict[str, Any]:
-    """Fold legacy builder keywords (`source`, `sink`, `options`, `open`, …) into ADR 0117 maps."""
-    if "type" not in node:
-        return node
-    kind = node.get("type")
-
-    slot = dict(node.get("slot") or {})
-    dest = dict(node.get("dest") or {})
-    out: dict[str, Any] = {}
-    for key, value in node.items():
-        if key in ("slot", "dest"):
-            continue
-        if key in _READ_KEYS and kind in _READ_KEY_TYPES[key]:
-            if value is not None:
-                slot[_READ_KEYS[key]] = value
-            continue
-        if key in _DEST_KEYS and kind in _DEST_KEY_TYPES[key]:
-            if value is not None:
-                dest[_DEST_KEYS[key]] = value
-            continue
-        if key == "open" and kind == "frame":
-            if isinstance(value, bool) or (isinstance(value, dict) and "toggle" in value):
-                out["attrs"] = {**(out.get("attrs") or {}), "open": value}
-            elif value is not None:
-                slot["open"] = value
-            continue
-        special = (_TYPE_VALUE_KEYS.get(kind) or {}).get(key)
-        if special is not None:
-            if value is not None:
-                slot[special] = value
-            continue
-        if key == "attrs" and isinstance(value, dict) and "open" in value:
-            attrs = dict(value)
-            opened = attrs.get("open")
-            if isinstance(opened, dict) and "toggle" not in opened:
-                slot["open"] = opened
-                attrs.pop("open")
-            if not attrs:
-                continue
-            out[key] = attrs
-            continue
-        out[key] = value
-    if slot:
-        out["slot"] = slot
-    if dest:
-        out["dest"] = dest
-    return out
-
-
-_CHILD_KEYS = ("children", "head", "item", "roles")
+    if isinstance(obj, (list, tuple)):
+        return [adapter.validate_python(item) for item in obj]
+    return adapter.validate_python(obj)
 
 
 class _Prepared(dict):
@@ -144,55 +57,14 @@ class _Prepared(dict):
 
 
 def _own_landing(node: dict[str, Any]) -> bool:
-    sink = node.get("sink")
-    if isinstance(sink, dict) and "__landing__" in sink:
-        return True
     dest = node.get("dest")
     return isinstance(dest, dict) and any(
         isinstance(bind, dict) and "__landing__" in bind for bind in dest.values()
     )
 
 
-def _prepare_tree(node: Any) -> Any:
-    """Fold one tree in an explicit stack: every dict is assembled exactly once, no recursion."""
-    if not isinstance(node, (dict, list, tuple)):
-        return node
-    out: Any = {} if isinstance(node, dict) else [None] * len(node)
-    stack: list[tuple[Any, Any]] = [(node, out)]
-    while stack:
-        source, target = stack.pop()
-        if isinstance(source, dict):
-            assembled = _assemble_node(source)
-            if assembled is source:
-                assembled = dict(source)
-            for key in _CHILD_KEYS:
-                value = assembled.get(key)
-                if isinstance(value, dict):
-                    child: dict[str, Any] = {}
-                    assembled[key] = child
-                    stack.append((value, child))
-                elif isinstance(value, (list, tuple)):
-                    kids: list[Any] = [None] * len(value)
-                    assembled[key] = kids
-                    stack.append((value, kids))
-            target.update(assembled)
-        elif isinstance(source, (list, tuple)):
-            for i, kid in enumerate(source):
-                if isinstance(kid, dict):
-                    child = {}
-                    target[i] = child
-                    stack.append((kid, child))
-                elif isinstance(kid, (list, tuple)):
-                    kid_list: list[Any] = [None] * len(kid)
-                    target[i] = kid_list
-                    stack.append((kid, kid_list))
-                else:
-                    target[i] = kid
-    return out
-
-
 def _carries_landing(node: Any) -> bool:
-    """Does this tree hold a closure landing point? Iterative; no recursion and no recursion cache."""
+    """Does this tree hold a closure landing point? Iterative; no recursion and no cache."""
     stack = [node]
     while stack:
         value = stack.pop()
@@ -205,21 +77,102 @@ def _carries_landing(node: Any) -> bool:
     return False
 
 
-def parse_node(node: dict[str, Any], cls: Any = None) -> Any:
-    """Prepare and validate one builder node, leaving already-built children in place.
+def _slot_entry(value: Any, key: str) -> dict[str, Any]:
+    if isinstance(value, SlotBind):
+        return value.model_dump(exclude_none=True)
+    if isinstance(value, dict):
+        if value and set(value) <= {"default", "name", "path", "scope"}:
+            return dict(value)
+        return {"default": value}
+    from ..signals import Computed, Signal  # local: reflux.sdk -> reflux.signals is a cycle here
 
-    Every builder calls this for its own node. A subtree carrying a closure landing stays a
-    `_Prepared` dict and is propagated to its parent by the flag instead of re-walking the subtree;
-    hand-written raw dict children fall back to the full tree `parse` so their closure/domains are
-    still checked. This keeps a deep closure chain linear instead of quadratic in its depth.
+    if isinstance(value, (Signal, Computed)):
+        value = value.slot
+    from ..slots import Slot  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
+
+    if isinstance(value, Slot):
+        value.declare()
+        return {"name": value.name}
+    return {"default": value}
+
+
+def slot_map(
+    slot: SlotMap | dict[str, Any] | None = None,
+    *,
+    default_key: str | None = None,
+    default: Any = None,
+) -> dict[str, Any] | None:
+    """Normalize one `slot` map; a positional constant becomes its `default` binding.
+
+    Entries are the wire's `SlotBind` shape (`default, name, path, scope`). A `Slot` handle names the
+    slot (`{"name": ...}`); a `SlotBind` or plain dict passes through; `Signal`/`Computed` resolve to
+    their slot name. `default_key` is the channel key a positional value lowers to (e.g. `value` or
+    `data`) — it is the builder's only convenience, not a legacy keyword.
+    """
+    raw = slot.root if isinstance(slot, SlotMap) else slot
+    if raw is not None and not isinstance(raw, dict):
+        raise TypeError(f"slot= takes a slot map (dict), got {type(raw).__name__}")
+    entries = {key: _slot_entry(value, key) for key, value in (raw or {}).items()}
+    if default_key is not None and default is not None:
+        entry = entries.get(default_key)
+        if entry is None:
+            entry = {}
+        if "default" not in entry:
+            entry["default"] = default
+        entries[default_key] = entry
+    return entries or None
+
+
+def _dest_entry(value: Any, key: str) -> dict[str, Any]:
+    if isinstance(value, DestBind):
+        return value.model_dump(exclude_none=True)
+    if isinstance(value, dict):
+        return dict(value)
+    if isinstance(value, str):
+        return {"name": value, "scope": "remote"} if value else {}
+    from ..slots import Slot  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
+
+    if isinstance(value, Slot):
+        value.declare()
+        return {"name": value.name}
+    landing = getattr(value, "__landing__", None)
+    if landing is True:  # `gated(fn)`
+        return {"__landing__": value.fn, "__auth__": bool(value.auth)}
+    if callable(value) and not isinstance(value, type):
+        return {"__landing__": value, "__auth__": False}
+    raise TypeError(
+        f"dest[{key!r}] takes a Slot, a callable/gated(fn), a DestBind or a binding dict, got {value!r}"
+    )
+
+
+def dest_map(dest: DestMap | dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Normalize one `dest` map to the wire's `DestBind` entries (or closure landings)."""
+    from ..slots import Slot  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
+
+    raw = dest.root if isinstance(dest, DestMap) else dest
+    if raw is not None and not isinstance(raw, dict):
+        raise TypeError(f"dest= takes a dest map (dict), got {type(raw).__name__}")
+    entries: dict[str, Any] = {}
+    for key, value in (raw or {}).items():
+        entry = _dest_entry(value, key)
+        if entry:
+            entries[key] = entry
+    return entries or None
+
+
+def parse_node(node: dict[str, Any], cls: Any = None) -> Any:
+    """Validate one builder node, leaving already-built children in place.
+
+    The builder already wrote the wire's `slot` / `dest` maps directly. A subtree carrying a
+    closure landing stays a `_Prepared` dict and propagates that flag upward instead of re-walking
+    the subtree; hand-written raw dict children fall back to the full tree `parse`.
     """
     if not isinstance(node, dict):
         return parse(node, cls)
-    out = _assemble_node(node)
-    landing = _own_landing(out)
+    landing = _own_landing(node)
     raw_child = False
-    for key in _CHILD_KEYS:
-        value = out.get(key)
+    for key in ("children", "head", "item", "roles"):
+        value = node.get(key)
         items = value if isinstance(value, (list, tuple)) else (value,)
         for item in items:
             if isinstance(item, _Prepared):
@@ -229,10 +182,9 @@ def parse_node(node: dict[str, Any], cls: Any = None) -> Any:
     if raw_child:
         return parse(node, cls)
     if landing:
-        return _Prepared(out, has_landing=True)
+        return _Prepared(node, has_landing=True)
     adapter = _adapter(cls or Accrete)
-    return adapter.validate_python(out)
-
+    return adapter.validate_python(node)
 
 def dump(node: Any) -> Any:
     """The wire dict for a built node (or a list of them): `None` fields dropped, enums as values.
@@ -282,94 +234,16 @@ def token_attrs(attrs: dict[str, Any] | None, variant: str | None, tag: str) -> 
     return {"class": classes, **out}
 
 
-def _address(
-    value: Any, name: str, model: type, key: str, *, constant: bool = False
-) -> dict[str, Any]:
-    """One channel's entry: the direction's address as it is, a `Slot` as its name, else a constant.
-
-    The address is the whole thing for its direction — a `Source` carries slot, scope, path and
-    default; a `Sink` carries dest, scope and path (ADR 0039) — so a caller that needs a scope writes
-    `Source(slot="draft", scope="local")` rather than a second keyword beside the slot.
-    """
-    if value is None:
-        return {}
-    if isinstance(value, model):
-        data = value.model_dump(exclude_none=True)
-        if key in ("slot", "dest"):
-            name = data.pop(key, None)
-            if name is not None:
-                data["name"] = name
-        # Keep the binding key order of the generated type layer (default,name,path,scope /
-        # merge,name,scope).
-        return {k: data[k] for k in ("default", "name", "path", "scope", "merge") if k in data}
-    from ..slots import (
-        Slot,  # local: reflux.slots -> reflux.wire -> reflux.sdk is a cycle here
-    )
-
-    if isinstance(value, Slot):
-        value.declare()  # the name is used here; `/status` lists names in use
-        return {"name": value.name}
-    if constant:
-        return {"default": value}
-    raise TypeError(
-        f"{name}= takes a {model.__name__}, a Slot or a constant, got {value!r} — pass "
-        f"{model.__name__}({key}={value!r}) or take the name from the table first "
-        f"(ctx.slot({value!r}))"
-    )
-
-
-def as_source(value: Any = None, *, default: Any = None, constants: bool = True) -> dict[str, Any] | None:
-    """A read channel — `source=`, or one of a node's named second values.
-
-    `default` is the type's positional `value` folded in: a slot with a fallback is exactly what the
-    wire means by `{slot, default}`, so giving both is one value, not a contradiction. An explicit
-    `default` on a `Source` wins over the positional one.
-    """
-    entry = _address(_source_of(value), "source", Source, "slot", constant=constants)
-    if default is not None and "default" not in entry:
-        entry["default"] = default
-    return entry or None
-
-
-def _source_of(value: Any) -> Any:
-    """A bound signal reads as the slot it writes through: `h.text(source=count)` names `counter.count`."""
-    from ..signals import (  # local: reflux.sdk -> reflux.signals is a cycle here
-        Computed,
-        Signal,
-    )
-
-    if isinstance(value, (Signal, Computed)):
-        return value.slot
-    return value
-
-
 def as_open(value: Any = None) -> Any:
-    """`Frame.open` (ADR 0089): a literal bool, a local `{toggle: ...}`, or a boolean read channel.
+    """`Frame.open` static configuration: a bool or a local `{toggle: ...}` map.
 
-    Only a Slot/Signal/Source is converted to the wire's Source shape; a bool or a toggle map passes
-    through unchanged so `open=True` stays a fixed-bool and `open={"toggle": False}` stays a toggle.
+    A read binding goes in `slot={"open": ...}` — it is not accepted here.
     """
     if value is None or isinstance(value, bool) or isinstance(value, dict):
         return value
-    return as_source(value, constants=False)
-
-
-def as_sink(value: Any = None) -> dict[str, Any] | None:
-    """A write channel — `sink=`, or a callable as one.
-
-    A bare string is a slot name: a write has nothing to default to. A **callable** (or `gated(fn)`)
-    is the other kind of landing point — a handler written where the frame that sends to it is
-    written — and it goes into the tree as itself; `App._draw` turns it into a name once it knows
-    which device the frame is for, because a name for a closure can only be a per-connection name.
-    """
-    if isinstance(value, str):
-        return {"name": value, "scope": "remote"} if value else None
-    landing = getattr(value, "__landing__", None)
-    if landing is True:  # `gated(fn)`
-        return {"__landing__": value.fn, "__auth__": bool(value.auth)}
-    if callable(value) and not isinstance(value, type):
-        return {"__landing__": value, "__auth__": False}
-    return _address(value, "sink", Sink, "dest") or None
+    raise TypeError(
+        f"open= takes a bool or a toggle map, got {value!r} — put a read binding in slot={{'open': ...}}"
+    )
 
 
 def as_set(value: Any = None) -> list[Any] | None:

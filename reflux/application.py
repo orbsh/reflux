@@ -100,7 +100,6 @@ from .sdk import builders as h
 from .sdk import markers
 from .sdk._parse import dump, parse
 from .sdk.markers import PAGE_ID, token_marker
-from .sdk import Source
 from .sdk.types import Accrete
 from .server import CHANNEL, SIGN, UPLOAD, Response, make_server
 from .settle import maybe
@@ -111,7 +110,7 @@ from .stores import MemoryStore, make_store
 
 
 class Landing:
-    """A closure as a landing point: `sink=add_row`, or `sink=gated(save)`.
+    """A closure as a landing point: `dest={"value": add_row}`, or `dest={"value": gated(save)}`.
 
     The wire carries a name, so a callable sink becomes one at draw time — the framework names it
     (`<path>.<function>`, `#2` for a second one) and registers it on the device being drawn. That is
@@ -135,7 +134,7 @@ class Landing:
 
 
 def gated(fn: Callable) -> Landing:
-    """This landing point needs a bound user — `sink=gated(save)`. Absent is public."""
+    """This landing point needs a bound user — `dest={"value": gated(save)}`. Absent is public."""
     return Landing(fn, auth=True)
 
 
@@ -175,7 +174,7 @@ def default_shell(ctx: Context) -> Accrete:
     """
     return h.frame(
         h.frame(
-            source=ctx.slot(ROUTES_SLOT),
+            slot={"value": ctx.slot(ROUTES_SLOT)},
             id=ROUTES_SLOT,
             # A page that fills the viewport with a `scrolly` child needs the routes row to be
             # bounded (`minmax(0, 1fr)` + `min-height: 0`); otherwise the grid item's auto minimum
@@ -303,7 +302,7 @@ class Device:
         self.snapshot: str | None = None  # a hello's cached structure hash, consumed by the first draw
         self.fragment_origin = "live"  # snapshot/static materializers override; live may seed pure islands
         self.island_fragments: list[dict[str, Any]] = []
-        # The landing points this device's current page drew: `sink=add_row` became a name at draw
+        # The landing points this device's current page drew: `dest={"value": add_row}` became a name at draw
         # time and lives here, not in the app's registry — a closure is one connection's, and a page
         # turn replaces the table (a stale name is then simply unregistered).
         self.landings: dict[str, tuple[Callable, bool]] = {}
@@ -1022,7 +1021,7 @@ class App:
         ctx.slot(AUTH_SLOT).set(
             h.frame(surface, h.text(note, variant="muted")) if note else surface
         )
-        ctx.slot(AUTH_OPEN_SLOT).set(h.frame(source=Source(default=True)))
+        ctx.slot(AUTH_OPEN_SLOT).set(h.frame(slot={"value": {"default": True}}))
 
     # --- authentication: the three verbs the venue owns ------------------------------------
 
@@ -1094,7 +1093,7 @@ class App:
         surface = await self._surface(ctx, "login")
         with ctx.turn():
             ctx.slot(AUTH_SLOT).set(surface)
-            ctx.slot(AUTH_OPEN_SLOT).set(h.frame(source=Source(default=True)))
+            ctx.slot(AUTH_OPEN_SLOT).set(h.frame(slot={"value": {"default": True}}))
             ctx.slot(TOKEN_SLOT).set(token_marker(""))
         pending = self.request_draw(device)
         if pending is not None:
@@ -1248,7 +1247,7 @@ class App:
     ) -> Callable:
         """Declare a handler for one upstream event: `@app.on(app.slot / "go" / "chat")` above it.
 
-        The event is a handle from the app's table, so a page saying `sink=ctx.slot / "go" / "chat"` and the
+        The event is a handle from the app's table, so a page saying `dest={"value": ctx.slot / "go" / "chat"}` and the
         handler answering it are one name. A plain string is still accepted for the framework's own
         host events (`connect`, `location`, `disconnect`) — those names are the framework's, not the
         app's.
@@ -1561,7 +1560,7 @@ class App:
         """Replace closure sinks with names, registering each on the device being drawn.
 
         A closure cannot be a name until the frame is for someone: two devices run two pages, so the
-        same `sink=add_row` is two landings. The name is therefore built here — `<path>.<function>`,
+        same `dest={"value": add_row}` is two landings. The name is therefore built here — `<path>.<function>`,
         and `#2`, `#3` for a second and third binding of the same function in one draw — and the
         table is the device's, replaced on every draw.
 
@@ -1604,14 +1603,6 @@ class App:
             if isinstance(node, list):
                 return [walk(kid) for kid in node]
             if isinstance(node, dict):
-                sink = node.get("sink")
-                if isinstance(sink, dict) and "__landing__" in sink:
-                    name = name_of(sink["__landing__"])
-                    device.landings[name] = (sink["__landing__"], bool(sink.get("__auth__")))
-                    if device.app is not None:
-                        device.app.declare(name)
-                    node["sink"] = {"dest": name}
-                    named.append(True)
                 dest = node.get("dest")
                 if isinstance(dest, dict):
                     for channel, bind in dest.items():
@@ -1622,22 +1613,20 @@ class App:
                                 device.app.declare(name)
                             dest[channel] = {"name": name}
                             named.append(True)
-                if node.get("children"):
-                    node["children"] = walk(node["children"])
+                for key in ("children", "roles"):
+                    if node.get(key):
+                        node[key] = walk(node[key])
                 if node.get("head") is not None:
                     node["head"] = walk(node["head"])
+                if node.get("item") is not None:
+                    node["item"] = walk(node["item"])
                 return node
-            sink = getattr(node, "sink", None)
-            if isinstance(sink, dict) and "__landing__" in sink:
-                name = name_of(sink["__landing__"])
-                device.landings[name] = (sink["__landing__"], bool(sink.get("__auth__")))
-                if device.app is not None:
-                    device.app.declare(name)
-                node.sink = {"dest": name}
-                named.append(True)
             children = getattr(node, "children", None)
             if children:
                 node.children = walk(list(children))
+            roles = getattr(node, "roles", None)
+            if roles:
+                node.roles = walk(list(roles))
             head = getattr(node, "head", None)
             if head is not None:
                 node.head = walk(head)

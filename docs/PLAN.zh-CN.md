@@ -18,3 +18,8 @@
 - [x] `bindings/acc-py`：`Cargo.lock` 的 fluxen 锁从 `8b9e135`（协议 43）升到 `9e05b3c`（协议 44）；`tools/build_acc.py` 重建 `reflux/_acc.so`（2,333,576 B）；`reflux/acc.py` `PROTOCOL_VERSION` 21 → 44；`tests/test_acc.py` 新增 chips 帧经原生 codec 往返用例（11 例通过）。
 - [x] Python SDK / 示例：`reflux/sdk/h.py` 补出 `chart` 与 `chips`（`h.chips(value=..., part=...)`）；`examples/{en,zh}/demo_chips.py` 新增 `/chips` 页面并注册进参考应用（`/chips` 路由同步到路由断言）；单测 727 例通过。
 - [x] 迁移指南：`docs/MIGRATION.md` 与 `docs/MIGRATION.zh-CN.md`（协议 43/44 的 wire/SDK 变化、`Source`/`Sink` 改为 `from reflux.sdk import ...`、扩展没界面的排查、MVVM API 未变的说明）。
+
+## Builder 通道 map：旧关键字全部退役 — 2026-12-31
+
+- [x] `reflux/sdk/_parse.py` 删除 `Source`/`Sink`、`_assemble_node`/`_prepare_tree` 及旧关键字折叠；builder 直接接收 `slot`/`dest` map（`slot_map`/`dest_map`），`parse` 不再重写树，`parse_node` 只做本地校验与 landing 标志传播；`profile`/生成器（Python + Rust）同步改为直接 slot/dest 参数，`gen_sdk.py --check` 与 `cargo check` 通过。
+- [x] reflux、reSKILL、company-skills 的调用点与单测迁移；新增迁移指南 `docs/MIGRATION.md` / `.zh-CN.md`（覆盖外部 skill 的 MVVM/builder 面）。 reflux 730 单测 + 全部 gate 通过；reSKILL 320、company-skills 244 通过。

@@ -1,22 +1,20 @@
-"""Slots: the names a node carries — the one it reads (`source=`) and the one it speaks to (`sink=`).
+"""Slots: the names a node carries — the one it reads (`slot` map) and the one it speaks to (`dest` map).
 
 Both are names on the wire (a slot is a place in the page, an event is a handler on the host — ADR 0023)
 and both are handled the same way: as a handle from one table, never as a string at the point of use.
-`source="status"` next to a `slot.set(...)` is the same name written twice, kept in step by eye; the
-particular kind of address belongs to the shape it travels in — `Source{slot, default, scope, path}` for
-a read, `Sink{dest, scope, path}` for a write (ADR 0031; ADR 0039 split the one `Bind`) —
-not the caller's. So there is one table (`ctx.slot`), one type (`Slot`), and both `source=` and
-`sink=` refuse strings.
+The address shape belongs to the map entry it travels in — `SlotBind{default, name, path, scope}` under
+`slot`, `DestBind{merge, name, scope}` under `dest` (ADR 0031; ADR 0039 split the one `Bind`; ADR 0117
+made the maps one channel shape per node) — not the caller's. So there is one table (`ctx.slot`) and
+one type (`Slot`); the builders take `slot` / `dest` maps directly.
 
 A `Slot` carries its verbs (`set`/`append`/`patch`/`remove`, each one frame) — the writing side of a
-data plane. Using one as a `sink=` is the same name used as an address, which is all an uplink is.
+data plane. Using one as a `dest` entry is the same name used as an address, which is all an uplink is.
 
     slots = ctx.slot                     # this delivery's table
     (slots / "status").set(b.text("就绪"))    # one frame
-    b.text(source=slots / "status")           # a node reads a slot
-    b.loom(b.button("发送", sink=slots / "chat" / "send"),
-           sink=slots / "chat" / "send", submit="button")
-                                          # and speaks to an event — one name, two directions
+    b.text(slot={"value": slots / "status"})           # a node reads a slot
+    b.loom(b.button("发送"), dest={"value": slots / "chat" / "send"},
+           submit="button")                           # and speaks to an event — one name, two directions
 
 A name is built with `/`, and the operator joins with dots — `ctx.slot / "chat" / "status"` is
 `chat.status`. The string form (`ctx.slot("chat/status")`) is taken verbatim, so it is for a name that
@@ -82,7 +80,7 @@ class Slot:
 
     A slot belongs to a delivery (`ctx`), because saying something is a device's act: two devices
     reading the same slot hold two `Slot`s with the same name. A handle with no delivery is still a
-    name — enough to read a slot (`source=`) or address an event (`sink=`), and a mistake to write
+    name — enough to read a slot (`slot=`) or address an event (`dest=`), and a mistake to write
     through.
     """
 
@@ -155,7 +153,7 @@ class Slot:
         """Record this name on the app — what makes `/status` a list of names in use, not of guesses.
 
         Called where the name is actually used: a write (`set`/`append`/`move`/`patch`/`remove`) or an
-        entry in a node (`source=`, `sink=`). Taking a handle is not a use, so `ctx.slot / "go"` inside
+        entry in a node (`slot={...}`, `dest={...}`). Taking a handle is not a use, so `ctx.slot / "go"` inside
         `ctx.slot / "go" / "dashboard"` records `go.dashboard` and not the `go` on the way.
         """
         if self._app is not None:
@@ -167,7 +165,7 @@ class Slot:
         if self._ctx is None:
             raise RuntimeError(
                 f"slot {self.name!r} has no delivery: a handle built without one can name an address "
-                f"(source=, sink=) but not write through it"
+                f"(slot=, dest=) but not write through it"
             )
         self._ctx.emit(operation)
 

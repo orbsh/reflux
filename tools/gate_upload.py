@@ -61,9 +61,9 @@ def build_app(*, seam: bool) -> tuple[object, dict]:
             h.loom(
                 h.upload(tag="doc", id="doc", accept=".txt"),
                 h.button("Send"),
-                sink=ctx.slot / "upload" / "send",
                 submit=["button"],
                 id="upload-form",
+                dest={'value': ctx.slot / "upload" / "send"},
             ),
             id="upload-page",
         )
@@ -138,9 +138,9 @@ def build_direct_app() -> tuple[object, dict]:
             h.loom(
                 h.upload(tag="doc", id="doc", accept=".txt"),
                 h.button("Send"),
-                sink=ctx.slot / "upload" / "send",
                 submit=["button"],
                 id="upload-form",
+                dest={'value': ctx.slot / "upload" / "send"},
             ),
             id="upload-page",
         )

@@ -1,37 +1,19 @@
 {
   "$comment": [
-    "reflux's profile over accrete's vocabulary: selection, channels, defaults, and the class-token vocabulary.",
+    "reflux's profile over accrete's vocabulary: selection, defaults, and the class-token vocabulary.",
     "It holds NO type definitions — the types come from schema/accrete.schema.json and nowhere else.",
     "Read by tools/gen_sdk.py (builders + gates) and, at runtime, by reflux/sdk/profile.py.",
     "",
-    "positional:  what the first positional argument of ui.<type>() means — `children` (the child nodes)",
-    "             or `value` (a static value: the display/data payload the renderer reads). null = none.",
-    "children:    the builder takes children: *children when positional is `children`, otherwise the keyword",
-    "             children= (button/link labels, upload's choose label, input's inline box content).  item: the builder takes item= (the wire's `item` template).",
-    "channels:    the two directions of a value (ADR 0031 §2), what the builder offers beside attrs/id:",
-    "             `source` is where the value comes from, `sink` is where it goes. Each accepts a Source (read) or a Sink (write)",
-    "             (ADR 0039: a read carries slot/scope/path/default, a write dest/scope/path) or a bare value: a bare value on a",
-    "             read (source) is a constant — {\"default\": <value>} — and on a write (sink) a `dest` name.",
-    "             `default` says a bare constant is a legal source for this type (a frame has none: a",
-    "             frame's source is always an address, never a literal), and it is what makes the",
-    "             positional `value` a constant source rather than a shape error.",
-    "             `false`/absent means the renderer does not read or write that direction for this type,",
-    "             so the builder offers no keyword for it — a channel a type does not accept is a frame",
-    "             error on the wire, and an uncallable keyword on this side. Verified in ui_leptos.",
-    "values:      the node's own named second values (select.options, input.placeholder):",
-    "             not channels — each is one named field of its type, and takes the same Bind-or-value.",
-    "selector:    a name the renderer addresses a node by, and pure data here: an `entry`'s field is",
-    "             named by its child's `attrs.selector`, and a `tiles` header/field by theirs. That is",
-    "             why `selector` is a builder keyword — the wire would otherwise have no way to say a",
-    "             field's name. `class` is a builder keyword too (`classes`, the Python spelling of the",
-    "             wire's reserved word); traits compose there directly and the boundary accepts the",
-    "             list. `style` is hidden: producers do not write inline style, only the host's bound",
-    "             values do.",
-    "submit:      a loom's timing (ADR 0032) is a plain attribute, not a channel: `enter|button|change`,",
-    "             a bare string or a list on the wire, absent = [enter]. The builder takes either spelling.",
-    "tokens:      optional presets: name -> class token(s). A value may bundle several classes separated",
-    "             by spaces; `variant=` lowers the bundle to `attrs.class` and explicit `classes=` append",
-    "             after it. A preset is sugar, not a gate — the CSS vocabulary itself is the trait set."
+    "positional:        what the first positional argument means — `children` (the child nodes) or",
+    "                   `value` (a static value: the display/data payload the renderer reads). null = none.",
+    "positional_slot:   the slot-map key a positional value lowers to (`value` normally, `data` for addon).",
+    "children:          the builder takes *children when positional is `children`, otherwise children=.",
+    "item / roles:      the builder takes item= / roles= (the wire's template-region fields).",
+    "slot / dest:       the builder always takes the wire's `slot` / `dest` maps directly when the schema",
+    "                   carries them. A map entry is a generated SlotBind/DestBind, a Slot handle, a",
+    "                   Signal/Computed (slot), a callable/gated(fn) (dest), or a plain binding dict.",
+    "tokens:            optional presets: name -> class token(s). `variant=` lowers the bundle to",
+    "                   `attrs.class` and explicit `classes=` append after it."
   ],
   "hidden_attrs": [
     "style"
@@ -72,200 +54,128 @@
       "expose": true,
       "positional": "children",
       "children": true,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": true,
-        "default": false
-      }
+      "item": false
     },
     "addon": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
-      "channels": {
-        "data": true,
-        "sink": true,
-        "default": true
-      }
+      "positional_slot": "data"
     },
     "payload": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {}
+      "item": false
     },
     "loom": {
       "expose": true,
       "positional": "children",
       "children": true,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": true,
-        "default": false
-      }
+      "item": false
     },
     "svg": {
       "expose": true,
       "positional": "children",
       "children": true,
-      "item": false,
-      "channels": {}
+      "item": false
     },
     "path": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "positional_slot": "value"
     },
     "glyph": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {}
+      "item": false
     },
     "tiles": {
       "expose": true,
       "positional": "children",
       "children": true,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": true,
-        "default": false
-      }
+      "item": false
     },
     "entry": {
       "expose": true,
       "positional": "children",
       "children": true,
-      "item": false,
-      "channels": {}
+      "item": false
     },
     "button": {
       "expose": true,
       "positional": "value",
       "children": true,
       "item": false,
-      "channels": {
-        "source": true,
-        "default": true
-      }
+      "positional_slot": "value"
     },
     "image": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "positional_slot": "value"
     },
     "input": {
       "expose": true,
       "positional": null,
       "children": true,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": false
-      }
+      "item": false
     },
     "text": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "positional_slot": "value"
     },
     "stamp": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {}
+      "item": false
     },
     "picker": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "item": false
     },
     "link": {
       "expose": true,
       "positional": "value",
       "children": true,
       "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "positional_slot": "value"
     },
     "upload": {
       "expose": true,
       "positional": null,
       "children": true,
-      "item": false,
-      "channels": {
-        "source": true,
-        "default": true
-      }
+      "item": false
     },
     "tag": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {
-        "source": true,
-        "sink": true,
-        "default": true
-      }
+      "item": false
     },
     "chart": {
       "expose": true,
       "positional": null,
       "children": false,
-      "item": false,
-      "channels": {
-        "data": true,
-        "updates": true,
-        "sink": true,
-        "default": true
-      }
+      "item": false
     },
     "chips": {
       "expose": true,
       "positional": "value",
       "children": false,
       "item": false,
-      "channels": {
-        "source": true,
-        "sink": false,
-        "default": true
-      }
+      "positional_slot": "value"
     }
   }
 }

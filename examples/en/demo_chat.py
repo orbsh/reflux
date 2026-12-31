@@ -116,16 +116,16 @@ def composer(scope, props) -> Accrete:
         h.loom(
             h.input(tag="text", id="composer"),
             h.button("Send"),
-            sink=slots / "chat" / "send",
             submit=["enter", "button"],
             reset="clear",
             id="send",
+            dest={'value': slots / "chat" / "send"},
         ),
         h.loom(
             h.button("Stop"),
-            sink=slots / "chat" / "stop",
             submit="button",
             id="stop",
+            dest={'value': slots / "chat" / "stop"},
         ),
         grid={"grid-template-columns": "1fr auto", "gap": "8px"},
         id="composer-row",
@@ -156,8 +156,8 @@ def page(ctx: Context, match) -> None:
     return (
         h.frame(
             h.text("Chat", variant="heading-1"),
-            h.text(source=slots / "status", variant="muted", id="status"),
-            h.tiles(source=slots / "messages", id="messages"),
+            h.text(variant="muted", id="status", slot={'value': slots / "status"}),
+            h.tiles(id="messages", slot={'value': slots / "messages"}),
             h.island(composer, key="composer"),
             h.text("The reply streams in chunks and can be stopped or refused; a failing model becomes a bubble, not a stack trace.", variant="muted"),
             id="chat-page",
@@ -211,7 +211,7 @@ async def send(ctx: Context, chat: Chat, text: str) -> None:
     reply = ctx.slot(f"reply.{seq}")  # a path, because each answer gets its own plane
     with ctx.turn():  # the client sees the two rows, the empty bubble and the status at once
         (slots / "messages").append(row(h.text(text), id=f"row-user-{seq}"))
-        (slots / "messages").append(row(h.text(source=reply), id=f"row-bot-{seq}"))
+        (slots / "messages").append(row(h.text(slot={'value': reply}), id=f"row-bot-{seq}"))
         reply.set(h.text(""))
         (slots / "status").set(h.text(f"answering… ({chat.model.name})"))
     chat.task = launch(stream(ctx, chat, reply, context))

@@ -35,8 +35,8 @@ def home(ctx, match):
 
     return h.frame(
         h.text("Hello", variant="heading-1"),
-        h.loom(h.input(tag="name", id="name"), sink=on_name, submit=["enter"], id="form"),
-        h.text(source=ctx.slot / "echo", id="echo"),
+        h.loom(h.input(tag="name", id="name"), dest={"value": on_name}, submit=["enter"], id="form"),
+        h.text(slot={"value": ctx.slot / "echo"}, id="echo"),
     )
 
 if __name__ == "__main__":
@@ -53,49 +53,54 @@ if __name__ == "__main__":
 
 | 构造器 | 位置参数 | 关键字（常用） | 对应 Fluxen 说明 |
 |:--|:--|:--|:--|
-| `frame` | `*children` | `id`、`source`、`sink`、`head`、`open`、`place`、`direction`、`dismiss`、`resize`、`width`、`left/right/top/bottom`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 / §4 `frame` |
-| `tiles` | `*children` | `id`、`source`、`items`、`variant`、`classes`、`dir`、`wrap`、`window`、`step`、`fields`、`header`、`selector` | §4 `tiles` |
-| `tree` | `*children` | `id`、`source`、`sink`、`items`、`classes`、`check`、`collapsed`、`deletable`、`draggable`、`guides`、`indent`、`selector` | §4 `tree` |
+| `frame` | `*children` | `id`、`slot`、`dest`、`head`、`open`、`place`、`direction`、`dismiss`、`resize`、`width`、`left/right/top/bottom`、`variant`、`classes`、`grid`、`horizontal`、`accept`、`draggable`、`selector` | §4 容器 / §4 `frame` |
+| `tiles` | `*children` | `id`、`slot`、`items`、`variant`、`classes`、`dir`、`wrap`、`window`、`step`、`fields`、`header`、`selector` | §4 `tiles` |
+| `tree` | `*children` | `id`、`slot`、`dest`、`items`、`classes`、`check`、`collapsed`、`deletable`、`draggable`、`guides`、`indent`、`selector` | §4 `tree` |
 | `entry` | `*children` | `id`、`horizontal`、`classes`、`selector` | §4 `entry` |
-| `loom` | `*children` | `id`、`sink`、`submit`、`reset`、`sends`、`flatten`、`source`、`tag`、`classes`、`selector` | §4 表单 /「Loom 的机制」 |
-| `input` | — | `tag`、`id`、`kind`、`multiline`、`source`、`placeholder`、`emit`、`horizontal`、`classes`、`selector` | §4 表单 |
-| `upload` | — | `tag`、`id`、`classes`、`horizontal`、`selector`、`source`、`accept`、`multiple`、`placeholder`、`children` | §4 `upload` |
-| `picker` | — | `tag`、`id`、`kind`、`options`、`source`、`emit`、`dir`、`expand`、`multiple`、`pill`、`classes`、`selector` | §4 `picker` |
-| `button` | `value` | `id`、`children`（组合标签节点）、`source`、`classes`、`selector`、`oneshot` | §4 `button` |
-| `link` | `value` | `id`、`href`、`children`、`source`、`classes`、`selector` | §4 `link` |
-| `image` | `value` | `id`、`desc`、`width`、`height`、`thumb`、`classes`、`selector`、`source` | §4 `image` |
-| `text` | `value` | `id`、`source`、`variant`、`format`（`md`）、`classes`、`selector` | §4 `text` |
+| `loom` | `*children` | `id`、`dest`、`submit`、`reset`、`sends`、`flatten`、`slot`、`tag`、`classes`、`selector` | §4 表单 /「Loom 的机制」 |
+| `input` | — | `tag`、`id`、`kind`、`multiline`、`slot`、`slot.placeholder`、`emit`、`horizontal`、`classes`、`selector` | §4 表单 |
+| `upload` | — | `tag`、`id`、`classes`、`horizontal`、`selector`、`slot`、`accept`、`multiple`、`slot.placeholder`、`children` | §4 `upload` |
+| `picker` | — | `tag`、`id`、`kind`、`slot.options`、`slot`、`emit`、`dir`、`expand`、`multiple`、`pill`、`classes`、`selector` | §4 `picker` |
+| `button` | `value` | `id`、`children`（组合标签节点）、`slot`、`classes`、`selector`、`oneshot` | §4 `button` |
+| `link` | `value` | `id`、`href`、`children`、`slot`、`classes`、`selector` | §4 `link` |
+| `image` | `value` | `id`、`desc`、`width`、`height`、`thumb`、`classes`、`selector`、`slot` | §4 `image` |
+| `text` | `value` | `id`、`slot`、`variant`、`format`（`md`）、`classes`、`selector` | §4 `text` |
 | `svg` | `*children` | `id`、`width`、`height`、`classes`、`selector` | §4 `svg`/`path` |
-| `path` | `value` | `id`、`source`、`horizontal`、`classes`、`selector` | §4 `svg`/`path` |
-| `addon` | `value` | `url`（必填）、`tag`、`attrs`、`options`、`data`、`updates`、`sink` | §4 `addon` |
+| `path` | `value` | `id`、`slot`、`horizontal`、`classes`、`selector` | §4 `svg`/`path` |
+| `addon` | `value` | `url`（必填）、`tag`、`attrs`、`slot.options`、`data`、`slot.updates`、`dest` | §4 `addon` |
 | `payload` | — | `value` | §4 `payload` |
 | `stamp` | — | `name`、`data`（模板值的 JSON 对象） | §4 `stamp` |
 
 reflux 与裸 wire 词表的差异：
 
-- `upload` 与 `stamp` 现在都暴露了。`h.upload(tag=..., ...)` 是一个字段（没有 `sink`；字节走宿主上传钩子——见下面的「reflux 里的 upload」）。`h.stamp(name="t1", data={...})` 实例化 `wire.tmpl(name, tree, params=[...])` 注册的节点模板；`stamp` 与 `payload` 在 wire 上没有 `id` 字段，所以它们的构造器不提供 `id` 关键字。
+- `upload` 与 `stamp` 现在都暴露了。`h.upload(tag=..., ...)` 是一个字段（没有 `dest`；字节走宿主上传钩子——见下面的「reflux 里的 upload」）。`h.stamp(name="t1", data={...})` 实例化 `wire.tmpl(name, tree, params=[...])` 注册的节点模板；`stamp` 与 `payload` 在 wire 上没有 `id` 字段，所以它们的构造器不提供 `id` 关键字。
 - SDK 还提供 `parse(obj)` 与 `dump(node)`（也在 `reflux.parse` / `reflux.dump`）：把手工 dict 按 wire 类型校验，或把构造好的模型转回 wire dict（丢掉 None 字段、枚举转为字符串值、还原 `class` 别名）。`h.node(("frame", props, children))` 构造“页面即数据”的页面；props 仍走构造器的关键字，所以拒绝规则照样生效。
 - wire 的 `attrs.class` 是构造器关键字 `classes=`（字符串或列表）；`variant=` 把 `profile/profile.json` 里的预设降到 `attrs.class`；内联 `style` 归宿主所有，**不提供**。
-- `h.button(..., children=[...])` 与 `h.link(..., children=[...])` 是组合标签节点；位置参数 `value` / `source=` 是标签的兜底值。`h.text`、`h.button`、`h.image`、`h.link`、`h.path`、`h.addon` 把值放在位置参数上（变成 `source.default`）。
+- `h.button(..., children=[...])` 与 `h.link(..., children=[...])` 是组合标签节点；位置参数 `value` / `slot.value` 是标签的兜底值。`h.text`、`h.button`、`h.image`、`h.link`、`h.path`、`h.addon` 把值放在位置参数上（变成 `slot.value.default`）。
 
-### 值通道 —— `source=` 与 `sink=`
+### 值通道 —— `slot` 与 `dest` map
 
 ```python
-from reflux.sdk.types import Source, Sink
-
-h.text(source=ctx.slot / "status")            # 读槽：该槽被写入时节点自行重渲染
-h.text("literal")                              # 常量：source.default
-h.image(source=Source(slot="pic", default="/logo.svg"))
-h.frame(source=ctx.slot / "rows", id="list")   # 容器挂载该槽的节点或行数组
-h.loom(h.input(tag="name"), sink=on_name, submit=["enter"])          # 闭包落点
-h.loom(h.button("Save"), sink=ctx.slot / "save", submit=["button"])  # 命名落点
-h.loom(h.button("Secret"), sink=gated(reveal), submit=["button"])    # 带门的闭包
+h.text(slot={"value": ctx.slot / "status"})    # 读槽：该槽被写入时节点自行重渲染
+h.text("literal")                              # 位置常量：slot.value.default
+h.image(slot={"value": {"name": "pic", "default": "/logo.svg"}})
+h.frame(slot={"value": ctx.slot / "rows"}, id="list")   # 容器挂载该槽的节点或行数组
+h.loom(h.input(tag="name"), dest={"value": on_name}, submit=["enter"])      # 闭包落点
+h.loom(h.button("Save"), dest={"value": ctx.slot / "save"}, submit=["button"])  # 命名落点
+h.loom(h.button("Secret"), dest={"value": gated(reveal)}, submit=["button"])    # 带门的闭包
 ```
 
-- `source=` 接受 `Slot` 句柄、绑定后的 `Signal`/`Computed`、`Source(...)`，或在类型允许时接受裸常量。容器类型（`frame`、`loom`、`tiles`、`tree`、`input`）拒绝裸常量：传 `Slot`，或 `Source(slot=...)` / `Source(default=...)` 对象。
-- `frame` 是唯一的区域节点（没有 `panel`）：`head` 是可选的常显节点，`open` 是显式的 body 显隐（`True`/`False`、`{"toggle": True|False}` 本地开关，或布尔读通道——`Slot`/`Source` 会降成 `{"slot": ...}`），`place` 是 `inline | anchor | viewport`（`attrs`）。锚定/浮层需要 `head` 加有状态的 `open`；`viewport` + `open=slot` 是模态（`dismiss=` 可选）。
-- `sink=` 只存在于 `frame`（投放落点）、`loom`、`tree`、`addon`。它接受 `Slot`、`Sink(...)`、或可调用闭包 / `gated(closure)`。可调用 sink 在页面被画时由框架按连接命名（`<path>.<function>`，重复绑定时加 `#2`），下一次页面切换即被替换。
-- 通道落在每个节点的 `slot` / `dest` map 上（ADR 0117）：读绑定是 `SlotBind {default, name, path, scope}`，写绑定是 `DestBind {merge, name, scope}`。reflux 构造器仍接受 `source`/`sink` 关键词面与 `Source`/`Sink` 模型并下沉成这两幅 map；`Slot` 句柄代表它的名字。
+- `slot` / `dest` 是线上通道 map（ADR 0117）：`SlotBind {default, name, path, scope}` 放在 `slot`，
+  `DestBind {merge, name, scope}` 放在 `dest`。map 条目会归一 `Slot` 句柄、绑定后的 `Signal`/`Computed`、
+  生成的 `SlotBind`/`DestBind` 或普通 binding dict；槽条目里的裸值是它的 `default`。没有旧关键字折叠层。
+- `frame` 是唯一的区域节点（没有 `panel`）：`head` 是可选的常显节点，`open` 是显式的 body 显隐
+  （`True`/`False`、`{"toggle": True|False}`，或绑定形式 `slot={"open": slot}`），`place` 是
+  `inline | anchor | viewport`（`attrs`）。锚定/浮层需要 `head` 加有状态的 open；`viewport` +
+  `slot={"open": ...}` 是模态（`dismiss=` 可选）。
+- `dest` 存在于 `frame`（投放落点）、`loom`、`tiles`、`tag`、`chart`、`addon`。它接受 `Slot`、
+  binding dict/`DestBind`，或可调用闭包 / `gated(closure)`。可调用落点在页面被画时由框架按连接命名
+  （`<path>.<function>`，重复绑定时加 `#2`），下一次页面切换即被替换。
+- 字段（`input`/`picker`/`upload`）没有 `dest`：出口归外层 loom。
 
 ### `variant=` 预设（reflux profile 令牌）
 
@@ -119,7 +124,7 @@ h.loom(
     h.input(tag="title", id="title"),
     h.input(tag="note", multiline=True, id="note"),
     h.button("Save"),                  # 在这个 loom 里：点击解析到本 loom
-    sink=save,                         # 或 Slot 句柄 / Sink(dest="row.save")
+    dest={"value": save},               # 或 Slot 句柄 / DestBind
     submit=["enter", "button"],
     reset="clear",
     sends=1,
@@ -127,10 +132,10 @@ h.loom(
 )
 ```
 
-- `h.loom(..., sink=slot_or_closure, submit=..., reset=..., sends=..., flatten=...)` 把这些关键字原样传给同名的 wire 字段；`submit` 接受字符串或列表，构造器统一成列表。
-- **命名**处理器（`@app.on(app.slot / "row" / "save")`）收到完整的上行帧：`frame["dest"]`、`frame["id"]`（来自 loom 的 `id`）、`frame["data"]`（打包对象）。**闭包**（`sink=save`）只收到 `frame["data"]`。`gated(save)` 在落点上声明门。
-- `h.loom(..., source=ctx.slot / "draft")` 是 loom 的草稿对象通道（Fluxen 说明 §4）；字段按自己的 `tag` 从该槽读取条目。
-- `button` 在 `submit` 包含 `button` 的 loom 里提交那个 loom；在这种 loom 之外它什么都不画。字段（`input`/`picker`）没有 `sink`——出口归 loom。
+- `h.loom(..., dest={"value": slot_or_closure}, submit=..., reset=..., sends=..., flatten=...)` 把这些关键字原样传给同名的 wire 字段；`submit` 接受字符串或列表，构造器统一成列表。
+- **命名**处理器（`@app.on(app.slot / "row" / "save")`）收到完整的上行帧：`frame["dest"]`、`frame["id"]`（来自 loom 的 `id`）、`frame["data"]`（打包对象）。**闭包**（`dest={"value": save}`）只收到 `frame["data"]`。`gated(save)` 在落点上声明门。
+- `h.loom(..., slot={"value": ctx.slot / "draft"})` 是 loom 的草稿对象通道（Fluxen 说明 §4）；字段按自己的 `tag` 从该槽读取条目。
+- `button` 在 `submit` 包含 `button` 的 loom 里提交那个 loom；在这种 loom 之外它什么都不画。字段（`input`/`picker`）没有 `dest`——出口归 loom。
 
 ### reflux 里的 tiles —— 一个容器，两种形态
 
@@ -139,9 +144,9 @@ Fluxen 说明 §4 **`tiles`** 讲了渲染器那一侧：由 `fields` 决定一�
 ```python
 # 一维列表：行来自列表槽；每次 append 是一行，并自带 id
 h.tiles(
-    source=ctx.slot / "chat",
-    items=[h.frame(selector="ask", classes=["as-end", "box"]),
-           h.frame(classes=["as-stretch", "box"])],     # 未标 selector 行的默认模板
+    slot={"value": ctx.slot / "chat"},
+    roles=[h.frame(role="ask", classes=["as-end", "box"]),
+           h.frame(classes=["as-stretch", "box"])],     # 未标 role 行的默认模板
     id="chat",
 )
 (ctx.slot / "chat").append(h.text("hello", id="m1"))    # 行身份 = data.id
@@ -149,11 +154,11 @@ h.tiles(
 # 二维网格：每行是一个 entry；单元格是按 selector 命名的 entry 子节点
 h.tiles(
     h.entry(
-        h.text(selector="area", source=ctx.slot / "cell.area"),
-        h.text(selector="sale", source=ctx.slot / "cell.sale"),
+        h.text(role="area", slot={"value": ctx.slot / "cell.area"}),
+        h.text(role="sale", slot={"value": ctx.slot / "cell.sale"}),
         id="row-1",
     ),
-    source=ctx.slot / "rows",
+    slot={"value": ctx.slot / "rows"},
     fields=[{"key": "area", "title": "地区", "width": "6rem"},
             {"key": "sale", "title": "销量", "width": "4rem"}],
     header={"selector": "hd", "layers": 1},
@@ -163,9 +168,9 @@ h.tiles(
 
 - `items=` 是构造器节点（模板）的 Python 列表，不是行数据；`children=` 是源槽从未被写过时显示的默认项。只该装世界行的容器不要声明 `children`。
 - 用 `.keyed(lambda row, row_id: ...)` 绑定的 `Signal` 按 id 让列表槽与 Python 列表保持一致（增、删、移动）；普通 `.append(row_with_id)` 是手工形式。
-- `h.tree` 的子节点是 `id` 为路径（`a/b`）的 `h.entry`，或用 `items=` 模板；它的 `sink` 收到结构手势 `{op: "move" | "delete" | "check", ...}`。
-- `h.picker(options=ctx.slot / "words", expand=True)` 从 `options` 里的列表槽读选项行（Fluxen 说明 §4 的 `picker` 列出每个 `kind`）；`h.frame(..., open=ctx.slot / "modal", place="viewport")` 把存在性绑到槽上。
-- `h.addon(data=ctx.slot / "trend", updates=ctx.slot / "trend_updates", url="/assets/g2chart/index.js")` 挂载 ES 模块；模块文件用 `app.mount("/assets/g2chart", directory)` 挂（见 §9）。
+- `h.tree` 的子节点是 `id` 为路径（`a/b`）的 `h.entry`，或用 `items=` 模板；它的 `dest` 收到结构手势 `{op: "move" | "delete" | "check", ...}`。
+- `h.picker(slot={"options": ctx.slot / "words"}, expand=True)` 从 `slot.options` 里的列表槽读选项行（Fluxen 说明 §4 的 `picker` 列出每个 `kind`）；`h.frame(slot={"open": ctx.slot / "modal"}, place="viewport")` 把存在性绑到槽上。
+- `h.addon(slot={"data": ctx.slot / "trend", "updates": ctx.slot / "trend_updates"}, url="/assets/g2chart/index.js")` 挂载 ES 模块；模块文件用 `app.mount("/assets/g2chart", directory)` 挂（见 §9）。
 
 ### reflux 里的 upload —— 字段、端点、接缝
 
@@ -191,9 +196,9 @@ Fluxen 那边是 `upload` 字段（带 `tag` 的字段，值是记录信封 `{na
   @app.page("/submit", title="提交")
   def submit(ctx, match):
       return h.loom(
-          h.upload(tag="doc", accept=".pdf,.txt", placeholder="选择文件"),
+          h.upload(tag="doc", accept=".pdf,.txt", slot={"placeholder": "选择文件"}),
           h.button("发送"),
-          sink=ctx.slot / "doc" / "save",
+          dest={"value": ctx.slot / "doc" / "save"},
           submit=["button"],
           id="doc-form",
       )
@@ -254,8 +259,8 @@ from reflux.protocol import ROUTES_SLOT, TOKEN_SLOT
 async def shell(ctx: Context):
     return h.frame(
         h.frame(h.text("app", variant="heading-3"), h.link("Home", href="/"), id="nav"),
-        h.frame(source=ctx.slot(ROUTES_SLOT), id=ROUTES_SLOT, classes=["scrolly"]),
-        h.frame(source=ctx.slot(TOKEN_SLOT), id="token-region", variant="contents"),
+        h.frame(slot={"value": ctx.slot(ROUTES_SLOT)}, id=ROUTES_SLOT, classes=["scrolly"]),
+        h.frame(slot={"value": ctx.slot(TOKEN_SLOT)}, id="token-region", variant="contents"),
         grid={"grid-template-rows": "auto 1fr", "height": "100vh"},
         id="shell",
     )
@@ -269,7 +274,7 @@ async def shell(ctx: Context):
 
 ## 5. 槽、命名处理器与投递
 
-槽是两个方向共用的一个命名空间：节点 `source=` 它（下行），`sink=`/`@app.on` 落到它（上行）。
+槽是两个方向共用的一个命名空间：节点 `slot` 读它（下行），`dest` / `@app.on` 落到它（上行）。
 
 ```python
 slots = ctx.slot                           # 本次投递的表
@@ -284,7 +289,7 @@ slots("chat.status")                       # 字符串形式：逐字取用，�
 - 送给处理器的上行帧：`{"dest": <name>, "id"?: <发出节点的 id>, "data": <value>}`。loom 把打包对象作为 `data` 发送（`{tag: value, …}`）；拖拽落点发送 `{id?, tag?}`；按钮按下发 `null`。多余键整帧拒绝。
 - 两种落点：
   - **命名**——`@app.on(app.slot / "chat" / "send")` 挂在 `def handler(ctx, frame)` 上。住在 app 的注册表里，在任何页面被画出来之前就存在，`/status` 会列出，也是唯一能用 `@app.on(name, auth=True)` 加门、或活过一次页面切换的种类。
-  - **闭包**——`sink=add_row`，其中 `def add_row(value)` 直接收到 `frame["data"]`。写在它服务的按钮旁边，由框架按连接命名，下一次页面切换即消失。门用 `gated(fn)`。页面本地的请求-应答大多该这样写。
+  - **闭包**——`dest={"value": add_row}`，其中 `def add_row(value)` 直接收到 `frame["data"]`。写在它服务的按钮旁边，由框架按连接命名，下一次页面切换即消失。门用 `gated(fn)`。页面本地的请求-应答大多该这样写。
 - **宿主事件**——`@app.on("connect")`、`@app.on("location")`、`@app.on("disconnect")`：由宿主（`dests.announce`）抛出，不是 wire 地址；客户端帧命名它们会被拒绝。`connect` 在第一帧入队之后触发；`disconnect` 带 `data.reason`（`closed` / `dead` / `evicted`）。
 - 处理器抛出的异常被吞进 `app.dests.log` 并计入 `dests.refused` / `app.stats["refused"]`——设备存活，症状看起来就是「没有任何帧」。调 wire 之前先读日志。
 
@@ -338,7 +343,7 @@ def composer(scope, props):
     def send(value):
         ...                                             # 捕获了 scope.ctx、scope / "status"
     (scope / "text").set(h.text(""))                    # 本实例命名空间下的一个槽
-    return h.loom(h.input(tag="text"), sink=send, submit=["enter"], id="composer")
+    return h.loom(h.input(tag="text"), dest={"value": send}, submit=["enter"], id="composer")
 
 h.island(composer, key=f"turn:{turn_id}", props={...})  # 在页面里
 ctx.island(composer, key=..., props=...)                # 稍后从处理器里展开到任意槽
@@ -365,12 +370,12 @@ async def verify(ctx, credentials, mode):            # mode 是 "login" 或 "sig
 async def login_view(ctx, state):                    # state: "login" | "signup" | "refused"
     return h.frame(h.loom(
         h.input(tag="user"), h.input(tag="pass", kind="password"), h.button("登录"),
-        sink=ctx.slot(LOGIN), submit=["enter", "button"], id="auth-form"))
+        dest={"value": ctx.slot(LOGIN)}, submit=["enter", "button"], id="auth-form"))
 ```
 
 - 三个 wire 动词只在 app 声明了 login seam 时存在：`reflux:login`、`reflux:signup`、`reflux:logout`（`reflux/protocol.py` 里的 `LOGIN`、`SIGNUP`、`LOGOUT`）。没有 login seam 时，命名它们的帧按未注册拒绝——是“不存在”，不是“宽松”。
-- `login_request`（或 `Auth(view=...)`）画登录界面；框架在门拒绝了一次事件、或打开了登录页面时，自己把它写进保留槽 `AUTH_SLOT`（`"auth"`）。页面声明一个读取器：`h.frame(source=ctx.slot(AUTH_SLOT), id="auth-region")`（用 `frame(place="viewport", open=ctx.slot(AUTH_SLOT))` 包住它就成了 modal）。清掉这个槽就是关闭。
-- 门的声明：`@app.on(name, auth=True)`，闭包上的 `sink=gated(fn)`，以及 `@app.page("/x", auth=True)`（匿名访问时打开登录界面）。匿名点击带门的落点永远不会到达处理器。
+- `login_request`（或 `Auth(view=...)`）画登录界面；框架在门拒绝了一次事件、或打开了登录页面时，自己把它写进保留槽 `AUTH_SLOT`（`"auth"`）。页面声明一个读取器：`h.frame(slot={"value": ctx.slot(AUTH_SLOT)}, id="auth-region")`（用 `frame(place="viewport", slot={"open": ctx.slot(AUTH_SLOT)})` 包住它就成了 modal）。清掉这个槽就是关闭。
+- 门的声明：`@app.on(name, auth=True)`，闭包上的 `dest={"value": gated(fn)}`，以及 `@app.page("/x", auth=True)`（匿名访问时打开登录界面）。匿名点击带门的落点永远不会到达处理器。
 - 令牌：刷新是一条新连接，所以 `login` 铸造一个不透明 token，runtime 保管它（下行标记 `reflux:token`，上行 `hello.data.token`），服务端在绘制前采用它。`Tokens(idle_window=..., store=...)` 默认 30 天空闲、内存存储；`TokenStore` 是 `load`/`put`/`drop` 用于持久化。
 - `ctx.user` 是绑定的用户 id；`ctx.session` 是该用户在 `app.sessions` 上的 `info` 字典。连接默认匿名准入。
 - 链方法：`@app.hooks.reflux.auth`（`(ctx) -> user id | None`，默认优先级 100；令牌方法也是 100；数字小的先跑；最后一个给出了身份的答案胜出）——`Cookie(name, verify, priority=90)` 或任何这种可调用体。`Auth(verify=..., view=..., store=..., idle_window=..., methods=(...))` 是旧写法：`Auth(verify=...)` 接受 `(ctx, credentials, mode) -> user id | None`，被降进同一个 login seam，所以两种都能用；装饰器 seam 是当前写法。
@@ -398,15 +403,15 @@ async def login_view(ctx, state):                    # state: "login" | "signup"
 
 ## 11. 坑
 
-渲染器和帧层面的坑（字段上的 `sink`、loom 之外的 button、空 id、重复 `set`、patch 键不存在、frame 浮层的 `dismiss` 等）见 Fluxen 说明 §7——去读那张表。reflux 侧的坑：
+渲染器和帧层面的坑（字段上的 `dest`、loom 之外的 button、空 id、重复 `set`、patch 键不存在、frame 浮层的 `dismiss` 等）见 Fluxen 说明 §7——去读那张表。reflux 侧的坑：
 
-- 不要给字段放 `sink`：归外层的 `loom`；不在声明了 `submit` 含 `button` 的 loom 里的 `button` 什么都不画。
+- 不要给字段放 `dest`：归外层的 `loom`；不在声明了 `submit` 含 `button` 的 loom 里的 `button` 什么都不画。
 - 一棵节点树每个节点一个 id（同一列表载荷的各行之间也算）；重复在构造期就被拒绝。
 - 页面处理器返回结构或用 `ctx.page` 画，不能两者都做。返回 `None` 的处理器会画出 404。
 - 页面里的槽写是发送：它们在页面帧之前单独成帧（播种的行先到）。处理器里想一次画多个写，用 `with ctx.turn():` 包起来。`ctx.turn()` 不可嵌套。
 - 事件处理器里的 `ctx.page(...)` 什么都不做；重画用 `ctx.draw()`。
 - 槽活过 `create`：每次画页面都播种列表会重复追加。检查 `ctx.data` 或绑定信号（`.bind` 重画时返回同一个 cell）。
-- 闭包 `sink` 每次绘制命名、页面切换即替换。必须在任何页面画出之前就存在的落点（多个来源、身份在行上、宿主事件、带门）用 `@app.on` 配槽句柄。
+- 闭包 `dest` 每次绘制命名、页面切换即替换。必须在任何页面画出之前就存在的落点（多个来源、身份在行上、宿主事件、带门）用 `@app.on` 配槽句柄。
 - 没有投递的 `Slot`（`Slot("x")`、`app.slot / "x"`）只命名地址；动词抛 `RuntimeError`。`ctx.slot(...)` 逐字取用；`/` 用点连接。属性访问被故意拒绝。
 - 普通处理器跑在工作线程；`async def` 处理器和会 await 的页面跑在事件循环上。数据库/HTTP await 用 async（`app.http`）；阻塞处理器里不要碰绑定在循环上的状态。
 - `App.make_server(0)` 只绑定不伺服；socket 客户端会卡在握手。用 `start`/`serve`/`serve_forever`。

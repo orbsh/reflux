@@ -24,7 +24,7 @@ Two things are worth naming, because they are the reasons this is written the wa
   That is why the row's children each have a slot, and why the page is drawn once per turn.
 - **The button's label is a node, not a slot-bound string.** `button_` reads its label from
   `source.default` (`fluxen/crates/ui_core/src/widgets/button.rs`), so a label cannot come from a
-  slot; the control region holds `frame(source=control)`, and the player writes the *node* the
+  slot; the control region holds `frame(slot={"value": control})`, and the player writes the *node* the
   current state looks like. A frame's `source` mounts one node (ADR 0027), so one region, one slot,
   four states, and no page turn (a turn would remount every module inside the row).
 
@@ -47,7 +47,6 @@ from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
-from reflux.sdk import Source
 from reflux.sdk.types import Accrete
 from reflux.slots import Slot, Slots
 
@@ -220,9 +219,9 @@ def control(label: str) -> Accrete:
     """
     return h.loom(
         h.button(label),
-        sink=TOGGLE,
         submit="button",
         id="demo-toggle",
+        dest={'value': TOGGLE},
     )
 
 
@@ -243,36 +242,35 @@ def page(ctx: Context, match: Match) -> None:
         h.frame(
             h.frame(  # the left column: one region, one slot
                 h.addon(
-                    data=s / "graph",
-                    updates=s / "graph_updates",
                     url=GRAPH_URL,
                     attrs={"class": "rx-demo-fill"},
                     options={"fit_padding_px": 56},
+                    slot={'data': s / "graph", 'updates': s / "graph_updates"},
                 ),
                 grid={"grid-template-rows": "1fr"},
                 classes=["rx-demo-graph"],
                 id="demo-graph",
             ),
             h.frame(  # the right column: what landed, the stream, and the app's answers
-                h.tiles(source=s / "pins", dir="row", overflow="wrap", id="pins"),
+                h.tiles(dir="row", overflow="wrap", id="pins", slot={'value': s / "pins"}),
                 # The stream scrolls inside its own box: the row it holds is taller than any window,
                 # and a page that grows with it drags the graph's canvas along (measured: a 3.9k-tall
                 # forcegraph next to a 600-wide stream).
                 h.frame(
-                    h.tiles(source=s / "stream", id="stream"),
+                    h.tiles(id="stream", slot={'value': s / "stream"}),
                     grid={"grid-template-rows": "1fr"},
                     classes=["rx-demo-stream"],
                     id="stream-box",
                 ),
-                h.text(source=s / "echo", variant="muted", id="echo"),
-                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", classes=["rx-demo-rail"], id="rail"),
+                h.text(variant="muted", id="echo", slot={'value': s / "echo"}),
+                h.frame(accept={"tag": PIN_TAG}, classes=["rx-demo-rail"], id="rail", dest={'value': s / "pin"}),
                 grid={"grid-template-rows": "auto 1fr auto"},
                 classes=["rx-demo-stream-column"],
                 id="demo-stream-column",
             ),
             h.frame(  # the control region: fixed to the window, drawn once
-                h.frame(source=s / "control", id="demo-control"),
-                h.text(source=s / "beat", variant="muted", id="demo-beat"),
+                h.frame(id="demo-control", slot={'value': s / "control"}),
+                h.text(variant="muted", id="demo-beat", slot={'value': s / "beat"}),
                 grid={"grid-template-columns": "auto auto", "gap": "10px", "align-items": "center"},
                 classes=["rx-demo-playback"],
                 id="demo-playback",
@@ -321,26 +319,26 @@ def row(s: Slots) -> Accrete:
     nothing already on screen is rebuilt.
     """
     return h.frame(
-        h.text(source=s / "analytics", format="md", id="say-analytics"),
+        h.text(format="md", id="say-analytics", slot={'value': s / "analytics"}),
         pin_tile("analytics", "Analytics intro"),
-        band(h.addon(data=s / "trend", updates=s / "trend_updates", url=CHART_URL), rows="260px", id="band-trend"),
+        band(h.addon(url=CHART_URL, slot={'data': s / "trend", 'updates': s / "trend_updates"}), rows="260px", id="band-trend"),
         band(
-            h.addon(data=s / "radar_rd", url=CHART_URL),
-            h.addon(data=s / "radar_mkt", url=CHART_URL),
-            h.addon(data=s / "radar_ops", url=CHART_URL),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_rd"}),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_mkt"}),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_ops"}),
             rows="340px",
             columns="repeat(3, minmax(0, 1fr))",
             id="band-radar",
         ),
-        h.text(source=s / "summary", format="md", id="say-summary"),
-        h.frame(source=s / "review_form", id="review-here"),
-        h.text(source=s / "say_car", format="md", id="say-car"),
-        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}),
-        h.text(source=s / "say_shoe", format="md", id="say-shoe"),
-        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}),
-        h.text(source=s / "say_patch", format="md", id="say-patch"),
-        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}),
-        h.text(source=s / "say_graph", format="md", id="say-graph"),
+        h.text(format="md", id="say-summary", slot={'value': s / "summary"}),
+        h.frame(id="review-here", slot={'value': s / "review_form"}),
+        h.text(format="md", id="say-car", slot={'value': s / "say_car"}),
+        h.addon(url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}, slot={'data': s / "intro_car"}),
+        h.text(format="md", id="say-shoe", slot={'value': s / "say_shoe"}),
+        h.addon(url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}, slot={'data': s / "intro_shoe"}),
+        h.text(format="md", id="say-patch", slot={'value': s / "say_patch"}),
+        h.addon(url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}, slot={'data': s / "patch_code"}),
+        h.text(format="md", id="say-graph", slot={'value': s / "say_graph"}),
         grid={"gap": "10px"},
         id=ROW_ID,
     )
@@ -390,9 +388,9 @@ def review_table(s: Slots, run: Run) -> Accrete:
     return h.tiles(
         fields=REVIEW_FIELDS,
         header={"role": "review-head"},
-        source=s / "review_rows",
         rules=[rule for _, rule, _ in RULE_OPTIONS if rule in run.rules],
         id="review-table",
+        slot={'value': s / "review_rows"},
     )
 
 
@@ -404,8 +402,8 @@ def review_rules(s: Slots, run: Run) -> Accrete:
             h.input(
                 tag=tag,
                 kind="bool",
-                source=Source(default=rule in run.rules),
                 id=f"rule-{rule}",
+                slot={'value': {'default': rule in run.rules}},
             ),
             grid={"grid-template-columns": "1fr auto", "gap": "6px", "align-items": "center"},
         )
@@ -418,10 +416,10 @@ def review_rules(s: Slots, run: Run) -> Accrete:
             grid={"grid-template-columns": "auto repeat(4, auto)", "gap": "10px", "align-items": "center"},
             id="review-rules-row",
         ),
-        sink=s / "rules",
         submit=["change"],
         reset="keep",
         id="review-rules",
+        dest={'value': s / "rules"},
     )
 
 
@@ -444,16 +442,16 @@ def review_form(s: Slots, run: Run) -> Accrete:
                 "of the three fields below (number / check / text) and submit: it goes up as `demo.review`.",
                 format="md",
             ),
-            h.frame(source=s / "review_table", id="review-table-holder"),
+            h.frame(id="review-table-holder", slot={'value': s / "review_table"}),
             review_rules(s, run),
             h.frame(
                 *(
                     h.input(
                         tag=key,
                         role="score",
-                        kind=kind, source=Source(default=initial),
-                        placeholder=f"{name} · {KINDS.get(kind, kind)}",
+                        kind=kind,
                         id=f"field-{key}",
+                        slot={'value': {'default': initial}, 'placeholder': f"{name} · {KINDS.get(kind, kind)}"},
                     )
                     for key, kind, initial, name, *_ in scene.REVIEW
                 ),
@@ -464,9 +462,9 @@ def review_form(s: Slots, run: Run) -> Accrete:
             grid={"grid-template-rows": "auto auto auto auto", "gap": "8px"},
             id="review-body",
         ),
-        sink=s / "review",
         submit=["enter", "button"],
         id="review-form",
+        dest={'value': s / "review"},
     )
 
 
@@ -480,7 +478,7 @@ def payload(value: Any, *, id: str | None = None) -> Accrete:
     scene reaches a host. `id` gives an update row its list identity; the initial `data` row does
     not need one.
     """
-    return h.frame(source=Source(default=value), id=id)
+    return h.frame(id=id, slot={'value': {'default': value}})
 
 
 def hold(run: Run, seconds: float) -> None:

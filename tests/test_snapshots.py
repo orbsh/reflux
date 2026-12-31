@@ -204,8 +204,8 @@ class TestMaterialization(unittest.TestCase):
             price = signals.Signal(79).bind(ctx.slot / "goods" / "price").view(lambda v: h.text(f"¥{v}"))
             return h.frame(
                 h.text("机械键盘", variant="heading-1"),
-                h.frame(source=price.slot, id="goods-price"),
-                h.loom(h.button("下单"), sink=ctx.slot / "goods" / "buy", submit=["button"], id="goods-buy"),
+                h.frame(id="goods-price", slot={'value': price.slot}),
+                h.loom(h.button("下单"), submit=["button"], id="goods-buy", dest={'value': ctx.slot / "goods" / "buy"}),
             )
 
         @app.on("goods.buy")
@@ -394,7 +394,7 @@ class TestTheHttpEntries(unittest.TestCase):
             price = signals.Signal(79).bind(ctx.slot / "goods" / "price").view(lambda v: h.text(f"¥{v}"))
             return h.frame(
                 h.text("机械键盘", variant="heading-1"),
-                h.frame(source=price.slot, id="goods-price"),
+                h.frame(id="goods-price", slot={'value': price.slot}),
             )
 
         return app, calls
@@ -600,7 +600,7 @@ class TestHelloVersionAlignment(unittest.TestCase):
             price = signals.Signal(79).bind(ctx.slot / "goods" / "price").view(lambda v: h.text(f"¥{v}"))
             return h.frame(
                 h.text("机械键盘", variant="heading-1"),
-                h.frame(source=price.slot, id="goods-price"),
+                h.frame(id="goods-price", slot={'value': price.slot}),
             )
 
         digest = run_sync(app.snapshots.resolve("/goods/1"))
@@ -681,7 +681,7 @@ class TestHybridNavigation(unittest.TestCase):
             )
             return h.frame(
                 h.text("机械键盘", variant="heading-1"),
-                h.frame(source=price.slot, id="goods-price"),
+                h.frame(id="goods-price", slot={'value': price.slot}),
             )
 
         return app, calls
@@ -794,12 +794,12 @@ class TestStaticMode(unittest.TestCase):
             )
             return h.frame(
                 h.text("机械键盘", variant="heading-1"),
-                h.frame(source=price.slot, id="shop-price"),
+                h.frame(id="shop-price", slot={'value': price.slot}),
                 h.loom(
                     h.button("改价"),
-                    sink=ctx.slot / "shop" / "reprice",
                     submit=["button"],
                     id="shop-reprice",
+                    dest={'value': ctx.slot / "shop" / "reprice"},
                 ),
             )
 
@@ -907,7 +907,7 @@ class TestStaticMode(unittest.TestCase):
         @app.page("/c/{id}", pure=True)
         def closure(ctx, match):
             return h.frame(
-                h.loom(h.button("x"), sink=lambda value: None, submit=["button"], id="b")
+                h.loom(h.button("x"), submit=["button"], id="b", dest={'value': lambda value: None})
             )
 
         self.assertIsNone(run_sync(app.snapshots.resolve("/c/1")))

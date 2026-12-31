@@ -28,7 +28,6 @@ from cdp import Cdp, console_errors, open_page, report
 from reflux import wire
 from reflux.application import App
 from reflux.sdk import h
-from reflux.sdk import Source
 from reflux.slots import Slot
 
 PAGE = "/"
@@ -42,15 +41,15 @@ def local_text(slot: str, *, id: str):
 
     The scope is `local` (ADR 0031 §1) and the reader takes `path: "$.data"` because the vals slot
     holds the Outflow-shaped wrapper an in-page `local` emit writes, so the payload itself is one
-    level in. A `Source` is the read's whole address, so the scope rides inside it.
+    level in. A `SlotBind` is the read's whole address, so the scope rides inside it.
     """
-    return h.text(source=Source(slot=slot, scope="local", path="$.data"), id=id)
+    return h.text(id=id, slot={'value': {'name': slot, 'scope': "local", 'path': "$.data"}})
 
 
 def tree():
     return h.frame(
-        h.text(source=Slot("echo"), id="echo"),          # the data-slot reader (set / patch)
-        h.tiles(source=Slot("rows"), id="rows"),         # the list slot (append / remove)
+        h.text(id="echo", slot={'value': Slot("echo")}),          # the data-slot reader (set / patch)
+        h.tiles(id="rows", slot={'value': Slot("rows")}),         # the list slot (append / remove)
         local_text("chan", id="local-echo"),       # the page's own half of a value
         {"type": "stamp", "name": "t1", "data": {"label": "expanded"}},
         id="root",

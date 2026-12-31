@@ -21,7 +21,7 @@
   不会重挂已经起来的 3D 查看器。这就是为什么那一行的每个子节点各有一个槽，也是为什么页面每轮只画一次。
 - **按钮的标签是一个节点，不是绑在槽上的字符串。** `button_` 从 `source.default` 读它的标签
   （`fluxen/crates/ui_core/src/widgets/button.rs`），所以标签不可能来自槽；控制区里挂的是
-  `frame(source=control)`，播放器写的是"当前状态长什么样"的那个**节点**。一个 frame 的 `source` 挂一个节点
+  `frame(slot={"value": control})`，播放器写的是"当前状态长什么样"的那个**节点**。一个 frame 的 the `slot.value` entry mounts a node
   （ADR 0027），所以一个区、一个槽、四种状态，不翻页（翻页会把那一行里的每个模块重挂一遍）。
 
 播放状态挂在 `device.data` 上：一个 socket 就是一台设备，所以两个观看者各跑各的剧本，关掉标签页就结束。
@@ -42,7 +42,6 @@ from typing import Any
 
 from reflux import Context, Match
 from reflux.sdk import h
-from reflux.sdk import Source
 from reflux.sdk.types import Accrete
 from reflux.slots import Slot, Slots
 
@@ -211,9 +210,9 @@ def control(label: str) -> Accrete:
     """
     return h.loom(
         h.button(label),
-        sink=TOGGLE,
         submit="button",
         id="demo-toggle",
+        dest={'value': TOGGLE},
     )
 
 
@@ -233,36 +232,35 @@ def page(ctx: Context, match: Match) -> None:
         h.frame(
             h.frame(  # 左列：一个区，一个槽
                 h.addon(
-                    data=s / "graph",
-                    updates=s / "graph_updates",
                     url=GRAPH_URL,
                     attrs={"class": "rx-demo-fill"},
                     options={"fit_padding_px": 56},
+                    slot={'data': s / "graph", 'updates': s / "graph_updates"},
                 ),
                 grid={"grid-template-rows": "1fr"},
                 classes=["rx-demo-graph"],
                 id="demo-graph",
             ),
             h.frame(  # 右列：落下的东西、消息流、应用的答复
-                h.tiles(source=s / "pins", dir="row", overflow="wrap", id="pins"),
+                h.tiles(dir="row", overflow="wrap", id="pins", slot={'value': s / "pins"}),
                 # 消息流在自己的盒子里滚动：它装的那一行比任何窗口都高，
                 # 而跟着它一起长的页面会把关系图的画布拖走（实测：3.9k 高的
                 # forcegraph 挨着 600 宽的消息流）。
                 h.frame(
-                    h.tiles(source=s / "stream", id="stream"),
+                    h.tiles(id="stream", slot={'value': s / "stream"}),
                     grid={"grid-template-rows": "1fr"},
                     classes=["rx-demo-stream"],
                     id="stream-box",
                 ),
-                h.text(source=s / "echo", variant="muted", id="echo"),
-                h.frame(accept={"tag": PIN_TAG}, sink=s / "pin", classes=["rx-demo-rail"], id="rail"),
+                h.text(variant="muted", id="echo", slot={'value': s / "echo"}),
+                h.frame(accept={"tag": PIN_TAG}, classes=["rx-demo-rail"], id="rail", dest={'value': s / "pin"}),
                 grid={"grid-template-rows": "auto 1fr auto"},
                 classes=["rx-demo-stream-column"],
                 id="demo-stream-column",
             ),
             h.frame(  # 控制区：固定在窗口上，只画一次
-                h.frame(source=s / "control", id="demo-control"),
-                h.text(source=s / "beat", variant="muted", id="demo-beat"),
+                h.frame(id="demo-control", slot={'value': s / "control"}),
+                h.text(variant="muted", id="demo-beat", slot={'value': s / "beat"}),
                 grid={"grid-template-columns": "auto auto", "gap": "10px", "align-items": "center"},
                 classes=["rx-demo-playback"],
                 id="demo-playback",
@@ -309,26 +307,26 @@ def row(s: Slots) -> Accrete:
     在各自的载荷到达那一刻出现，屏幕上已有的东西不会被重建。
     """
     return h.frame(
-        h.text(source=s / "analytics", format="md", id="say-analytics"),
+        h.text(format="md", id="say-analytics", slot={'value': s / "analytics"}),
         pin_tile("analytics", "分析引言"),
-        band(h.addon(data=s / "trend", updates=s / "trend_updates", url=CHART_URL), rows="260px", id="band-trend"),
+        band(h.addon(url=CHART_URL, slot={'data': s / "trend", 'updates': s / "trend_updates"}), rows="260px", id="band-trend"),
         band(
-            h.addon(data=s / "radar_rd", url=CHART_URL),
-            h.addon(data=s / "radar_mkt", url=CHART_URL),
-            h.addon(data=s / "radar_ops", url=CHART_URL),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_rd"}),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_mkt"}),
+            h.addon(url=CHART_URL, slot={'data': s / "radar_ops"}),
             rows="340px",
             columns="repeat(3, minmax(0, 1fr))",
             id="band-radar",
         ),
-        h.text(source=s / "summary", format="md", id="say-summary"),
-        h.frame(source=s / "review_form", id="review-here"),
-        h.text(source=s / "say_car", format="md", id="say-car"),
-        h.addon(data=s / "intro_car", url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}),
-        h.text(source=s / "say_shoe", format="md", id="say-shoe"),
-        h.addon(data=s / "intro_shoe", url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}),
-        h.text(source=s / "say_patch", format="md", id="say-patch"),
-        h.addon(data=s / "patch_code", url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}),
-        h.text(source=s / "say_graph", format="md", id="say-graph"),
+        h.text(format="md", id="say-summary", slot={'value': s / "summary"}),
+        h.frame(id="review-here", slot={'value': s / "review_form"}),
+        h.text(format="md", id="say-car", slot={'value': s / "say_car"}),
+        h.addon(url=SPLAT_URL, attrs={"class": "rx-demo-embed-car"}, slot={'data': s / "intro_car"}),
+        h.text(format="md", id="say-shoe", slot={'value': s / "say_shoe"}),
+        h.addon(url=VIEWER_URL, attrs={"class": "rx-demo-embed-shoe"}, slot={'data': s / "intro_shoe"}),
+        h.text(format="md", id="say-patch", slot={'value': s / "say_patch"}),
+        h.addon(url=EDITOR_URL, attrs={"class": "rx-demo-embed-code"}, slot={'data': s / "patch_code"}),
+        h.text(format="md", id="say-graph", slot={'value': s / "say_graph"}),
         grid={"gap": "10px"},
         id=ROW_ID,
     )
@@ -378,9 +376,9 @@ def review_table(s: Slots, run: Run) -> Accrete:
     return h.tiles(
         fields=REVIEW_FIELDS,
         header={"role": "review-head"},
-        source=s / "review_rows",
         rules=[rule for _, rule, _ in RULE_OPTIONS if rule in run.rules],
         id="review-table",
+        slot={'value': s / "review_rows"},
     )
 
 
@@ -392,8 +390,8 @@ def review_rules(s: Slots, run: Run) -> Accrete:
             h.input(
                 tag=tag,
                 kind="bool",
-                source=Source(default=rule in run.rules),
                 id=f"rule-{rule}",
+                slot={'value': {'default': rule in run.rules}},
             ),
             grid={"grid-template-columns": "1fr auto", "gap": "6px", "align-items": "center"},
         )
@@ -406,10 +404,10 @@ def review_rules(s: Slots, run: Run) -> Accrete:
             grid={"grid-template-columns": "auto repeat(4, auto)", "gap": "10px", "align-items": "center"},
             id="review-rules-row",
         ),
-        sink=s / "rules",
         submit=["change"],
         reset="keep",
         id="review-rules",
+        dest={'value': s / "rules"},
     )
 
 
@@ -430,16 +428,16 @@ def review_form(s: Slots, run: Run) -> Accrete:
                 "三种字段各一（数字 / 勾选 / 文本），提交沿 `demo.review` 上行。",
                 format="md",
             ),
-            h.frame(source=s / "review_table", id="review-table-holder"),
+            h.frame(id="review-table-holder", slot={'value': s / "review_table"}),
             review_rules(s, run),
             h.frame(
                 *(
                     h.input(
                         tag=key,
                         role="score",
-                        kind=kind, source=Source(default=initial),
-                        placeholder=f"{name} · {KINDS.get(kind, kind)}",
+                        kind=kind,
                         id=f"field-{key}",
+                        slot={'value': {'default': initial}, 'placeholder': f"{name} · {KINDS.get(kind, kind)}"},
                     )
                     for key, kind, initial, name, *_ in scene.REVIEW
                 ),
@@ -450,9 +448,9 @@ def review_form(s: Slots, run: Run) -> Accrete:
             grid={"grid-template-rows": "auto auto auto auto", "gap": "8px"},
             id="review-body",
         ),
-        sink=s / "review",
         submit=["enter", "button"],
         id="review-form",
+        dest={'value': s / "review"},
     )
 
 
@@ -464,7 +462,7 @@ def payload(value: Any, *, id: str | None = None) -> Accrete:
     `frame` 是唯一持有值的节点（ADR 0027），模块宿主从它槽里那个节点的 `source.default` 读载荷 ——
     图表 spec、图快照或一个场景就是这样到达宿主的。`id` 给更新行一个列表身份；初始 `data` 行不需要它。
     """
-    return h.frame(source=Source(default=value), id=id)
+    return h.frame(id=id, slot={'value': {'default': value}})
 
 
 def hold(run: Run, seconds: float) -> None:

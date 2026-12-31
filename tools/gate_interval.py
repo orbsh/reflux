@@ -94,8 +94,8 @@ def tree() -> Any:
                 kind={"type": "number", "min": 1, "max": 5, "unit": STAR, "tint": TINT},
             ),
             h.button("send", id="gate-interval-send"),
-            sink=Slot("gate.interval"),
             submit=["button"],
+            dest={'value': Slot("gate.interval")},
         ),
         h.picker(
             tag="signed",

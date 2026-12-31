@@ -187,9 +187,9 @@ def default_view(ctx: Any, state: str) -> Accrete:
             h.input(tag="username", id="auth-user"),
             h.input(tag="password", kind="password", id="auth-pass"),
             h.button("继续"),
-            sink=ctx.slot(verb),
             submit=["enter", "button"],
             id="auth-form",
+            dest={'value': ctx.slot(verb)},
         ),
     )
 

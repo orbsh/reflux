@@ -25,7 +25,7 @@ class TestIslands(unittest.TestCase):
                 "",
                 render=lambda value: h.text(value, id=f"{props['id']}-name"),
             )
-            return h.frame(h.text(source=name, id=f"{props['id']}-view"))
+            return h.frame(h.text(id=f"{props['id']}-view", slot={'value': name}))
 
         @app.page("/chat")
         def chat(ctx, match):

@@ -175,10 +175,10 @@ class UnionTest(unittest.TestCase):
         self.assertEqual(wire["attrs"].get("place"), "viewport")
         self.assertTrue(wire["attrs"].get("dismiss"))
         self.assertTrue(sdk.dump(sdk.frame(open=True))["attrs"]["open"])
-        self.assertEqual(sdk.dump(sdk.frame(open=sdk.Source(slot="modal")))["slot"]["open"],
-                         {"name": "modal", "scope": "remote"})
-        self.assertEqual(sdk.dump(sdk.frame(open=Slot("modal")))["slot"]["open"],
+        self.assertEqual(sdk.dump(sdk.frame(slot={"open": Slot("modal")}))["slot"]["open"],
                          {"name": "modal"})
+        with self.assertRaises(TypeError):
+            sdk.frame(open=Slot("modal"))  # a read binding belongs in slot, not attrs
 
 
 class ProfileTest(unittest.TestCase):
@@ -262,61 +262,59 @@ class ProfileTest(unittest.TestCase):
                         with self.subTest(type=const, attr=attr):
                             self.assertEqual(params[attr].default, attr_schema.get("default", None) if isinstance(attr_schema, dict) else None)
 
-    def test_a_constant_is_a_source_default(self):
-        """`text("hi")` and `text(source="hi")` are the same node — a constant is not a channel."""
+    def test_a_constant_is_the_positional_slot_default(self):
+        """A positional value lowers into `slot.value.default`; a binding is a slot-map entry."""
         self.assertEqual(sdk.dump(sdk.text("hi")),
                          {"slot": {"value": {"default": "hi"}}, "type": "text"})
-        self.assertEqual(sdk.dump(sdk.text(source="hi")),
-                         {"slot": {"value": {"default": "hi"}}, "type": "text"})
-        # A slot with a fallback is what the wire means by `{name, default}`, so both is one value.
-        self.assertEqual(sdk.dump(sdk.text("untitled", source=Slot("draft")))["slot"]["value"],
-                         {"default": "untitled", "name": "draft"})
+        self.assertEqual(sdk.dump(sdk.text("hi", slot={"value": {"name": "draft"}}))["slot"]["value"],
+                         {"default": "hi", "name": "draft"})
         self.assertEqual(sdk.dump(sdk.image("/static/logo.svg"))["slot"]["value"],
                          {"default": "/static/logo.svg"})
+        self.assertEqual(sdk.dump(sdk.text(slot={"value": "plain"}))["slot"]["value"],
+                         {"default": "plain"})
 
     def test_a_slot_is_a_name_written_once(self):
-        self.assertEqual(sdk.dump(sdk.text(source=Slot("title")))["slot"]["value"],
+        self.assertEqual(sdk.dump(sdk.text(slot={"value": Slot("title")}))["slot"]["value"],
                          {"name": "title"})
-        # A bare string is not a second spelling of a slot: take the handle, or say `sdk.Source(slot=…)`.
-        with self.assertRaises(TypeError):
-            sdk.frame(source="title")
+        # A map entry is normalized: a bare string is the literal default, not a slot name.
+        self.assertEqual(sdk.dump(sdk.frame(slot={"value": "title"}))["slot"]["value"],
+                         {"default": "title"})
 
     def test_each_direction_reaches_the_wire_where_it_belongs(self):
         # A field has one type and no exit of its own (ADR 0032 §2, revised 2026-11-24): the value
         # it holds is named by `tag`, its exit is the loom's, and its kind is `kind`.
-        self.assertEqual(sdk.dump(sdk.input(tag="name", source=Slot("prefill")))["slot"]["value"],
+        self.assertEqual(sdk.dump(sdk.input(tag="name", slot={"value": Slot("prefill")}))["slot"]["value"],
                          {"name": "prefill"})
         typed = sdk.dump(sdk.input(tag="password", kind="password"))
         self.assertEqual(typed["attrs"]["kind"], "password")
-        self.assertNotIn("sink", typed)
+        self.assertNotIn("dest", typed)
         with self.assertRaises(TypeError):
-            sdk.input(tag="name", sink="save")  # a field has no sink to give
+            sdk.input(tag="name", dest={"value": "save"})  # a field has no dest map
         # The write belongs to the loom: the one node that owns an exit for its fields and its
         # button. A button is not a party to the send (ADR 0039 §2a), so it refuses one.
         with self.assertRaises(TypeError):
-            sdk.button("提交", sink="submit")  # a button has no exit of its own
-        self.assertEqual(sdk.dump(sdk.loom(sink="compose"))["dest"]["value"],
+            sdk.button("提交", dest={"value": "submit"})  # a button has no dest map
+        self.assertEqual(sdk.dump(sdk.loom(dest={"value": "compose"}))["dest"]["value"],
                          {"name": "compose", "scope": "remote"})
         # A local landing is the loom's too: one draw, one write, the reset still applies.
-        local = sdk.dump(sdk.loom(sink=sdk.Sink(dest="__CONFIG__", scope="local", merge=True)))
+        local = sdk.dump(sdk.loom(dest={"value": {"name": "__CONFIG__", "scope": "local", "merge": True}}))
         self.assertEqual(local["dest"]["value"], {"merge": True, "name": "__CONFIG__", "scope": "local"})
-        self.assertEqual(sdk.dump(sdk.picker(options=Slot("rows")))["slot"]["options"],
+        self.assertEqual(sdk.dump(sdk.picker(slot={"options": Slot("rows")}))["slot"]["options"],
                          {"name": "rows"})
-        self.assertEqual(sdk.dump(sdk.input(placeholder="写点什么"))["slot"]["placeholder"],
+        self.assertEqual(sdk.dump(sdk.input(slot={"placeholder": "写点什么"}))["slot"]["placeholder"],
                          {"default": "写点什么"})
-        # A channel a type does not accept is not a keyword of its builder — refused where it is built.
-        self.assertEqual(sdk.dump(sdk.tiles(tree=True, sink="x"))["dest"]["value"],
+        self.assertEqual(sdk.dump(sdk.tiles(tree=True, dest={"value": "x"}))["dest"]["value"],
                          {"name": "x", "scope": "remote"})
         for call in (lambda: sdk.text(sink="x"), lambda: sdk.loom(source="x")):
             with self.assertRaises(TypeError):
                 call()
 
     def test_a_loom_packs_its_fields(self):
-        """ADR 0032: fields are named by `tag`, the loom owns the sink, `submit` is its timing."""
+        """ADR 0032: fields are named by `tag`, the loom owns the dest, `submit` is its timing."""
         node = sdk.loom(
             sdk.input(tag="name"),
             sdk.input(tag="body", multiline=True),
-            sink="compose",
+            dest={"value": "compose"},
         )
         wire = sdk.dump(node)
         self.assertEqual(wire["dest"]["value"], {"name": "compose", "scope": "remote"})
@@ -327,27 +325,25 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(sdk.dump(sdk.loom(submit="change"))["attrs"], {"submit": ["change"]})
         self.assertEqual(sdk.dump(sdk.loom(submit=["enter", "button"]))["attrs"],
                          {"submit": ["enter", "button"]})
-        # A field's own value is a read (placeholder), and it has no write to carry.
-        field = sdk.dump(sdk.input(tag="note", placeholder="写点什么"))
+        field = sdk.dump(sdk.input(tag="note", slot={"placeholder": "写点什么"}))
         self.assertEqual(field["slot"]["placeholder"], {"default": "写点什么"})
-        self.assertNotIn("sink", field)
+        self.assertNotIn("dest", field)
         # `multiline` is a layout of `input`, not a type of its own.
         self.assertFalse(hasattr(sdk, "textarea"))
 
     def test_a_value_carries_its_scope_and_path(self):
-        # ADR 0031 §1: scope rides the value, so a local read is a `Source`, not a second keyword.
+        # ADR 0031 §1: a read binding carries name/scope/path/default; absent scope means remote.
         self.assertEqual(
-            sdk.dump(sdk.text(source=sdk.Source(slot="chan", scope="local", path="$.data")))["slot"]["value"],
+            sdk.dump(sdk.text(slot={"value": {"name": "chan", "scope": "local", "path": "$.data"}}))["slot"]["value"],
             {"name": "chan", "path": "$.data", "scope": "local"},
         )
-        self.assertEqual(sdk.dump(sdk.text(source=sdk.Source(slot="chan")))["slot"]["value"],
-                         {"name": "chan", "scope": "remote"})
+        self.assertEqual(sdk.dump(sdk.text(slot={"value": {"name": "chan"}}))["slot"]["value"],
+                         {"name": "chan"})
         with self.assertRaises(pydantic.ValidationError):
-            sdk.text(source=sdk.Source(slot="chan", scope="loca"))
-        # A write's word on a read is not a spelling of it: `dest` belongs to the other direction
-        # and is refused by the model, not quietly dropped (ADR 0039).
+            sdk.text(slot={"value": sdk.SlotBind(name="chan", scope="loca")})
+        # A write's word on a read is refused by the model, not quietly dropped (ADR 0039).
         with self.assertRaises(pydantic.ValidationError):
-            sdk.text(source=sdk.Source(dest="chan"))
+            sdk.parse({"type": "text", "slot": {"value": {"name": "chan", "merge": True}}})
 
     def test_a_field_says_how_often_it_is_heard(self):
         # ADR 0032 §8: one window, one way — `debounce` or `throttle`, never both, and absent means the
@@ -370,7 +366,7 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual([n["type"] for n in sdk.dump(node)["children"]], ["text", "text"])
         self.assertIsNone(sdk.dump(sdk.frame()).get("children"))  # an empty container is noise, not a frame
         grid = sdk.tiles(sdk.entry(sdk.text("a", role="name")), fields=[{"key": "name"}],
-                         source=Slot("rows"))
+                         slot={"value": Slot("rows")})
         wire = sdk.dump(grid)
         self.assertEqual([n["type"] for n in wire["children"]], ["entry"])
         self.assertEqual(wire["children"][0]["children"][0]["attrs"], {"role": "name"})
@@ -398,7 +394,7 @@ class ProfileTest(unittest.TestCase):
         """ADR 0082: an input's `children` is inline content inside the field box beside the
         value channel (`source`/`tag`); a picker no longer takes `children` at all."""
         chip = sdk.frame(sdk.text("rust"), sdk.text("×"), horizontal=True)
-        node = sdk.input(tag="q", children=[chip], source=Slot("draft"))
+        node = sdk.input(tag="q", children=[chip], slot={"value": Slot("draft")})
         wire = sdk.dump(node)
         self.assertIsInstance(node, sdk.types.Input)
         self.assertEqual([n["type"] for n in wire["children"]], ["frame"])
@@ -446,107 +442,44 @@ class ProfileTest(unittest.TestCase):
 
 
 class TreePreparationTest(unittest.TestCase):
-    def test_each_node_is_assembled_once_across_child_regions(self):
-        """The parse walk must not revisit child regions: one call per node, not per ancestor."""
-        tree = {
-            "type": "frame",
-            "children": [
-                {
-                    "type": "frame",
-                    "head": {"type": "text", "value": "h"},
-                    "item": {"type": "frame", "children": [{"type": "text", "value": "t"}]},
-                    "roles": [{"type": "text", "value": "r"}],
-                }
-            ],
-        }
-        calls = 0
-        original = _parse._assemble_node
-
-        def counting(node):
-            nonlocal calls
-            calls += 1
-            return original(node)
-
-        with mock.patch.object(_parse, "_assemble_node", counting):
-            _parse._prepare_tree(tree)
-        self.assertEqual(calls, 6)
-
-    def test_builder_closure_chain_assembles_each_node_once(self):
-        """A builder node must not re-walk a landing-bearing child subtree at every ancestor."""
+    def test_closure_chain_stays_prepared_without_full_parse(self):
+        """A closure landing propagates as a flag; building does not call the full-tree parse."""
         def sink(ctx):
             pass
 
-        calls = 0
-        original = _parse._assemble_node
-
-        def counting(node):
-            nonlocal calls
-            calls += 1
-            return original(node)
-
-        with mock.patch.object(_parse, "_assemble_node", counting):
+        with mock.patch.object(_parse, "parse", wraps=_parse.parse) as full:
             node = sdk.text("leaf")
             for _ in range(80):
-                node = sdk.frame(node, sink=sink)
+                node = sdk.frame(node, dest={"value": sink})
             node = sdk.frame(node)
-        self.assertEqual(calls, 82)
+        self.assertEqual(full.call_count, 0)
+        self.assertIsInstance(node, _parse._Prepared)
         self.assertTrue(_parse._carries_landing(node))
 
-    def test_prepare_tree_does_not_recurse(self):
+    def test_carries_landing_does_not_recurse(self):
         root = {"type": "frame"}
         node = root
         for _ in range(1500):
             child = {"type": "frame"}
             node["children"] = [child]
             node = child
-        prepared = _parse._prepare_tree(root)
-        depth = 0
-        cursor = prepared
-        while cursor.get("children"):
-            depth += 1
-            cursor = cursor["children"][0]
-        self.assertEqual(depth, 1500)
-        self.assertFalse(_parse._carries_landing(prepared))
+        self.assertFalse(_parse._carries_landing(root))
+        node["dest"] = {"value": {"__landing__": lambda: None}}
+        self.assertTrue(_parse._carries_landing(root))
 
-    def test_legacy_keywords_fold_in_deep_child_regions(self):
-        """Every region (children/head/item/roles) reaches the folder at any depth."""
-        node: dict = {"type": "text", "source": "leaf"}
-        for i in range(20):
-            child: dict = {
-                "type": "frame",
-                "source": f"s{i}",
-                "sink": f"d{i}",
-                "open": {"toggle": False},
-            }
-            region = ("children", "head", "item", "roles")[i % 4]
-            if region in ("children", "roles"):
-                child[region] = [node]
-            else:
-                child[region] = node
-            node = child
-
-        prepared = _parse._prepare_tree(node)
-        seen = []
-
-        def walk(value):
-            if isinstance(value, dict):
-                seen.append(value)
-                for key in ("children", "head", "item", "roles"):
-                    if key in value:
-                        walk(value[key])
-            elif isinstance(value, list):
-                for item in value:
-                    walk(item)
-
-        walk(prepared)
-        self.assertEqual(len(seen), 21)
-        for item in seen:
-            self.assertNotIn("source", item)
-            self.assertNotIn("sink", item)
-            self.assertIn("value", item.get("slot", {}))
-            if item["type"] == "frame":
-                self.assertEqual(item.get("attrs", {}).get("open"), {"toggle": False})
-                self.assertIn("value", item.get("dest", {}))
+    def test_legacy_flat_keywords_are_refused(self):
+        from reflux import wire
+        from reflux.sdk import closed
+        for bad in (
+            {"type": "text", "source": {"default": "hi"}},
+            {"type": "frame", "sink": {"name": "x", "scope": "remote"}},
+            {"type": "picker", "options": {"name": "rows"}},
+            {"type": "input", "placeholder": {"default": "hint"}},
+        ):
+            with self.subTest(node=bad):
+                self.assertIsNotNone(closed.problem(bad))
+                with self.assertRaises(ValueError):
+                    wire.create(bad)
 
 
 def _refs(node: dict) -> list[str]:

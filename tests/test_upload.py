@@ -101,7 +101,7 @@ class TestTheBuilders(unittest.TestCase):
             h.stamp(name="only-name")  # `data` is required on the wire
 
     def test_upload_is_a_tagged_field(self) -> None:
-        node = dump(h.upload(tag="doc", accept=".txt", multiple=True, source={"name": "a.txt", "size": 3}))
+        node = dump(h.upload(tag="doc", accept=".txt", multiple=True, slot={'value': {"name": "a.txt", "size": 3}}))
         self.assertEqual(node["type"], "upload")
         self.assertEqual(node["tag"], "doc")
         self.assertEqual(node["attrs"]["accept"], ".txt")

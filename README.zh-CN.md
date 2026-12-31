@@ -180,8 +180,8 @@ def home(ctx, match):
     return h.frame(
         h.text("Hello", variant="heading-1"),
         # 字段的出口是它所在的组：loom 持有 sink，字段只命名自己的 key
-        h.loom(h.input(tag="name", id="name"), sink=ctx.slot / "name" / "change"),
-        h.text(source=ctx.slot / "echo", id="echo"),          # 一个槽：`data` 表里的名字
+        h.loom(h.input(tag="name", id="name"), dest={"value": ctx.slot / "name" / "change"}),
+        h.text(slot={"value": ctx.slot / "echo"}, id="echo"),  # 一个槽：`data` 表里的名字
     )
 
 
@@ -203,8 +203,8 @@ if __name__ == "__main__":
   驱动一次投递的处理器（`@app.on`）；一个处理器二选一，两者都做是启动错误。
 - **`markers.page(path, title, *children)`** 是 `ctx.page` 构建的东西：页面 runtime 会镜像到地址栏
   与标签页标题的两个标记，然后是你的内容。它是约定，不是线上类型——只有手工组装页面时才直接用它。
-- **`h.*`** 是生成的构造器：每个 accrete 类型一个，按线上自己的 `type` 值命名。`h.text(source=…)`
-  读一个槽，`h.loom(…, sink=…)` 跟 dest 说话——两者都接收来自 `ctx.slot` 的句柄，绝不接收字符串。
+- **`h.*`** 是生成的构造器：每个 accrete 类型一个，按线上自己的 `type` 值命名。`h.text(slot={'value': …})`
+  读一个槽，`h.loom(…, dest={'value': …})` 跟 dest 说话——两者都接收来自 `ctx.slot` 的句柄，绝不接收字符串。
   字段没有自己的出口：`tag` 让它成为外层 loom 的成员，loom 拥有地址（`attrs.submit` 说何时发，
   `attrs.reset` 说之后字段变成什么，`attrs.sends` 说可以发几次）。句柄可嵌套：
   `ctx.slot / "chat" / "send"` 的名字是 `chat.send`，所以页面的槽和它的上行从同一个视图读出来。
@@ -342,8 +342,8 @@ def goods(ctx, match):
     return h.frame(
         h.text(item["name"], variant="heading-1"),
         h.text(item["desc"], variant="muted"),
-        h.frame(source=price.slot, id="goods-price"),
-        h.loom(h.button("加入购物车"), sink=ctx.slot / "goods" / "cart",
+        h.frame(slot={"value": price.slot}, id="goods-price"),
+        h.loom(h.button("加入购物车"), dest={"value": ctx.slot / "goods" / "cart"},
                submit=["button"], id="goods-cart"),
     )
 
@@ -586,10 +586,10 @@ def home_page(ctx, match):
         (slots / "rows").append(row_node(...))
 
     return h.frame(
-        h.loom(h.input(tag="name"), sink=echo, submit=["enter"]),
+        h.loom(h.input(tag="name"), dest={"value": echo}, submit=["enter"]),
             # 按钮没有自己的出口：按下提交 loom，loom 拥有 sink、payload 与 id（ADR 0039 §2a）
-            h.loom(h.button("加一行"), sink=add_row, submit=["button"]),
-            h.text(source=slots / "echo"),
+            h.loom(h.button("加一行"), dest={"value": add_row}, submit=["button"]),
+            h.text(slot={"value": slots / "echo"}),
         )
     )
 ```
@@ -623,7 +623,7 @@ step = Signal(1).store("counter.step")   # 重画后还在；登录用户跨设�
 
 `@app.on(slot)` 留给名字必须在任何页面画出来之前就存在的落点：有**多个来源**的槽、属于行而不是
 页面的身份、框架自己的动词（`reflux:login`），以及比页面活得久的事件。门（gate）骑在落点上而不是
-处理器上——`sink=gated(save)`——因为读的那一方是在那里提问的。
+处理器上——`dest={"value": gated(save)}`——因为读的那一方是在那里提问的。
 
 住自己模块的页面不能导入 app（在 `-m` 下 app 模块以 `__main__` 运行，导入会建第二份副本），
 所以它把 app 当参数，在同一个挂载处理器与上行的 `register` 里以调用形式声明页面——
