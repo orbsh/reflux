@@ -67,7 +67,7 @@ def parse(obj: Any, cls: Any = None) -> Any:
 
 _READ_KEYS = {"source": "value", "data": "data", "updates": "updates"}
 _READ_KEY_TYPES = {
-    "source": {"frame", "addon", "loom", "svg", "path", "tiles", "button", "link", "image", "input", "text", "picker", "upload", "tag"},
+    "source": {"frame", "addon", "loom", "svg", "path", "tiles", "button", "link", "image", "input", "text", "picker", "upload", "tag", "chips"},
     "data": {"addon", "chart"},
     "updates": {"addon", "chart"},
 }
