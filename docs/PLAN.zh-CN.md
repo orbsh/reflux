@@ -12,3 +12,9 @@
 - [x] Rust SDK：`tools/gen_rust.py` 重生成 `sdks/rust/src/types.rs`；`Source`/`Sink` 手写模型下沉为 `SlotBind`/`DestBind`（`name` 键，`scope` 只在显式给出时输出），生成的 `let mut slot/dest` 在没有写入时不再带 `mut`；`sdks/rust/src/markers.rs` 与 `src/bin/frames.rs` 按当前生成签名重写；`cargo check --offline` 通过，`gate_t10` 9/9。
 - [x] 浏览器门：`tools/vendor.py build --fluxen ../fluxen` 装当前 fluxen 构建（协议 43 wasm/CSS）；`gate_t2` 的 tmpl 模板与 patch 路径改到 `/slot/value/default`；`gate_t3` tiles 默认条目按 fluxen 当前 `cast_list` 语义计入（3 行 = 1 默认条目 + 2 槽行）；`gate_demo` 按新 map 形状读槽名与 payload；fluxen 修 `picker` 卡片锚定到 `.picker-chip`（loom 里 picker 根盒被更高的按钮拉高时，卡片头不再盖住 chip）。
 - [x] 验证：`python3 -m unittest discover -s tests -t .` 726 例；`gate_t0` 7/7、`gate_t2` 12/12、`gate_t3` 15/15、`gate_t4` 10/10、`gate_t6` 9/9、`gate_t7` 4/4、`gate_t8` 5/5、`gate_t9` 17/17、`gate_t10` 9/9、`gate_ingest` 12/12、`gate_chat` 12/12、`gate_demo` 21/21、`gate_settings` 14/14、`gate_tree` 8/8、`gate_upload` 11/11、`gate_interval` 18/18。
+
+## 协议 44 下游同步（chips、_acc 绑定、示例与迁移指南）— 2026-12-31
+
+- [x] `bindings/acc-py`：`Cargo.lock` 的 fluxen 锁从 `8b9e135`（协议 43）升到 `9e05b3c`（协议 44）；`tools/build_acc.py` 重建 `reflux/_acc.so`（2,333,576 B）；`reflux/acc.py` `PROTOCOL_VERSION` 21 → 44；`tests/test_acc.py` 新增 chips 帧经原生 codec 往返用例（11 例通过）。
+- [x] Python SDK / 示例：`reflux/sdk/h.py` 补出 `chart` 与 `chips`（`h.chips(value=..., part=...)`）；`examples/{en,zh}/demo_chips.py` 新增 `/chips` 页面并注册进参考应用（`/chips` 路由同步到路由断言）；单测 727 例通过。
+- [x] 迁移指南：`docs/MIGRATION.md` 与 `docs/MIGRATION.zh-CN.md`（协议 43/44 的 wire/SDK 变化、`Source`/`Sink` 改为 `from reflux.sdk import ...`、扩展没界面的排查、MVVM API 未变的说明）。

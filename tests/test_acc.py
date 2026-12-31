@@ -152,6 +152,28 @@ class TestAccCodec(unittest.TestCase):
         with self.assertRaises(ValueError):
             acc.encode_frame(mixed)
 
+    def test_chips_frame_round_trips_through_the_protocol_44_codec(self) -> None:
+        frame = [
+            {
+                "action": "create",
+                "slot": "",
+                "data": {
+                    "type": "frame",
+                    "children": [
+                        {
+                            "type": "chips",
+                            "id": "c",
+                            "attrs": {"part": -1},
+                            "slot": {"value": {"default": ["rust", "wasm"]}},
+                        }
+                    ],
+                },
+            }
+        ]
+        blob = acc.encode_frame(frame)
+        self.assertEqual(acc.decode_frame(blob), frame)
+        self.assertEqual(acc.PROTOCOL_VERSION, 44)
+
     def test_bad_input_is_a_value_error(self) -> None:
         with self.assertRaises(ValueError):
             acc.encode_frame([{"action": "no-such-action"}])

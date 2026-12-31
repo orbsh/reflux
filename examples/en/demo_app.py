@@ -483,7 +483,7 @@ def status(request: Request) -> Response:
 
 # The two pages that live in their own modules: importing them is what declares their routes on this
 # app (they need `app` to exist, which is why the imports are here and not at the top).
-from . import demo_chat, demo_controls, demo_counter, demo_settings, demo_tree
+from . import demo_chat, demo_chips, demo_controls, demo_counter, demo_settings, demo_tree
 from .demo import page as walkthrough
 
 # Each page declares its own route and uplinks in its own `register`: the module is the page, and the
@@ -491,6 +491,7 @@ from .demo import page as walkthrough
 # page module must not import the app — under `python3 -m examples.en.demo_app` the app module runs as
 # `__main__`, and `from .demo_app import app` would build a second copy of it.)
 demo_chat.register(app, slots)
+demo_chips.register(app)
 demo_controls.register(app)
 demo_counter.register(app)
 demo_settings.register(app)
