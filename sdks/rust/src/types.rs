@@ -1070,3 +1070,36 @@ pub fn chart(classes: Option<&[&str]>, role: Option<&str>, data: Option<Source>,
     put(&mut node, "type", s("chart"));
     Value::Object(node)
 }
+
+/// Build a `chips` node (the wire type `chips`).
+pub fn chips(value: Option<&str>, classes: Option<&[&str]>, part: Option<i64>, role: Option<&str>, source: Option<Source>, id: Option<&str>) -> Value {
+    let mut attrs = Map::new();
+    let mut class_list: Vec<&str> = Vec::new();
+    if let Some(v) = classes {
+        class_list.extend_from_slice(v);
+    }
+    if !class_list.is_empty() {
+        put(&mut attrs, "class", array(&class_list.iter().map(|t| s(t)).collect::<Vec<Value>>()));
+    }
+    if let Some(v) = part {
+        put(&mut attrs, "part", Value::from(v));
+    }
+    if let Some(v) = role {
+        put(&mut attrs, "role", s(v));
+    }
+    let mut slot = Map::new();
+    let source = read(source, value);
+    if let Some(v) = source { put(&mut slot, "value", v); }
+    let mut node = Map::new();
+    if !attrs.is_empty() {
+        put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = id {
+        put(&mut node, "id", s(v));
+    }
+    if !slot.is_empty() {
+        put(&mut node, "slot", Value::Object(slot));
+    }
+    put(&mut node, "type", s("chips"));
+    Value::Object(node)
+}

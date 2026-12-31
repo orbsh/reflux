@@ -95,6 +95,11 @@ NODES: dict[str, dict] = {
         "slot": {"data": {"name": "gate.chart"}, "updates": {"name": "gate.chart_updates"}},
         "dest": {"value": {"name": "gate.chart.select"}},
     },
+    "chips": {
+        "type": "chips",
+        "attrs": {"class": ["is-compact"], "role": "tag", "part": -1},
+        "slot": {"value": {"default": ["rust", "wasm"]}},
+    },
     "tag": {
         "type": "tag",
         "attrs": {"placeholder": "添加标签", "leaf_only": False, "clearable": True},

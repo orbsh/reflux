@@ -7,7 +7,7 @@ from .types import *  # noqa: F403 — the wire's names are the SDK's names
 from .types import Accrete
 
 
-__all__ = ["addon", "button", "chart", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "upload"]
+__all__ = ["addon", "button", "chart", "chips", "entry", "frame", "glyph", "image", "input", "link", "loom", "path", "payload", "picker", "stamp", "svg", "tag", "text", "tiles", "upload"]
 
 def frame(
     *children: Accrete,
@@ -358,3 +358,18 @@ def chart(
     updates = as_source(updates)
     sink = as_sink(sink)
     return parse(drop_none(type='chart', attrs=attrs, data=data, updates=updates, sink=sink, id=id), Chart)
+
+
+def chips(
+    value: Any = None,
+    *,
+    classes: list[str] | str | None = None,
+    part: int | None = None,
+    role: str | None = None,
+    source: Any = None,
+    id: str | None = None,
+) -> Chips:
+    """Build a `chips` node (the wire type `chips`)."""
+    attrs = drop_none(**{'class': as_classes(classes)}, part=part, role=role)
+    source = as_source(source, default=value)
+    return parse(drop_none(type='chips', attrs=attrs, source=source, id=id), Chips)

@@ -216,6 +216,71 @@
       },
       "type": "object"
     },
+    "Chips": {
+      "description": "A string-array display value shown as a segmented button group (ADR 0115 §5). It is display\nonly: remove/add chrome belongs to the shaped loom's staging area, never to this node.",
+      "properties": {
+        "attrs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChipsAttr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlotMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ADR 0117 channel map: `value` (string or string array)."
+        }
+      },
+      "type": "object"
+    },
+    "ChipsAttr": {
+      "additionalProperties": false,
+      "description": "A chips display value (ADR 0115 §5): a string array shown as a segmented button group.",
+      "properties": {
+        "class": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "part": {
+          "description": "Which array parts to show: -1 last item, 0 all items, 1 first item (default 0).",
+          "format": "int8",
+          "maximum": 1,
+          "minimum": -1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ClassAttr": {
       "properties": {
         "class": {
@@ -2694,6 +2759,20 @@
       "properties": {
         "type": {
           "const": "chart",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/Chips",
+      "description": "A string-array display value shown as a segmented button group (ADR 0115 §5).",
+      "properties": {
+        "type": {
+          "const": "chips",
           "type": "string"
         }
       },

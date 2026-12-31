@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, conint
 # ADR 0031 §1: where a value is authoritative is a closed enumeration, not a namespace.
 Scope = Literal['remote', 'local', 'both']
 
-__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "SizeAttr", "SlotBind", "SlotMap", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "ToggleOpen", "UploadAttr", "Window", "DestBind", "DestMap", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "InputAttr", "LoomAttr", "OpenAttr", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "Addon", "Chart", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Upload", "Accrete", "Scope"]
+__all__ = ["Accept", "AddonAttrs", "Align", "ButtonAttr", "ChartAttr", "ChipsAttr", "ClassAttr", "DateTimeLang", "DateTimePrecision", "Debounce", "Dir", "Draggable", "EnterModifier", "FieldModel", "GlyphPreset", "HeaderSide", "ImageAttr", "Indicator", "InputKind", "LinkAttr", "Overflow", "Payload", "PickerBare", "PickerStated1", "PickerStated2", "PickerStated3", "PickerStated4", "PickerStated5", "PickerStated", "Place", "ResetMode", "ResizeEdge", "Rule", "SizeAttr", "SlotBind", "SlotMap", "SpotH", "SpotV", "Stamp", "Step1", "Step2", "Step", "SubmitMode", "SubmitSet", "TagAttr", "TextTailPreset", "Throttle", "ToggleOpen", "UploadAttr", "Window", "Chips", "DestBind", "DestMap", "Emit", "FrameResize", "GlyphAttr", "Header", "Image", "InputAttr", "LoomAttr", "OpenAttr", "Path", "PickerKind", "Spot", "Tag", "TextAttr", "TilesAttr", "Addon", "Chart", "FrameAttr", "Glyph", "PickerAttr", "Text", "Button", "Entry", "Frame", "Input", "Link", "Loom", "Picker", "Svg", "Tiles", "Upload", "Accrete", "Scope"]
 
 
 
@@ -43,6 +43,18 @@ class ChartAttr(BaseModel):
         extra='forbid',
     )
     class_: list[str] | None = Field(None, alias='class')
+    role: str | None = None
+
+
+class ChipsAttr(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    class_: list[str] | None = Field(None, alias='class')
+    part: conint(ge=-1, le=1) | None = Field(
+        None,
+        description='Which array parts to show: -1 last item, 0 all items, 1 first item (default 0).',
+    )
     role: str | None = None
 
 
@@ -433,6 +445,15 @@ class Window(BaseModel):
         extra='forbid',
     )
     size: conint(ge=1)
+
+
+class Chips(BaseModel):
+    attrs: ChipsAttr | None = None
+    id: str | None = None
+    slot: SlotMap | None = Field(
+        None, description='ADR 0117 channel map: `value` (string or string array).'
+    )
+    type: Literal['chips'] = 'chips'
 
 
 class DestBind(BaseModel):
@@ -976,7 +997,7 @@ class Upload(BaseModel):
 
 # The root union, discriminated on `type`: each arm is one of the classes above, so a node
 # validates into its own class (no wrapper to unwrap) and an unknown `type` is refused.
-Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag | Chart], Field(discriminator='type')]
+Accrete = Annotated[Union[Frame | Addon | Payload | Loom | Svg | Path | Tiles | Entry | Button | Link | Image | Input | Upload | Picker | Text | Stamp | Glyph | Tag | Chart | Chips], Field(discriminator='type')]
 
 
 # Forward references (`children: list[Accrete]`) resolve here, now that the aliases exist.
@@ -984,6 +1005,7 @@ Accept.model_rebuild()
 AddonAttrs.model_rebuild()
 ButtonAttr.model_rebuild()
 ChartAttr.model_rebuild()
+ChipsAttr.model_rebuild()
 ClassAttr.model_rebuild()
 Debounce.model_rebuild()
 Draggable.model_rebuild()
@@ -1006,6 +1028,7 @@ Throttle.model_rebuild()
 ToggleOpen.model_rebuild()
 UploadAttr.model_rebuild()
 Window.model_rebuild()
+Chips.model_rebuild()
 DestBind.model_rebuild()
 FrameResize.model_rebuild()
 GlyphAttr.model_rebuild()

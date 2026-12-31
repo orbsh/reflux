@@ -255,6 +255,17 @@
         "sink": true,
         "default": true
       }
+    },
+    "chips": {
+      "expose": true,
+      "positional": "value",
+      "children": false,
+      "item": false,
+      "channels": {
+        "source": true,
+        "sink": false,
+        "default": true
+      }
     }
   }
 }
