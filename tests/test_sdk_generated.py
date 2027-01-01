@@ -392,7 +392,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_input_takes_inline_children_inside_its_box(self):
         """ADR 0082: an input's `children` is inline content inside the field box beside the
-        value channel (`source`/`tag`); a picker no longer takes `children` at all."""
+        value channel (`source`/`tag`); a picker's `children` are its default option rows
+        (ADR 0115), not an input-style layout template."""
         chip = sdk.frame(sdk.text("rust"), sdk.text("×"), horizontal=True)
         node = sdk.input(tag="q", children=[chip], slot={"value": Slot("draft")})
         wire = sdk.dump(node)
@@ -409,6 +410,8 @@ class ProfileTest(unittest.TestCase):
         # Picker children are the default option rows (ADR 0115), not the field's layout.
         picker = sdk.parse({"type": "picker", "children": [{"type": "text", "slot": {"value": {"default": "A"}}}]})
         self.assertEqual(len(picker.children), 1)
+        built = sdk.picker(children=[sdk.text("A")])
+        self.assertEqual(sdk.dump(built)["children"][0]["type"], "text")
 
     def test_a_grid_is_tiles_with_typed_attrs(self):
         """ADR 0031 §4 / 0035 / 0099: `fields` projects an entry's fields; `dir`, `overflow`, `window`, `step`,

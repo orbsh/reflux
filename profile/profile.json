@@ -142,7 +142,7 @@
     "picker": {
       "expose": true,
       "positional": null,
-      "children": false,
+      "children": true,
       "item": false
     },
     "link": {

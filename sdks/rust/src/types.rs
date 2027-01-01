@@ -703,7 +703,7 @@ pub fn upload(accept: Option<&str>, classes: Option<&[&str]>, horizontal: Option
 }
 
 /// Build a `picker` node (the wire type `picker`).
-pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, emit: Option<Value>, expand: Option<bool>, kind: Option<Value>, multiple: Option<bool>, pill: Option<bool>, prefetch: Option<i64>, role: Option<&str>, slot: Option<Value>, dest: Option<Value>, roles: Option<Value>, tag: Option<&str>, id: Option<&str>) -> Value {
+pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Value>, emit: Option<Value>, expand: Option<bool>, kind: Option<Value>, multiple: Option<bool>, pill: Option<bool>, prefetch: Option<i64>, role: Option<&str>, slot: Option<Value>, dest: Option<Value>, roles: Option<Value>, tag: Option<&str>, id: Option<&str>, children: Option<&[Value]>) -> Value {
     let mut attrs = Map::new();
     let mut class_list: Vec<&str> = Vec::new();
     if let Some(v) = classes {
@@ -742,6 +742,11 @@ pub fn picker(classes: Option<&[&str]>, dir: Option<Value>, direction: Option<Va
     let mut node = Map::new();
     if !attrs.is_empty() {
         put(&mut node, "attrs", Value::Object(attrs));
+    }
+    if let Some(v) = children {
+        if !v.is_empty() {
+            put(&mut node, "children", array(v));
+        }
     }
     if let Some(v) = dest {
         put(&mut node, "dest", v);

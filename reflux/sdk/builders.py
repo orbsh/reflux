@@ -270,12 +270,13 @@ def picker(
     roles: list[Accrete] | None = None,
     tag: str | None = None,
     id: str | None = None,
+    children: list[Accrete] | None = None,
 ) -> Picker:
     """Build a `picker` node (the wire type `picker`)."""
     attrs = drop_none(**{'class': as_classes(classes)}, dir=dir, direction=direction, emit=emit, expand=expand, kind=kind, multiple=multiple, pill=pill, prefetch=prefetch, role=role)
     slot = slot_map(slot)
     dest = dest_map(dest)
-    return parse_node(drop_none(type='picker', attrs=attrs, slot=slot, dest=dest, id=id, roles=roles, tag=tag), Picker)
+    return parse_node(drop_none(type='picker', attrs=attrs, slot=slot, dest=dest, children=list(children) if children else None, id=id, roles=roles, tag=tag), Picker)
 
 
 def text(
